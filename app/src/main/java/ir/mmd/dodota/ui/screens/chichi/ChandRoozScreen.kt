@@ -1,5 +1,6 @@
 package ir.mmd.dodota.ui.screens.chichi
 
+import android.util.Log
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.ChandRoozCategory
 import ir.mmd.dodota.data.model.ChandRoozRecordEntity
 import ir.mmd.dodota.data.preferences.UserPreferences
@@ -73,7 +76,7 @@ fun ChandRoozScreen(
     val context = LocalContext.current
 
     // Filtered records
-    val filteredRecords = remember(allRecords, selectedFilterCategory, searchQuery) {
+    val filteredRecords = remember(allRecords, selectedFilterCategory, searchQuery, context) {
         allRecords.filter { record ->
             val matchesCategory = selectedFilterCategory == null || record.category == selectedFilterCategory
             val matchesSearch = searchQuery.isBlank() ||
@@ -81,7 +84,7 @@ fun ChandRoozScreen(
                     record.location.contains(searchQuery, ignoreCase = true) ||
                     record.note.contains(searchQuery, ignoreCase = true) ||
                     record.customCategory.contains(searchQuery, ignoreCase = true) ||
-                    record.category.title.contains(searchQuery, ignoreCase = true)
+                    context.getString(record.category.titleRes).contains(searchQuery, ignoreCase = true)
             matchesCategory && matchesSearch
         }
     }
@@ -105,7 +108,7 @@ fun ChandRoozScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = "چندروز؟ (چی‌چی پلاس)",
+                title = stringResource(R.string.chandrooz_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -125,7 +128,7 @@ fun ChandRoozScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp),
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("ثبت رویداد جدید", fontWeight = FontWeight.Bold) },
+                text = { Text(stringResource(R.string.chandrooz_add_cd), fontWeight = FontWeight.Bold) },
                 modifier = Modifier
                     .testTag("chand_rooz_add_fab")
                     .padding(bottom = 12.dp)
@@ -178,7 +181,7 @@ fun ChandRoozScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "سامانه چندروز؟",
+                                        text = stringResource(R.string.chandrooz_hero_name),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -188,7 +191,7 @@ fun ChandRoozScreen(
                                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                     ) {
                                         Text(
-                                            text = "چی‌چی پلاس",
+                                            text = stringResource(R.string.chandrooz_hero_badge),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
@@ -198,7 +201,7 @@ fun ChandRoozScreen(
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "ثبت و بایگانی دقیق روزهای ماموریت، مرخصی، استعلاجی، بانک و رویدادها",
+                                    text = stringResource(R.string.chandrooz_hero_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -213,26 +216,26 @@ fun ChandRoozScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StatPill(
-                                title = "ماموریت",
-                                value = "${PersianNumberFormatter.formatDigits(totalMissionDays)} روز",
+                                title = stringResource(ChandRoozCategory.MISSION.titleRes),
+                                value = stringResource(R.string.chandrooz_stats_days_suffix, PersianNumberFormatter.formatDigits(totalMissionDays)),
                                 color = Color(0xFF2563EB),
                                 modifier = Modifier.weight(1f)
                             )
                             StatPill(
-                                title = "مرخصی",
-                                value = "${PersianNumberFormatter.formatDigits(totalLeaveDays)} روز",
+                                title = stringResource(ChandRoozCategory.LEAVE.titleRes),
+                                value = stringResource(R.string.chandrooz_stats_days_suffix, PersianNumberFormatter.formatDigits(totalLeaveDays)),
                                 color = Color(0xFF10B981),
                                 modifier = Modifier.weight(1f)
                             )
                             StatPill(
-                                title = "استعلاجی",
-                                value = "${PersianNumberFormatter.formatDigits(totalSickLeaveDays)} روز",
+                                title = stringResource(ChandRoozCategory.SICK_LEAVE.titleRes),
+                                value = stringResource(R.string.chandrooz_stats_days_suffix, PersianNumberFormatter.formatDigits(totalSickLeaveDays)),
                                 color = Color(0xFFEF4444),
                                 modifier = Modifier.weight(1f)
                             )
                             StatPill(
-                                title = "بانک",
-                                value = "${PersianNumberFormatter.formatDigits(totalBankCount)} مورد",
+                                title = stringResource(ChandRoozCategory.BANK.titleRes),
+                                value = stringResource(R.string.chandrooz_count_suffix, PersianNumberFormatter.formatDigits(totalBankCount)),
                                 color = Color(0xFFF59E0B),
                                 modifier = Modifier.weight(1f)
                             )
@@ -252,12 +255,12 @@ fun ChandRoozScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("جستجو در عنوان، محل، یادداشت...", fontSize = 13.sp) },
+                        placeholder = { Text(stringResource(R.string.chandrooz_search_short), fontSize = 13.sp) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "پاک کردن", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.tx_clear_cd), modifier = Modifier.size(18.dp))
                                 }
                             }
                         },
@@ -297,13 +300,14 @@ fun ChandRoozScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.FilterList,
-                                    contentDescription = "فیلتر دسته‌بندی",
+                                    contentDescription = stringResource(R.string.chandrooz_filter_cat_cd),
                                     tint = if (selectedFilterCategory != null) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = selectedFilterCategory?.title ?: "همه موارد",
+                                    text = selectedFilterCategory?.let { stringResource(it.titleRes) }
+                                        ?: stringResource(R.string.chandrooz_filter_all_plain),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selectedFilterCategory != null) FontWeight.ExtraBold else FontWeight.Medium,
                                     color = if (selectedFilterCategory != null) MaterialTheme.colorScheme.primary
@@ -344,7 +348,7 @@ fun ChandRoozScreen(
                                                     .background(MaterialTheme.colorScheme.primary)
                                             )
                                             Text(
-                                                text = "همه موارد",
+                                                text = stringResource(R.string.chandrooz_filter_all_plain),
                                                 fontWeight = if (selectedFilterCategory == null) FontWeight.Bold else FontWeight.Normal
                                             )
                                         }
@@ -384,7 +388,8 @@ fun ChandRoozScreen(
                                 val count = allRecords.count { it.category == category }
                                 val catColor = try {
                                     Color(android.graphics.Color.parseColor(category.defaultColorHex))
-                                } catch (_: Exception) {
+                                } catch (e: Exception) {
+                                    Log.w("ChandRoozScreen", "Invalid category color '${category.defaultColorHex}'", e)
                                     MaterialTheme.colorScheme.primary
                                 }
 
@@ -406,7 +411,7 @@ fun ChandRoozScreen(
                                                         .background(catColor)
                                                 )
                                                 Text(
-                                                    text = category.title,
+                                                    text = stringResource(category.titleRes),
                                                     fontWeight = if (isCatSelected) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             }
@@ -458,17 +463,17 @@ fun ChandRoozScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "فیلتر فعال:",
+                                text = stringResource(R.string.chandrooz_active_filter_prefix),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
                             AssistChip(
                                 onClick = {},
-                                label = { Text(selectedFilterCategory!!.title, fontWeight = FontWeight.Bold) },
+                                label = { Text(stringResource(selectedFilterCategory!!.titleRes), fontWeight = FontWeight.Bold) },
                                 trailingIcon = {
                                     Icon(
                                         Icons.Default.Close,
-                                        contentDescription = "حذف فیلتر",
+                                        contentDescription = stringResource(R.string.chandrooz_remove_filter_cd),
                                         modifier = Modifier
                                             .size(16.dp)
                                             .clickable { selectedFilterCategory = null }
@@ -479,7 +484,10 @@ fun ChandRoozScreen(
                         }
 
                         Text(
-                            text = "${PersianNumberFormatter.formatDigits(filteredRecords.size)} رویداد پیدا شد",
+                            text = stringResource(
+                                R.string.chandrooz_found_events_count,
+                                PersianNumberFormatter.formatDigits(filteredRecords.size)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
@@ -521,14 +529,14 @@ fun ChandRoozScreen(
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = if (searchQuery.isNotEmpty() || selectedFilterCategory != null)
-                                    "هیچ موردی با این فیلتر یافت نشد"
-                                else "هنوز رویدادی در «چندروز؟» ثبت نکرده‌اید",
+                                    stringResource(R.string.chandrooz_empty_filtered_title)
+                                else stringResource(R.string.chandrooz_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "مثلا ثبت کنید: «۱۰ روز ماموریت شیراز از ۱۰ تا ۲۰ آبان»، «استعلاجی ۳ روزه»، «مراجعه به بانک» یا «مرخصی» تا همیشه سابقه دقیق آن را داشته باشید.",
+                                text = stringResource(R.string.chandrooz_empty_example),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
                                 textAlign = TextAlign.Center
@@ -543,7 +551,7 @@ fun ChandRoozScreen(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("ثبت اولین رویداد")
+                                Text(stringResource(R.string.chandrooz_add_first_btn))
                             }
                         }
                     }
@@ -592,9 +600,9 @@ fun ChandRoozScreen(
         val target = recordToDelete!!
         AlertDialog(
             onDismissRequest = { recordToDelete = null },
-            title = { Text("حذف رویداد", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.chandrooz_delete_title), fontWeight = FontWeight.Bold) },
             text = {
-                Text("آیا از حذف رویداد «${target.title}» مطمئن هستید؟ این عملیات قابل بازگشت نیست.")
+                Text(stringResource(R.string.chandrooz_delete_confirm_irreversible, target.title))
             },
             confirmButton = {
                 TextButton(
@@ -606,29 +614,27 @@ fun ChandRoozScreen(
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { recordToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
     }
 
     if (showPrintDialog) {
-        val subSections = remember {
-            listOf(
-                PrintableSubSection("mission", "ماموریت‌ها", "سوابق روزهای ماموریت"),
-                PrintableSubSection("leave", "مرخصی‌ها", "سوابق روزهای مرخصی"),
-                PrintableSubSection("sick", "استعلاجی‌ها", "سوابق روزهای استعلاجی"),
-                PrintableSubSection("bank", "بانک", "مراجعه‌ها و کارهای بانکی"),
-                PrintableSubSection("other", "سایر موارد", "سایر رویدادهای ثبت‌شده")
-            )
-        }
+        val subSections = listOf(
+            PrintableSubSection("mission", stringResource(R.string.chandrooz_print_missions), stringResource(R.string.chandrooz_print_missions_sub)),
+            PrintableSubSection("leave", stringResource(R.string.chandrooz_print_leaves), stringResource(R.string.chandrooz_print_leaves_sub)),
+            PrintableSubSection("sick", stringResource(R.string.chandrooz_print_sicks), stringResource(R.string.chandrooz_print_sicks_sub)),
+            PrintableSubSection("bank", stringResource(R.string.chandrooz_print_banks), stringResource(R.string.chandrooz_print_banks_sub)),
+            PrintableSubSection("other", stringResource(R.string.chandrooz_print_others), stringResource(R.string.chandrooz_print_others_sub))
+        )
         DodotaPrintDialog(
-            sectionTitle = "چندروز؟",
+            sectionTitle = stringResource(R.string.chandrooz_print_title),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = PrintDatePreset.ALL,
@@ -649,6 +655,7 @@ fun ChandRoozScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildChandRoozDocument(
+                    context = context,
                     payload = payload,
                     records = allRecords,
                     userPreferences = userPreferences
@@ -703,7 +710,8 @@ fun ChandRoozRecordCard(
     val category = record.category
     val categoryColor = try {
         Color(android.graphics.Color.parseColor(record.colorHex))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("ChandRoozScreen", "Invalid record colorHex '${record.colorHex}'", e)
         Color(android.graphics.Color.parseColor(category.defaultColorHex))
     }
 
@@ -719,7 +727,7 @@ fun ChandRoozRecordCard(
     val displayCategoryTitle = if (category == ChandRoozCategory.OTHER && record.customCategory.isNotBlank()) {
         record.customCategory
     } else {
-        category.title
+        stringResource(category.titleRes)
     }
 
     GlassCard(
@@ -777,9 +785,9 @@ fun ChandRoozRecordCard(
                     ) {
                         Text(
                             text = if (record.daysCount > 1) {
-                                "${PersianNumberFormatter.formatDigits(record.daysCount)} روز"
+                                stringResource(R.string.chandrooz_stats_days_suffix, PersianNumberFormatter.formatDigits(record.daysCount))
                             } else {
-                                "تک‌روزه (۱ روز)"
+                                stringResource(R.string.chandrooz_single_day_pill)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
@@ -797,7 +805,7 @@ fun ChandRoozRecordCard(
                     ) {
                         Icon(
                             Icons.Outlined.Edit,
-                            contentDescription = "ویرایش",
+                            contentDescription = stringResource(R.string.common_edit),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -808,7 +816,7 @@ fun ChandRoozRecordCard(
                     ) {
                         Icon(
                             Icons.Outlined.Delete,
-                            contentDescription = "حذف",
+                            contentDescription = stringResource(R.string.common_delete),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp)
                         )
@@ -887,7 +895,10 @@ fun ChandRoozRecordCard(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                             ) {
                                 Text(
-                                    text = "+ ${PersianNumberFormatter.formatDigits(selectedDayItems.size - previewLimit)} روز دیگر",
+                                    text = stringResource(
+                                        R.string.chandrooz_more_days_badge,
+                                        PersianNumberFormatter.formatDigits(selectedDayItems.size - previewLimit)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -911,9 +922,9 @@ fun ChandRoozRecordCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (record.isRange && record.daysCount > 1) {
-                            "از $startDateFormatted تا $endDateFormatted"
+                            stringResource(R.string.chandrooz_from_to_date, startDateFormatted, endDateFormatted)
                         } else {
-                            "تاریخ: $startDateFormatted"
+                            stringResource(R.string.chandrooz_date_colon, startDateFormatted)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
@@ -936,7 +947,7 @@ fun ChandRoozRecordCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "محل: ${record.location}",
+                        text = stringResource(R.string.chandrooz_location_colon, record.location),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -1055,6 +1066,7 @@ fun AddEditChandRoozDialog(
     onSave: (ChandRoozRecordEntity) -> Unit
 ) {
     val isEdit = record != null
+    val context = LocalContext.current
     val today = remember { PersianDateHelper.getCurrentPersianDate() }
 
     var title by remember { mutableStateOf(record?.title ?: "") }
@@ -1122,12 +1134,12 @@ fun AddEditChandRoozDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isEdit) "ویرایش رویداد" else "ثبت رویداد جدید",
+                        text = stringResource(if (isEdit) R.string.chandrooz_dialog_edit_title else R.string.chandrooz_add_cd),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "بستن")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
                     }
                 }
 
@@ -1135,8 +1147,8 @@ fun AddEditChandRoozDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("عنوان رویداد یا ماموریت") },
-                    placeholder = { Text("مثال: ماموریت شیراز، مراجعه به بانک ملت، مرخصی...") },
+                    label = { Text(stringResource(R.string.chandrooz_title_input_label)) },
+                    placeholder = { Text(stringResource(R.string.chandrooz_title_input_ph)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -1146,7 +1158,7 @@ fun AddEditChandRoozDialog(
 
                 // 5 Categories Selector (ماموریت، مرخصی، استعلاجی، بانک، سایر موارد)
                 Text(
-                    text = "دسته‌بندی رویداد:",
+                    text = stringResource(R.string.chandrooz_cat_colon),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -1161,14 +1173,15 @@ fun AddEditChandRoozDialog(
                         val isSelected = selectedCategory == cat
                         val catColor = try {
                             Color(android.graphics.Color.parseColor(cat.defaultColorHex))
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Log.w("ChandRoozScreen", "Invalid chip color '${cat.defaultColorHex}'", e)
                             MaterialTheme.colorScheme.primary
                         }
 
                         FilterChip(
                             selected = isSelected,
                             onClick = { selectedCategory = cat },
-                            label = { Text(cat.title, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                            label = { Text(stringResource(cat.titleRes), fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
                             leadingIcon = {
                                 Box(
                                     modifier = Modifier
@@ -1187,8 +1200,8 @@ fun AddEditChandRoozDialog(
                     OutlinedTextField(
                         value = customCategory,
                         onValueChange = { customCategory = it },
-                        label = { Text("عنوان دسته سفارشی (تکمیل توسط شما)") },
-                        placeholder = { Text("مثال: دوره آموزشی، دادگاه، تعمیرات...") },
+                        label = { Text(stringResource(R.string.chandrooz_custom_cat_label)) },
+                        placeholder = { Text(stringResource(R.string.chandrooz_custom_cat_ph)) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         leadingIcon = {
@@ -1207,7 +1220,7 @@ fun AddEditChandRoozDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "تاریخ / روزهای رویداد:",
+                        text = stringResource(R.string.chandrooz_dates_section_label),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -1217,7 +1230,11 @@ fun AddEditChandRoozDialog(
                         color = if (currentDays > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
                     ) {
                         Text(
-                            text = if (currentDays > 0) "${PersianNumberFormatter.formatDigits(currentDays)} روز" else "انتخاب نشده",
+                            text = if (currentDays > 0) {
+                                stringResource(R.string.chandrooz_stats_days_suffix, PersianNumberFormatter.formatDigits(currentDays))
+                            } else {
+                                stringResource(R.string.chandrooz_not_selected)
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (currentDays > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
@@ -1268,16 +1285,16 @@ fun AddEditChandRoozDialog(
                                 Column {
                                     Text(
                                         text = when (currentDays) {
-                                            0 -> "انتخاب روزها از تقویم"
+                                            0 -> stringResource(R.string.chandrooz_pick_from_calendar)
                                             1 -> formatShortPersianDate(sortedSelectedKeys.first())
-                                            else -> "${PersianNumberFormatter.formatDigits(currentDays)} روز انتخاب شده"
+                                            else -> stringResource(R.string.chandrooz_days_chosen, PersianNumberFormatter.formatDigits(currentDays))
                                         },
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "برای انتخاب چند روز یا تک‌روز روی تقویم بزنید",
+                                        text = stringResource(R.string.chandrooz_tap_calendar_hint),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -1290,7 +1307,7 @@ fun AddEditChandRoozDialog(
                             ) {
                                 Icon(Icons.Default.EditCalendar, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("تقویم", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.chandrooz_calendar_btn), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -1324,7 +1341,7 @@ fun AddEditChandRoozDialog(
                                             )
                                             Icon(
                                                 imageVector = Icons.Default.Close,
-                                                contentDescription = "حذف روز",
+                                                contentDescription = stringResource(R.string.chandrooz_remove_day_cd),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(13.dp)
                                             )
@@ -1340,8 +1357,8 @@ fun AddEditChandRoozDialog(
                 OutlinedTextField(
                     value = location,
                     onValueChange = { location = it },
-                    label = { Text("محل رویداد یا ماموریت (اختیاری)") },
-                    placeholder = { Text("مثال: شعبه مرکزی، تهران، سالن همایش، شرکت...") },
+                    label = { Text(stringResource(R.string.chandrooz_location_label)) },
+                    placeholder = { Text(stringResource(R.string.chandrooz_location_ph)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     leadingIcon = {
@@ -1354,8 +1371,8 @@ fun AddEditChandRoozDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("توضیحات و یادداشت (اختیاری)") },
-                    placeholder = { Text("مثال: هماهنگ‌شده با مدیر بخش، تسویه مدارک...") },
+                    label = { Text(stringResource(R.string.chandrooz_note_label)) },
+                    placeholder = { Text(stringResource(R.string.chandrooz_note_ph)) },
                     minLines = 2,
                     maxLines = 4,
                     shape = RoundedCornerShape(14.dp),
@@ -1374,7 +1391,7 @@ fun AddEditChandRoozDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("انصراف")
+                        Text(stringResource(R.string.common_cancel))
                     }
 
                     Button(
@@ -1403,12 +1420,19 @@ fun AddEditChandRoozDialog(
                             val defaultTitle = if (selectedCategory == ChandRoozCategory.OTHER && resolvedCustomCat.isNotBlank()) {
                                 resolvedCustomCat
                             } else {
-                                selectedCategory.title
+                                context.getString(selectedCategory.titleRes)
                             }
 
                             val resolvedTitle = if (title.isBlank()) {
-                                if (parsedDates.size > 1) "$defaultTitle (${PersianNumberFormatter.formatDigits(parsedDates.size)} روز)"
-                                else defaultTitle
+                                if (parsedDates.size > 1) {
+                                    context.getString(
+                                        R.string.chandrooz_days_paren,
+                                        defaultTitle,
+                                        PersianNumberFormatter.formatDigits(parsedDates.size)
+                                    )
+                                } else {
+                                    defaultTitle
+                                }
                             } else title.trim()
 
                             val newRecord = (record ?: ChandRoozRecordEntity(
@@ -1433,7 +1457,10 @@ fun AddEditChandRoozDialog(
                             .weight(1f)
                             .testTag("chand_rooz_save_button")
                     ) {
-                        Text(if (isEdit) "بروزرسانی" else "ثبت رویداد", fontWeight = FontWeight.Bold)
+                        Text(
+                            stringResource(if (isEdit) R.string.chandrooz_dialog_edit_confirm else R.string.chandrooz_dialog_add_confirm),
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
@@ -1501,12 +1528,12 @@ fun PersianMultiDateCalendarDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "انتخاب روزهای رویداد",
+                        text = stringResource(R.string.chandrooz_multi_days_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "بستن", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), modifier = Modifier.size(20.dp))
                     }
                 }
 
@@ -1532,13 +1559,17 @@ fun PersianMultiDateCalendarDialog(
                         ) {
                             Column {
                                 Text(
-                                    text = if (tempSelectedKeys.isEmpty()) "هیچ روزی انتخاب نشده" else "${PersianNumberFormatter.formatDigits(tempSelectedKeys.size)} روز انتخاب شده",
+                                    text = if (tempSelectedKeys.isEmpty()) {
+                                        stringResource(R.string.chandrooz_multi_none_selected)
+                                    } else {
+                                        stringResource(R.string.chandrooz_days_chosen, PersianNumberFormatter.formatDigits(tempSelectedKeys.size))
+                                    },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "روی روزهای دلخواه در تقویم ضربه بزنید",
+                                    text = stringResource(R.string.chandrooz_tap_calendar_days),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -1553,7 +1584,7 @@ fun PersianMultiDateCalendarDialog(
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         modifier = Modifier.height(34.dp)
                                     ) {
-                                        Text("پاک کردن", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                        Text(stringResource(R.string.chandrooz_clear_short), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                     }
                                 }
                                 FilledTonalIconButton(
@@ -1564,7 +1595,7 @@ fun PersianMultiDateCalendarDialog(
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.size(36.dp)
                                 ) {
-                                    Icon(Icons.Default.Today, contentDescription = "امروز", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Today, contentDescription = stringResource(R.string.common_today), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -1596,7 +1627,7 @@ fun PersianMultiDateCalendarDialog(
                                             )
                                             Icon(
                                                 Icons.Default.Close,
-                                                contentDescription = "حذف",
+                                                contentDescription = stringResource(R.string.chandrooz_remove_short),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(12.dp)
                                             )
@@ -1628,7 +1659,7 @@ fun PersianMultiDateCalendarDialog(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "ماه قبل", modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.comp_prev_month), modifier = Modifier.size(18.dp))
                     }
 
                     Surface(
@@ -1674,7 +1705,7 @@ fun PersianMultiDateCalendarDialog(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "ماه بعد", modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.comp_next_month), modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -1687,7 +1718,7 @@ fun PersianMultiDateCalendarDialog(
                             .padding(vertical = 8.dp)
                     ) {
                         Text(
-                            text = "انتخاب سال تقویم:",
+                            text = stringResource(R.string.comp_select_year),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -1735,7 +1766,15 @@ fun PersianMultiDateCalendarDialog(
                         }
                     }
                 } else {
-                    val weekdayShort = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+                    val weekdayShort = listOf(
+                        R.string.comp_weekday_sat,
+                        R.string.comp_weekday_sun,
+                        R.string.comp_weekday_mon,
+                        R.string.comp_weekday_tue,
+                        R.string.comp_weekday_wed,
+                        R.string.comp_weekday_thu,
+                        R.string.comp_weekday_fri
+                    ).map { stringResource(it) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1834,7 +1873,7 @@ fun PersianMultiDateCalendarDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("انصراف")
+                        Text(stringResource(R.string.common_cancel))
                     }
                     Button(
                         enabled = tempSelectedKeys.isNotEmpty(),
@@ -1846,9 +1885,12 @@ fun PersianMultiDateCalendarDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (tempSelectedKeys.isNotEmpty()) {
-                                "تایید (${PersianNumberFormatter.formatDigits(tempSelectedKeys.size)} روز)"
+                                stringResource(
+                                    R.string.chandrooz_pick_days_apply,
+                                    PersianNumberFormatter.formatDigits(tempSelectedKeys.size)
+                                )
                             } else {
-                                "تایید"
+                                stringResource(R.string.common_confirm)
                             },
                             fontWeight = FontWeight.Bold
                         )

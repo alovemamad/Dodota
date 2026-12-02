@@ -1,22 +1,42 @@
 # Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Keep data models and serialization for Backup / Restore
+# Keep data models and Moshi codegen adapters
 -keep class ir.mmd.dodota.data.model.** { *; }
 -keepclassmembers class ir.mmd.dodota.data.model.** { *; }
+-keep class ir.mmd.dodota.util.*Dto { *; }
+-keepclassmembers class ir.mmd.dodota.util.*Dto { *; }
+-keep class *JsonAdapter {
+    public <init>(com.squareup.moshi.Moshi);
+    public <init>(com.squareup.moshi.Moshi, java.lang.reflect.Type[]);
+}
+-keepclassmembers class *JsonAdapter { *; }
 -keep class com.squareup.moshi.** { *; }
 -keepclassmembers class com.squareup.moshi.** { *; }
 -keep interface com.squareup.moshi.** { *; }
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-dontwarn com.squareup.moshi.**
 
+# Room
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+-dontwarn androidx.room.paging.**
+
+# Retrofit & OkHttp
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
+-dontwarn org.codehaus.mojo.animal_snuff.IgnoreJRERequirement
+-dontwarn javax.annotation.**
+-dontwarn kotlin.Unit
+-dontwarn retrofit2.Platform$Java8
+-dontwarn okhttp3.**
+-dontwarn okio.**
+
+# Liquid Glass Backdrop
+-keep class com.kyant.backdrop.** { *; }
+-keepclassmembers class com.kyant.backdrop.** { *; }

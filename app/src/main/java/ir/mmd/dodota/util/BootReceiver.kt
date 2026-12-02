@@ -1,36 +1,39 @@
 package ir.mmd.dodota.util
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import ir.mmd.dodota.data.local.DodotaDatabase
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class BootReceiver : BroadcastReceiver() {
 
+    companion object {
+        private const val TAG = "BootReceiver"
+        private val SUPPORTED_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            "android.intent.action.QUICKBOOT_POWERON",
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        )
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+        val action = intent.action ?: return
+        if (action in SUPPORTED_ACTIONS) {
+            Log.i(TAG, "Rescheduling active reminders due to broadcast: $action")
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val db = DodotaDatabase.getDatabase(context)
-                    val activeReminders = db.reminderDao().getAllRemindersSync().filter { !it.isCompleted && it.isEnabled }
-                    val now = System.currentTimeMillis()
-                    for (reminder in activeReminders) {
-                        if (reminder.dueDateTimeMillis > now) {
-                            AlarmHelper.scheduleExactAlarm(
-                                context = context,
-                                reminderId = reminder.id,
-                                title = reminder.title,
-                                description = reminder.description.ifEmpty { "سررسید موعد فرا رسیده است" },
-                                triggerAtMillis = reminder.dueDateTimeMillis,
-                                isFromBoot = true
-                            )
-                        }
-                    }
-                } catch (_: Exception) {
+                    AlarmHelper.rescheduleAllActiveRemindersSuspend(context.applicationContext)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error rescheduling active reminders for action $action", e)
                 } finally {
                     pendingResult.finish()
                 }

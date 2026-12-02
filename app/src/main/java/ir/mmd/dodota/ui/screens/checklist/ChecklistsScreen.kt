@@ -1,7 +1,9 @@
 package ir.mmd.dodota.ui.screens.checklist
 
 import android.content.Intent
+import android.util.Log
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
@@ -68,35 +72,33 @@ import kotlinx.coroutines.launch
 
 private data class ChecklistCategoryStyle(
     val title: String,
+    @StringRes val labelRes: Int,
     val icon: ImageVector,
     val defaultColorHex: String,
     val accentColor: Color
 )
 
 private val CHECKLIST_CATEGORY_STYLES = listOf(
-    ChecklistCategoryStyle("همه", Icons.Default.GridView, "#3B82F6", Color(0xFF3B82F6)),
-    ChecklistCategoryStyle("خرید روزمره", Icons.Default.ShoppingCart, "#10B981", Color(0xFF10B981)),
-    ChecklistCategoryStyle("کارهای مالی", Icons.Default.AccountBalanceWallet, "#3B82F6", Color(0xFF3B82F6)),
-    ChecklistCategoryStyle("اقلام منزل", Icons.Default.Home, "#F59E0B", Color(0xFFF59E0B)),
-    ChecklistCategoryStyle("سفر و گردشگری", Icons.Default.FlightTakeoff, "#8B5CF6", Color(0xFF8B5CF6)),
-    ChecklistCategoryStyle("تسویه و بدهی", Icons.Default.Handshake, "#FF1E42", Color(0xFFFF1E42)),
-    ChecklistCategoryStyle("سایر", Icons.Default.AutoAwesome, "#06B6D4", Color(0xFF06B6D4))
+    ChecklistCategoryStyle("همه", R.string.checklist_cat_all, Icons.Default.GridView, "#3B82F6", Color(0xFF3B82F6)),
+    ChecklistCategoryStyle("خرید روزمره", R.string.checklist_cat_daily, Icons.Default.ShoppingCart, "#10B981", Color(0xFF10B981)),
+    ChecklistCategoryStyle("کارهای مالی", R.string.checklist_cat_finance, Icons.Default.AccountBalanceWallet, "#3B82F6", Color(0xFF3B82F6)),
+    ChecklistCategoryStyle("اقلام منزل", R.string.checklist_cat_home, Icons.Default.Home, "#F59E0B", Color(0xFFF59E0B)),
+    ChecklistCategoryStyle("سفر و گردشگری", R.string.checklist_cat_travel, Icons.Default.FlightTakeoff, "#8B5CF6", Color(0xFF8B5CF6)),
+    ChecklistCategoryStyle("تسویه و بدهی", R.string.checklist_cat_settlement, Icons.Default.Handshake, "#FF1E42", Color(0xFFFF1E42)),
+    ChecklistCategoryStyle("سایر", R.string.checklist_cat_other, Icons.Default.AutoAwesome, "#06B6D4", Color(0xFF06B6D4))
 )
 
 private val COLOR_OPTIONS = listOf(
     "#FF1E42", "#10B981", "#3B82F6", "#F59E0B", "#8B5CF6", "#EC4899", "#06B6D4"
 )
 
-private enum class ChecklistItemFilter(val title: String) {
-    ALL("همه اقلام"),
-    PENDING("باقی‌مانده"),
-    COMPLETED("انجام‌شده")
-}
-
 private fun getCategoryStyle(category: String): ChecklistCategoryStyle {
     return CHECKLIST_CATEGORY_STYLES.firstOrNull { it.title == category }
         ?: CHECKLIST_CATEGORY_STYLES.last()
 }
+
+@StringRes
+internal fun checklistCategoryLabelRes(category: String): Int = getCategoryStyle(category).labelRes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +132,7 @@ fun ChecklistsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "چک‌لیست",
+                title = stringResource(R.string.checklists_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -147,7 +149,7 @@ fun ChecklistsScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp),
                 icon = { Icon(Icons.Default.AddTask, contentDescription = null) },
-                text = { Text("چک‌لیست جدید", fontWeight = FontWeight.ExtraBold) }
+                text = { Text(stringResource(R.string.checklist_add_cd), fontWeight = FontWeight.ExtraBold) }
             )
         }
     ) { paddingValues ->
@@ -203,7 +205,7 @@ fun ChecklistsScreen(
                                     )
                                 }
                                 Text(
-                                    text = catStyle.title,
+                                    text = stringResource(catStyle.labelRes),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                     color = if (isSelected) catStyle.accentColor else MaterialTheme.colorScheme.onSurface
@@ -232,7 +234,7 @@ fun ChecklistsScreen(
             if (filteredChecklists.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "چک‌لیستی ثبت نشده",
+                        title = stringResource(R.string.checklist_empty_title),
                         description = "",
                         icon = Icons.Outlined.Checklist
                     )
@@ -276,18 +278,25 @@ fun ChecklistsScreen(
                         onClearCompleted = {
                             coroutineScope.launch {
                                 repository.clearCheckedItems(checklist.id)
-                                Toast.makeText(context, "موارد انجام‌شده پاک‌سازی شدند", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.checklist_clear_done_toast), Toast.LENGTH_SHORT).show()
                             }
                         },
                         onDeleteChecklist = {
                             coroutineScope.launch {
                                 repository.deleteChecklist(checklist)
-                                Toast.makeText(context, "چک‌لیست حذف شد", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.checklist_deleted_toast), Toast.LENGTH_SHORT).show()
                             }
                         },
                         onShare = {
+                            val localizedCategory = context.getString(checklistCategoryLabelRes(checklist.category))
                             val shareText = buildString {
-                                appendLine("📋 ${checklist.title} (${checklist.category})")
+                                appendLine(
+                                    context.getString(
+                                        R.string.checklist_share_header_cat,
+                                        checklist.title,
+                                        localizedCategory
+                                    )
+                                )
                                 appendLine("--------------------------")
                                 rawItems.forEach { item ->
                                     val mark = if (item.isChecked) "✅" else "⬜"
@@ -295,13 +304,13 @@ fun ChecklistsScreen(
                                     appendLine("$mark ${item.text}$price")
                                 }
                                 appendLine("--------------------------")
-                                appendLine("اپلیکیشن مدیریت مالی دودوتا")
+                                appendLine(context.getString(R.string.checklist_share_app_footer))
                             }
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, shareText)
                             }
-                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری چک‌لیست"))
+                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.checklist_share_chooser)))
                         },
                         onConvertToExpense = { item ->
                             itemToConvertToExpense = item to checklist.title
@@ -326,7 +335,7 @@ fun ChecklistsScreen(
                         )
                     )
                     showCreateDialog = false
-                    Toast.makeText(context, "چک‌لیست جدید با موفقیت ساخته شد ✨", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.checklist_saved_toast), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -346,7 +355,7 @@ fun ChecklistsScreen(
                         )
                     )
                     checklistToEdit = null
-                    Toast.makeText(context, "چک‌لیست بروزرسانی شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.checklist_updated_toast), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -366,7 +375,7 @@ fun ChecklistsScreen(
                         )
                     )
                     itemToEdit = null
-                    Toast.makeText(context, "آیتم بروزرسانی شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.checklist_item_updated_toast), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -388,7 +397,7 @@ fun ChecklistsScreen(
                         categoryId = categoryId,
                         checklistTitle = checklistTitle
                     )
-                    Toast.makeText(context, "به عنوان هزینه در حساب ثبت شد ✓", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.checklist_expense_converted_toast), Toast.LENGTH_SHORT).show()
                     itemToConvertToExpense = null
                 }
             }
@@ -398,12 +407,19 @@ fun ChecklistsScreen(
     if (showPrintDialog) {
         val filteredIds = remember(filteredChecklists) { filteredChecklists.map { it.id }.toSet() }
         DodotaPrintDialog(
-            sectionTitle = if (selectedCategoryFilter == "همه") "چک‌لیست‌ها" else "چک‌لیست ($selectedCategoryFilter)",
+            sectionTitle = if (selectedCategoryFilter == "همه") {
+                stringResource(R.string.print_checklist_doc_title)
+            } else {
+                stringResource(
+                    R.string.checklist_print_filtered_title,
+                    stringResource(checklistCategoryLabelRes(selectedCategoryFilter))
+                )
+            },
             userPreferences = userPreferences,
             supportsDateRange = false,
             subSections = listOf(
-                PrintableSubSection("unchecked", "اقلام انجام‌نشده (در انتظار)"),
-                PrintableSubSection("checked", "اقلام انجام‌شده")
+                PrintableSubSection("unchecked", stringResource(R.string.checklist_print_unchecked)),
+                PrintableSubSection("checked", stringResource(R.string.checklist_print_checked))
             ),
             countProvider = { key, _, _ ->
                 when (key) {
@@ -417,6 +433,7 @@ fun ChecklistsScreen(
             onConfirmPrint = { payload ->
                 showPrintDialog = false
                 val doc = DodotaPrintBuilders.buildChecklistsDocument(
+                    context = context,
                     payload = payload,
                     checklists = filteredChecklists,
                     allItems = allItems,
@@ -468,7 +485,8 @@ fun ChecklistCard(
 
     val parsedColor = try {
         Color(android.graphics.Color.parseColor(checklist.colorHex))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("ChecklistsScreen", "Invalid checklist colorHex '${checklist.colorHex}'", e)
         MaterialTheme.colorScheme.primary
     }
     val categoryStyle = getCategoryStyle(checklist.category)
@@ -535,7 +553,7 @@ fun ChecklistCard(
                             if (checklist.isPinned) {
                                 Icon(
                                     Icons.Default.PushPin,
-                                    contentDescription = "سنجاق‌شده",
+                                    contentDescription = stringResource(R.string.checklist_pinned_cd),
                                     tint = parsedColor,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -559,7 +577,7 @@ fun ChecklistCard(
                                 color = parsedColor.copy(alpha = 0.16f)
                             ) {
                                 Text(
-                                    text = checklist.category,
+                                    text = stringResource(categoryStyle.labelRes),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = parsedColor,
                                     fontWeight = FontWeight.ExtraBold,
@@ -567,7 +585,12 @@ fun ChecklistCard(
                                 )
                             }
                             Text(
-                                text = "${PersianNumberFormatter.formatDigits(completedCount, userPreferences.currency)} از ${PersianNumberFormatter.formatDigits(totalCount, userPreferences.currency)} (${PersianNumberFormatter.formatDigits(percentPaid, userPreferences.currency)}٪)",
+                                text = stringResource(
+                                    R.string.checklist_progress_ratio,
+                                    PersianNumberFormatter.formatDigits(completedCount, userPreferences.currency),
+                                    PersianNumberFormatter.formatDigits(totalCount, userPreferences.currency),
+                                    PersianNumberFormatter.formatDigits(percentPaid, userPreferences.currency)
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (percentPaid >= 100 && totalCount > 0) IncomeGreen else MaterialTheme.colorScheme.outline
@@ -581,7 +604,7 @@ fun ChecklistCard(
                     IconButton(onClick = onTogglePin, modifier = Modifier.size(30.dp)) {
                         Icon(
                             imageVector = if (checklist.isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = "سنجاق",
+                            contentDescription = stringResource(R.string.checklist_pin_cd),
                             tint = if (checklist.isPinned) parsedColor else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(17.dp)
                         )
@@ -589,7 +612,7 @@ fun ChecklistCard(
                     IconButton(onClick = onEditChecklist, modifier = Modifier.size(30.dp)) {
                         Icon(
                             Icons.Outlined.Edit,
-                            contentDescription = "ویرایش لیست",
+                            contentDescription = stringResource(R.string.checklist_edit_list_cd),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(17.dp)
                         )
@@ -597,14 +620,14 @@ fun ChecklistCard(
                     IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
                         Icon(
                             Icons.Outlined.Share,
-                            contentDescription = "اشتراک‌گذاری",
+                            contentDescription = stringResource(R.string.common_share),
                             modifier = Modifier.size(17.dp)
                         )
                     }
                     IconButton(onClick = { showDeleteConfirm = true }, modifier = Modifier.size(30.dp)) {
                         Icon(
                             Icons.Outlined.Delete,
-                            contentDescription = "حذف لیست",
+                            contentDescription = stringResource(R.string.checklist_delete_list_cd),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(17.dp)
                         )
@@ -612,7 +635,7 @@ fun ChecklistCard(
                     IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(30.dp)) {
                         Icon(
                             if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (isExpanded) "بستن" else "باز کردن"
+                            contentDescription = stringResource(if (isExpanded) R.string.common_close else R.string.common_open)
                         )
                     }
                 }
@@ -645,13 +668,19 @@ fun ChecklistCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "انجام‌شده: ${PersianNumberFormatter.formatCurrency(listCompletedAmount, userPreferences.currency)}",
+                            text = stringResource(
+                                R.string.checklist_done_amount_row,
+                                PersianNumberFormatter.formatCurrency(listCompletedAmount, userPreferences.currency)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = IncomeGreen,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "مانده: ${PersianNumberFormatter.formatCurrency(listRemainingAmount, userPreferences.currency)}",
+                            text = stringResource(
+                                R.string.checklist_remaining_cost_row,
+                                PersianNumberFormatter.formatCurrency(listRemainingAmount, userPreferences.currency)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = parsedColor,
                             fontWeight = FontWeight.Bold
@@ -681,8 +710,8 @@ fun ChecklistCard(
                             DodotaTextField(
                                 value = newItemText,
                                 onValueChange = { newItemText = it },
-                                label = "عنوان مورد جدید",
-                                placeholder = "مثلاً: خرید نان، پرداخت قبض...",
+                                label = stringResource(R.string.checklist_quick_item_label),
+                                placeholder = stringResource(R.string.checklist_quick_item_placeholder),
                                 leadingIcon = Icons.Default.AddTask,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -701,13 +730,20 @@ fun ChecklistCard(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val unitLabel = stringResource(
+                                    if (userPreferences.currency == AppCurrency.RIAL || userPreferences.currency == AppCurrency.RIAL_ENGLISH) {
+                                        R.string.onboarding_curr_rial
+                                    } else {
+                                        R.string.onboarding_curr_toman
+                                    }
+                                )
                                 DodotaTextField(
                                     value = newItemAmountText,
                                     onValueChange = {
                                         newItemAmountText = PersianNumberFormatter.toEnglishDigits(it).filter { ch -> ch.isDigit() }
                                     },
-                                    label = "مبلغ (${userPreferences.currency.unitName})",
-                                    placeholder = "اختیاری",
+                                    label = stringResource(R.string.checklist_amount_with_unit, unitLabel),
+                                    placeholder = stringResource(R.string.checklist_optional_word),
                                     leadingIcon = Icons.Default.Payments,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     formatNumericWithCommas = true,
@@ -742,12 +778,12 @@ fun ChecklistCard(
                                 ) {
                                     Icon(
                                         Icons.Default.Add,
-                                        contentDescription = "افزودن قلم",
+                                        contentDescription = stringResource(R.string.checklist_add_item_short),
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "افزودن",
+                                        text = stringResource(R.string.checklist_add_item_btn_short),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -757,7 +793,10 @@ fun ChecklistCard(
                             val previewAmt = newItemAmountText.toLongOrNull() ?: 0L
                             if (previewAmt > 0L) {
                                 Text(
-                                    text = "برآورد: ${PersianNumberFormatter.formatCurrency(previewAmt, userPreferences.currency)}",
+                                    text = stringResource(
+                                        R.string.checklist_est_preview,
+                                        PersianNumberFormatter.formatCurrency(previewAmt, userPreferences.currency)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = parsedColor,
                                     fontWeight = FontWeight.ExtraBold,
@@ -778,7 +817,7 @@ fun ChecklistCard(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "موردی یافت نشد",
+                                    text = stringResource(R.string.checklist_no_item_found),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.outline,
                                     modifier = Modifier.padding(10.dp)
@@ -815,7 +854,10 @@ fun ChecklistCard(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "پاک‌سازی موارد انجام‌شده (${PersianNumberFormatter.formatDigits(completedCount, userPreferences.currency)})",
+                                        text = stringResource(
+                                            R.string.checklist_clear_done_btn,
+                                            PersianNumberFormatter.formatDigits(completedCount, userPreferences.currency)
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -831,8 +873,8 @@ fun ChecklistCard(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("حذف چک‌لیست", fontWeight = FontWeight.Bold) },
-            text = { Text("آیا از حذف چک‌لیست «${checklist.title}» و تمامی اقلام آن اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.checklist_delete_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.checklist_delete_confirm_card, checklist.title)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -841,12 +883,12 @@ fun ChecklistCard(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -896,7 +938,10 @@ private fun ChecklistItemRowCard(
                 ) {
                     Icon(
                         imageVector = if (item.isChecked) Icons.Default.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = if (item.isChecked) "انجام شد" else "تیک زدن",
+                        contentDescription = stringResource(
+                            if (item.isChecked) R.string.checklist_item_toggle_done_cd
+                            else R.string.checklist_item_toggle_todo_cd
+                        ),
                         tint = if (item.isChecked) IncomeGreen else accentColor,
                         modifier = Modifier.size(24.dp)
                     )
@@ -943,7 +988,7 @@ private fun ChecklistItemRowCard(
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
-                                            text = "ثبت هزینه",
+                                            text = stringResource(R.string.checklist_item_chip_convert),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = accentColor
@@ -952,7 +997,7 @@ private fun ChecklistItemRowCard(
                                 }
                             } else {
                                 Text(
-                                    text = "✓ ثبت در هزینه",
+                                    text = stringResource(R.string.checklist_item_chip_converted),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = IncomeGreen
@@ -973,7 +1018,7 @@ private fun ChecklistItemRowCard(
                 ) {
                     Icon(
                         Icons.Outlined.Edit,
-                        contentDescription = "ویرایش آیتم",
+                        contentDescription = stringResource(R.string.checklist_item_edit_cd),
                         tint = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.size(16.dp)
                     )
@@ -985,7 +1030,7 @@ private fun ChecklistItemRowCard(
                 ) {
                     Icon(
                         Icons.Default.Close,
-                        contentDescription = "حذف آیتم",
+                        contentDescription = stringResource(R.string.checklist_item_delete_cd),
                         tint = ExpenseRed.copy(alpha = 0.8f),
                         modifier = Modifier.size(16.dp)
                     )
@@ -1014,15 +1059,22 @@ private fun CreateOrEditChecklistDialog(
 
     val accentColor = try {
         Color(android.graphics.Color.parseColor(selectedColor))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("ChecklistsScreen", "Invalid selectedColor '$selectedColor'", e)
         MaterialTheme.colorScheme.primary
     }
 
     GraphicalFormDialog(
-        title = if (existingChecklist == null) "چک‌لیست جدید" else "ویرایش چک‌لیست",
+        title = stringResource(
+            if (existingChecklist == null) R.string.checklist_dialog_add_list_title
+            else R.string.checklist_dialog_edit_list_title
+        ),
         icon = Icons.Default.Checklist,
         accentColor = accentColor,
-        confirmText = if (existingChecklist == null) "ایجاد" else "ذخیره",
+        confirmText = stringResource(
+            if (existingChecklist == null) R.string.checklist_dialog_create_short
+            else R.string.common_save
+        ),
         onConfirm = {
             if (title.isNotBlank()) {
                 onConfirm(title.trim(), selectedCategory, selectedColor)
@@ -1034,7 +1086,7 @@ private fun CreateOrEditChecklistDialog(
         DodotaTextField(
             value = title,
             onValueChange = { title = it },
-            label = "عنوان لیست",
+            label = stringResource(R.string.checklist_list_title_simple),
             leadingIcon = Icons.Default.Checklist,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1050,7 +1102,7 @@ private fun CreateOrEditChecklistDialog(
         )
 
         Text(
-            text = "دسته‌بندی:",
+            text = stringResource(R.string.checklist_category_label),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold
         )
@@ -1088,7 +1140,7 @@ private fun CreateOrEditChecklistDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = style.title,
+                            text = stringResource(style.labelRes),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isSel) style.accentColor else MaterialTheme.colorScheme.onSurface
@@ -1099,7 +1151,7 @@ private fun CreateOrEditChecklistDialog(
         }
 
         Text(
-            text = "رنگ کارت:",
+            text = stringResource(R.string.checklist_color_label),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold
         )
@@ -1111,7 +1163,8 @@ private fun CreateOrEditChecklistDialog(
             COLOR_OPTIONS.forEach { hex ->
                 val color = try {
                     Color(android.graphics.Color.parseColor(hex))
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("ChecklistsScreen", "Invalid palette hex '$hex'", e)
                     MaterialTheme.colorScheme.primary
                 }
                 Box(
@@ -1154,7 +1207,7 @@ private fun EditChecklistItemDialog(
     }
 
     GraphicalFormDialog(
-        title = "ویرایش مورد",
+        title = stringResource(R.string.checklist_dialog_edit_item_short),
         icon = Icons.Default.AddTask,
         onConfirm = {
             if (text.isNotBlank()) {
@@ -1167,7 +1220,7 @@ private fun EditChecklistItemDialog(
         DodotaTextField(
             value = text,
             onValueChange = { text = it },
-            label = "نام:",
+            label = stringResource(R.string.checklist_item_name_colon),
             leadingIcon = Icons.Default.AddTask,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1175,7 +1228,7 @@ private fun EditChecklistItemDialog(
             value = amountText,
             onValueChange = { amountText = it },
             currency = currency,
-            label = "مبلغ"
+            label = stringResource(R.string.tx_amount_label)
         )
     }
 }
@@ -1197,10 +1250,10 @@ fun ConvertToExpenseDialog(
     }
 
     GraphicalFormDialog(
-        title = "ثبت هزینه",
+        title = stringResource(R.string.checklist_convert_short_title),
         icon = Icons.Default.ReceiptLong,
         accentColor = IncomeGreen,
-        confirmText = "ثبت",
+        confirmText = stringResource(R.string.checklist_convert_confirm),
         onConfirm = {
             if (selectedAccountId != 0L) {
                 onConfirm(selectedAccountId, selectedCategoryId)
@@ -1222,7 +1275,11 @@ fun ConvertToExpenseDialog(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "${PersianNumberFormatter.formatCurrency(item.estimatedAmount, userPreferences.currency)} • $checklistTitle",
+                    text = stringResource(
+                        R.string.checklist_convert_sub_row,
+                        PersianNumberFormatter.formatCurrency(item.estimatedAmount, userPreferences.currency),
+                        checklistTitle
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = IncomeGreen,
                     fontWeight = FontWeight.Bold
@@ -1230,7 +1287,7 @@ fun ConvertToExpenseDialog(
             }
         }
 
-        Text("حساب:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.checklist_convert_acc_colon), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(activeAccounts) { acc ->
                 FilterChip(
@@ -1241,7 +1298,7 @@ fun ConvertToExpenseDialog(
             }
         }
 
-        Text("دسته‌بندی:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.checklist_convert_cat_colon), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(categories.filter { it.type == TransactionType.EXPENSE }) { cat ->
                 FilterChip(

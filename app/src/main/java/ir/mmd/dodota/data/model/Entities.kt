@@ -1,9 +1,11 @@
 package ir.mmd.dodota.data.model
 
+import androidx.annotation.StringRes
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import ir.mmd.dodota.R
 
 @Entity(tableName = "accounts")
 data class AccountEntity(
@@ -163,7 +165,8 @@ data class ReminderEntity(
     val dueDateTimeMillis: Long,
     val reminderOffsetDays: Int = 0,
     val isCompleted: Boolean = false,
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val snoozedUntilMillis: Long? = null
 )
 
 @Entity(
@@ -238,14 +241,15 @@ data class ChecklistItemEntity(
 
 enum class ChandRoozCategory(
     val title: String,
+    @StringRes val titleRes: Int,
     val iconName: String,
     val defaultColorHex: String
 ) {
-    MISSION("ماموریت", "flight", "#2563EB"),
-    LEAVE("مرخصی", "beach_access", "#10B981"),
-    SICK_LEAVE("استعلاجی", "medical_services", "#EF4444"),
-    BANK("بانک", "account_balance", "#F59E0B"),
-    OTHER("سایر موارد", "edit_note", "#8B5CF6")
+    MISSION("ماموریت", R.string.chandrooz_cat_mission, "flight", "#2563EB"),
+    LEAVE("مرخصی", R.string.chandrooz_cat_leave, "beach_access", "#10B981"),
+    SICK_LEAVE("استعلاجی", R.string.chandrooz_cat_sick_leave, "medical_services", "#EF4444"),
+    BANK("بانک", R.string.chandrooz_cat_bank, "account_balance", "#F59E0B"),
+    OTHER("سایر موارد", R.string.chandrooz_cat_other, "edit_note", "#8B5CF6")
 }
 
 @Entity(tableName = "chand_rooz_records")

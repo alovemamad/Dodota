@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <files-path name="internal_files" path="." />
-    <external-files-path name="external_files" path="." />
-    <external-path name="external_documents" path="Documents" />
-    <cache-path name="cache" path="." />
+    <files-path name="backup_internal" path="MyFinanceBackup/" />
+    <files-path name="exports_files" path="exports/" />
+    <external-files-path name="backup_external" path="MyFinanceBackup/" />
+    <external-files-path name="update_downloads" path="Download/" />
+    <external-path name="backup_documents" path="Documents/MyFinanceBackup/" />
+    <external-path name="public_downloads" path="Download/" />
+    <cache-path name="exports_cache" path="exports/" />
 </paths>

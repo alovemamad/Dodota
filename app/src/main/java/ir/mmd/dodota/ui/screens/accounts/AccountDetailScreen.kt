@@ -12,8 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.CategoryEntity
 import ir.mmd.dodota.data.model.TransactionType
 import ir.mmd.dodota.data.preferences.UserPreferences
@@ -63,7 +65,7 @@ fun AccountDetailScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = account?.name ?: "جزئیات حساب",
+                title = account?.name ?: stringResource(R.string.acc_detail_title),
                 onBackClick = onBack,
                 actions = {
                     if (account != null) {
@@ -74,7 +76,7 @@ fun AccountDetailScreen(
                         IconButton(onClick = { showEditAccountDialog = true }) {
                             Icon(
                                 Icons.Outlined.Edit,
-                                contentDescription = "ویرایش حساب",
+                                contentDescription = stringResource(R.string.acc_detail_edit_cd),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -118,7 +120,7 @@ fun AccountDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "${account!!.type.title} • ${account!!.bankName}",
+                                        text = "${stringResource(account!!.type.titleRes)} • ${account!!.bankName}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -126,7 +128,7 @@ fun AccountDetailScreen(
                                 IconButton(onClick = { showEditAccountDialog = true }) {
                                     Icon(
                                         Icons.Outlined.Edit,
-                                        contentDescription = "ویرایش حساب",
+                                        contentDescription = stringResource(R.string.acc_detail_edit_cd),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -144,7 +146,7 @@ fun AccountDetailScreen(
 
                 item {
                     Text(
-                        text = "گردش حساب",
+                        text = stringResource(R.string.acc_detail_tx_section),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -153,8 +155,8 @@ fun AccountDetailScreen(
                 if (transactions.isEmpty()) {
                     item {
                         EmptyStateCard(
-                            title = "تراکنشی برای این حساب وجود ندارد",
-                            description = "تراکنش‌های مرتبط با این حساب در این بخش نمایش داده می‌شوند."
+                            title = stringResource(R.string.acc_detail_empty_tx_title),
+                            description = stringResource(R.string.acc_detail_empty_tx_sub)
                         )
                     }
                 } else {
@@ -179,7 +181,7 @@ fun AccountDetailScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = tx.title.ifBlank { category?.name ?: "تراکنش" },
+                                        text = tx.title.ifBlank { category?.name ?: stringResource(R.string.tx_default_title) },
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -206,7 +208,7 @@ fun AccountDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Outlined.Edit,
-                                        contentDescription = "ویرایش تراکنش",
+                                        contentDescription = stringResource(R.string.tx_edit_cd),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -242,14 +244,12 @@ fun AccountDetailScreen(
     }
 
     if (showPrintDialog && account != null) {
-        val subSections = remember {
-            listOf(
-                PrintableSubSection("account_info", "مشخصات حساب و کارت", "شماره کارت، شبا و موجودی فعلی"),
-                PrintableSubSection("income", "واریزها و درآمدها", "تراکنش‌های ورودی به این حساب"),
-                PrintableSubSection("expense", "برداشت‌ها و هزینه‌ها", "تراکنش‌های خروجی از این حساب"),
-                PrintableSubSection("transfer", "انتقال‌ها", "انتقال‌های ورودی و خروجی حساب")
-            )
-        }
+        val subSections = listOf(
+            PrintableSubSection("account_info", stringResource(R.string.acc_detail_print_info), stringResource(R.string.acc_detail_print_info_sub)),
+            PrintableSubSection("income", stringResource(R.string.acc_detail_print_income), stringResource(R.string.acc_detail_print_income_sub)),
+            PrintableSubSection("expense", stringResource(R.string.acc_detail_print_expense), stringResource(R.string.acc_detail_print_expense_sub)),
+            PrintableSubSection("transfer", stringResource(R.string.acc_detail_print_transfer), stringResource(R.string.acc_detail_print_transfer_sub))
+        )
         DodotaPrintDialog(
             sectionTitle = account!!.name,
             userPreferences = userPreferences,
@@ -268,6 +268,7 @@ fun AccountDetailScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildAccountDetailDocument(
+                    context = context,
                     payload = payload,
                     account = account!!,
                     transactions = transactions,

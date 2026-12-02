@@ -15,7 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import ir.mmd.dodota.BuildConfig
+import ir.mmd.dodota.R
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianNumberFormatter
@@ -32,7 +34,7 @@ fun AboutScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = "درباره «دودوتا»",
+                title = stringResource(R.string.about_title),
                 onBackClick = onBack
             )
         }
@@ -61,21 +63,23 @@ fun AboutScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "«دودوتا»",
+                            text = stringResource(R.string.about_hero_title),
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "مدیریت مالی شخصی، حساب‌ها، بدهی‌ها و اقساط",
+                            text = stringResource(R.string.about_hero_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = PersianNumberFormatter.formatDigits("نسخه ${BuildConfig.VERSION_NAME} • توسعه‌دهنده: Mmd"),
+                            text = PersianNumberFormatter.formatDigits(
+                                stringResource(R.string.about_hero_meta, BuildConfig.VERSION_NAME)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -94,13 +98,13 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
-                            text = "ارتباط با توسعه‌دهنده و پشتیبانی",
+                            text = stringResource(R.string.about_support_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "توسعه‌دهنده: Mmd\nجهت ارسال پیشنهادات، گزارش خطا یا دریافت راهنمایی می‌توانید از طریق تلگرام با ما در ارتباط باشید:",
+                            text = stringResource(R.string.about_support_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -114,7 +118,7 @@ fun AboutScreen(
                         ) {
                             Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("ارتباط با پشتیبانی در تلگرام")
+                            Text(stringResource(R.string.about_telegram_btn))
                         }
                     }
                 }
@@ -133,14 +137,17 @@ fun AboutScreen(
                             Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = PersianNumberFormatter.formatDigits("تضمین 100٪ آفلاین و امنیت اطلاعات"),
+                                text = stringResource(
+                                    R.string.about_privacy_title,
+                                    PersianNumberFormatter.formatDigits("100")
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "برنامه دودوتا کاملاً مستقل و آفلاین کار می‌کند. هیچ سروری وجود ندارد و هیچ داده مالی، شخصی یا پیامکی از دستگاه شما خارج نمی‌شود.",
+                            text = stringResource(R.string.about_privacy_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )

@@ -26,9 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.DebtPaymentEntity
 import ir.mmd.dodota.data.model.DebtType
@@ -81,7 +83,7 @@ fun DebtDetailScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = debt?.personOrCompanyName ?: "جزئیات تسویه",
+                title = debt?.personOrCompanyName ?: stringResource(R.string.debt_detail_default_title),
                 onBackClick = onBack,
                 actions = {
                     if (debt != null) {
@@ -102,7 +104,7 @@ fun DebtDetailScreen(
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.navigationBarsPadding()
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "ثبت پرداخت/دریافت")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.debt_detail_add_cd))
                 }
             }
         }
@@ -216,7 +218,7 @@ fun DebtDetailScreen(
                                             color = if (percentPaid >= 100) IncomeGreen else accentColor
                                         )
                                         Text(
-                                            text = "تسویه‌شده",
+                                            text = stringResource(R.string.debt_detail_settled_pct),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -229,11 +231,13 @@ fun DebtDetailScreen(
                                         color = accentColor.copy(alpha = 0.2f)
                                     ) {
                                         Text(
-                                            text = when {
-                                                isCheck -> "چک صیادی / بانکی"
-                                                isOwe -> "بدهی"
-                                                else -> "طلب"
-                                            },
+                                            text = stringResource(
+                                                when {
+                                                    isCheck -> R.string.debt_detail_badge_check
+                                                    isOwe -> R.string.debt_side_owe
+                                                    else -> R.string.debt_side_receivable
+                                                }
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = accentColor,
@@ -248,7 +252,7 @@ fun DebtDetailScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "مبلغ کل: ${PersianNumberFormatter.formatCurrency(d.totalAmount, userPreferences.currency)}",
+                                        text = stringResource(R.string.debt_detail_total_amount, PersianNumberFormatter.formatCurrency(d.totalAmount, userPreferences.currency)),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -278,7 +282,7 @@ fun DebtDetailScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = if (isOwe) "تا الان پرداخت کردم" else "تا الان دریافت کردم",
+                                                text = stringResource(if (isOwe) R.string.debt_detail_paid_sofar else R.string.debt_detail_received_sofar),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = IncomeGreen,
                                                 fontWeight = FontWeight.Bold
@@ -312,7 +316,7 @@ fun DebtDetailScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "مانده تسویه‌نشده",
+                                                text = stringResource(R.string.debt_detail_remaining_unsettled),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = accentColor,
                                                 fontWeight = FontWeight.Bold
@@ -348,7 +352,7 @@ fun DebtDetailScreen(
 
                 item {
                     Text(
-                        text = if (isOwe) "تاریخچه پرداخت‌ها" else "تاریخچه دریافت‌ها",
+                        text = stringResource(if (isOwe) R.string.debt_detail_pay_history else R.string.debt_detail_receive_history),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -357,7 +361,7 @@ fun DebtDetailScreen(
                 if (payments.isEmpty()) {
                     item {
                         EmptyStateCard(
-                            title = if (isOwe) "پرداختی ثبت نشده است" else "دریافتی ثبت نشده است",
+                            title = stringResource(if (isOwe) R.string.debt_detail_empty_pay else R.string.debt_detail_empty_receive),
                             description = ""
                         )
                     }
@@ -377,7 +381,7 @@ fun DebtDetailScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = payment.notes.ifBlank { "پرداخت ثبت‌شده" },
+                                        text = payment.notes.ifBlank { stringResource(R.string.debt_detail_payment_fallback) },
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -401,7 +405,7 @@ fun DebtDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Delete,
-                                            contentDescription = "حذف پرداخت",
+                                            contentDescription = stringResource(R.string.debt_detail_delete_payment_cd),
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -431,14 +435,16 @@ fun DebtDetailScreen(
 
         GraphicalFormDialog(
             onDismissRequest = { showPaymentDialog = false },
-            title = when {
-                isCheck -> "ثبت پاس شدن چک"
-                isOwe -> "ثبت پرداخت بدهی"
-                else -> "ثبت دریافت طلب"
-            },
+            title = stringResource(
+                when {
+                    isCheck -> R.string.debt_detail_check_pass_title
+                    isOwe -> R.string.debt_quick_pay_title
+                    else -> R.string.debt_quick_receive_title
+                }
+            ),
             icon = Icons.Default.Payments,
             accentColor = IncomeGreen,
-            confirmText = if (isOwe) "ثبت پرداخت" else "ثبت دریافت",
+            confirmText = stringResource(if (isOwe) R.string.debt_record_pay_btn else R.string.debt_record_receive_btn),
             onConfirm = {
                 val amount = PersianNumberFormatter.parseAmount(paymentAmountText)
                 if (amount > 0) {
@@ -449,11 +455,15 @@ fun DebtDetailScreen(
                             accountId = selectedAccId,
                             notes = paymentNote
                         )
-                        Toast.makeText(context, if (isOwe) "پرداخت با موفقیت ثبت شد" else "دریافت با موفقیت ثبت شد", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(if (isOwe) R.string.debt_payment_recorded_toast else R.string.debt_receipt_recorded_toast),
+                            Toast.LENGTH_SHORT
+                        ).show()
                         showPaymentDialog = false
                     }
                 } else {
-                    Toast.makeText(context, "لطفاً مبلغ معتبر وارد کنید", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                 }
             }
         ) {
@@ -461,16 +471,17 @@ fun DebtDetailScreen(
                 value = paymentAmountText,
                 onValueChange = { paymentAmountText = it },
                 currency = userPreferences.currency,
-                label = if (isOwe) "مبلغ پرداخت‌شده" else "مبلغ دریافت‌شده"
+                label = stringResource(if (isOwe) R.string.debt_paid_label else R.string.debt_received_label)
             )
             if (activeAccounts.isNotEmpty()) {
                 val selectedAccObj = activeAccounts.firstOrNull { it.id == selectedAccId } ?: activeAccounts.first()
+                val accSubTemplate = stringResource(R.string.debt_account_balance_sub)
                 DodotaDropdownField(
-                    label = if (isOwe) "حساب پرداخت‌کننده" else "حساب دریافت‌کننده",
+                    label = stringResource(if (isOwe) R.string.debt_pay_account_label else R.string.debt_receive_account_label),
                     selectedText = "${selectedAccObj.name} (${PersianNumberFormatter.formatCurrency(selectedAccObj.balance, userPreferences.currency)})",
                     items = activeAccounts,
                     itemText = { it.name },
-                    itemSubtitle = { "موجودی: ${PersianNumberFormatter.formatCurrency(it.balance, userPreferences.currency)}" },
+                    itemSubtitle = { accSubTemplate.format(PersianNumberFormatter.formatCurrency(it.balance, userPreferences.currency)) },
                     onItemSelected = { selectedAccId = it.id },
                     leadingIcon = Icons.Default.CreditCard
                 )
@@ -478,7 +489,7 @@ fun DebtDetailScreen(
             DodotaTextField(
                 value = paymentNote,
                 onValueChange = { paymentNote = it },
-                label = "توضیحات",
+                label = stringResource(R.string.common_notes),
                 leadingIcon = Icons.Default.Notes,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -488,37 +499,41 @@ fun DebtDetailScreen(
     paymentToDelete?.let { payment ->
         AlertDialog(
             onDismissRequest = { paymentToDelete = null },
-            title = { Text("حذف پرداخت") },
-            text = { Text("آیا از حذف این پرداخت به مبلغ ${PersianNumberFormatter.formatCurrency(payment.amount, userPreferences.currency)} اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.debt_detail_delete_payment_title)) },
+            text = { Text(stringResource(R.string.debt_detail_delete_payment_confirm, PersianNumberFormatter.formatCurrency(payment.amount, userPreferences.currency))) },
             confirmButton = {
                 Button(
                     onClick = {
                         if (debt != null) {
                             coroutineScope.launch {
                                 repository.deleteDebtPayment(debt!!, payment)
-                                Toast.makeText(context, "پرداخت حذف شد", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.debt_detail_payment_deleted_toast), Toast.LENGTH_SHORT).show()
                                 paymentToDelete = null
                             }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { paymentToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
     }
 
     if (showPrintDialog && debt != null) {
-        val subSections = remember {
+        val summaryTitle = stringResource(R.string.debt_detail_print_summary)
+        val summarySub = stringResource(R.string.debt_detail_print_summary_sub)
+        val historyTitle = stringResource(R.string.debt_detail_print_history)
+        val historySub = stringResource(R.string.debt_detail_print_history_sub)
+        val subSections = remember(summaryTitle, historyTitle) {
             listOf(
-                PrintableSubSection("debt_summary", "مشخصات و وضعیت تسویه", "مبلغ کل، پرداخت‌شده و مانده"),
-                PrintableSubSection("payments", "تاریخچه پرداخت‌ها / وصول‌ها", "جدول ریز پرداختی‌های ثبت‌شده")
+                PrintableSubSection("debt_summary", summaryTitle, summarySub),
+                PrintableSubSection("payments", historyTitle, historySub)
             )
         }
         DodotaPrintDialog(
@@ -537,6 +552,7 @@ fun DebtDetailScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildDebtDetailDocument(
+                    context = context,
                     payload = payload,
                     debt = debt!!,
                     payments = payments,

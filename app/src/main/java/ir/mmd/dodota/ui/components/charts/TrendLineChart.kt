@@ -32,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.util.PersianNumberFormatter
 
@@ -45,9 +47,10 @@ fun TrendLineChart(
     points: List<TrendPoint>,
     currency: AppCurrency,
     lineColor: Color = MaterialTheme.colorScheme.primary,
-    chartTitle: String = "روند تغییرات",
+    chartTitle: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val resolvedTitle = chartTitle ?: stringResource(R.string.chart_trend_default_title)
     if (points.size < 2 || points.all { it.value == 0L }) {
         Surface(
             shape = RoundedCornerShape(18.dp),
@@ -71,7 +74,7 @@ fun TrendLineChart(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "داده کافی برای ترسیم نمودار خطی روند (حداقل ۲ روز/ماه) وجود ندارد",
+                    text = stringResource(R.string.chart_trend_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline,
                     textAlign = TextAlign.Center
@@ -266,12 +269,15 @@ fun TrendLineChart(
                     ) {
                         Column {
                             Text(
-                                text = "نقطه انتخابی: ${PersianNumberFormatter.formatDigits(pt.label, currency)}",
+                                text = stringResource(
+                                    R.string.chart_trend_selected,
+                                    PersianNumberFormatter.formatDigits(pt.label, currency)
+                                ),
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Text(
-                                text = chartTitle,
+                                text = resolvedTitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )

@@ -1,5 +1,6 @@
 package ir.mmd.dodota.ui.screens.debts
 
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,9 +31,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
@@ -40,6 +43,7 @@ import ir.mmd.dodota.ui.components.*
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.AlarmHelper
+import ir.mmd.dodota.util.AlarmScheduleResult
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
 import ir.mmd.dodota.util.PersianDateHelper
@@ -93,7 +97,7 @@ fun ChecksScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = "چک‌ها",
+                title = stringResource(R.string.tool_checks_short),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -113,7 +117,7 @@ fun ChecksScreen(
                     .navigationBarsPadding()
                     .testTag("add_check_fab")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "ثبت چک جدید")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.checks_add_cd))
             }
         }
     ) { paddingValues ->
@@ -216,7 +220,7 @@ fun ChecksScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "پاس‌شده:",
+                                            text = stringResource(R.string.checks_passed_colon),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = IncomeGreen,
                                             fontWeight = FontWeight.Bold
@@ -242,7 +246,7 @@ fun ChecksScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "مانده چک‌ها:",
+                                            text = stringResource(R.string.checks_remaining_colon),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = accentColor,
                                             fontWeight = FontWeight.Bold
@@ -264,7 +268,7 @@ fun ChecksScreen(
             if (checkItems.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "چکی ثبت نشده است",
+                        title = stringResource(R.string.checks_empty_title),
                         description = "",
                         icon = Icons.Outlined.FactCheck
                     )
@@ -296,7 +300,7 @@ fun ChecksScreen(
                                             border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
                                         ) {
                                             Text(
-                                                text = if (check.type == DebtType.DEBT_I_OWE) "چک پرداختی" else "چک دریافتی",
+                                                text = stringResource(if (check.type == DebtType.DEBT_I_OWE) R.string.checks_type_pay else R.string.checks_type_receive),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = accentColor,
@@ -330,7 +334,7 @@ fun ChecksScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Edit,
-                                            contentDescription = "ویرایش چک",
+                                            contentDescription = stringResource(R.string.checks_edit_cd),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -341,7 +345,7 @@ fun ChecksScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Delete,
-                                            contentDescription = "حذف چک",
+                                            contentDescription = stringResource(R.string.checks_delete_cd),
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -356,12 +360,12 @@ fun ChecksScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "مبلغ کل: ${PersianNumberFormatter.formatCurrency(check.totalAmount, userPreferences.currency)}",
+                                    text = stringResource(R.string.debt_detail_total_amount, PersianNumberFormatter.formatCurrency(check.totalAmount, userPreferences.currency)),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "مانده: ${PersianNumberFormatter.formatCurrency(remaining, userPreferences.currency)}",
+                                    text = stringResource(R.string.debt_rem_desc_remaining, PersianNumberFormatter.formatCurrency(remaining, userPreferences.currency)),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (remaining == 0L) IncomeGreen else accentColor
@@ -389,7 +393,7 @@ fun ChecksScreen(
                             ) {
                                 if (check.dueDateMillis != null) {
                                     Text(
-                                        text = "سررسید: ${PersianDateHelper.formatToPersianDate(check.dueDateMillis, userPreferences.currency.isEnglishDigits)}",
+                                        text = stringResource(R.string.debt_due_date_value, PersianDateHelper.formatToPersianDate(check.dueDateMillis, userPreferences.currency.isEnglishDigits)),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = accentColor,
                                         fontWeight = FontWeight.Bold
@@ -406,7 +410,7 @@ fun ChecksScreen(
                                         modifier = Modifier.clickable { checkForQuickPay = check }
                                     ) {
                                         Text(
-                                            text = "پاس شدن چک",
+                                            text = stringResource(R.string.checks_pass_btn),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = IncomeGreen,
@@ -422,6 +426,9 @@ fun ChecksScreen(
         }
     }
 
+    var pendingPastCheckSave by remember { mutableStateOf<((Long) -> Unit)?>(null) }
+    var showExactAlarmDialog by remember { mutableStateOf(false) }
+
     if (showAddDialog || checkToEdit != null) {
         val editing = checkToEdit
         AddOrEditCheckDialog(
@@ -433,67 +440,112 @@ fun ChecksScreen(
                 checkToEdit = null
             },
             onSave = { title, totalAmount, paidAmount, dueDateMillis, notes, type, checkNumber, enableReminder, offsetDays, hour, minute ->
-                coroutineScope.launch {
-                    val safePaid = paidAmount.coerceIn(0L, totalAmount)
-                    val status = if (safePaid >= totalAmount && totalAmount > 0L) DebtStatus.SETTLED else DebtStatus.ACTIVE
-                    val effectiveDueDate = dueDateMillis ?: System.currentTimeMillis()
+                val safePaid = paidAmount.coerceIn(0L, totalAmount)
+                val status = if (safePaid >= totalAmount && totalAmount > 0L) DebtStatus.SETTLED else DebtStatus.ACTIVE
+                val effectiveDueDate = dueDateMillis ?: System.currentTimeMillis()
+                val needsReminder = enableReminder && status != DebtStatus.SETTLED
 
-                    val savedId = if (editing == null) {
-                        repository.addDebt(
-                            DebtEntity(
-                                type = type,
-                                personOrCompanyName = title,
-                                totalAmount = totalAmount,
-                                paidAmount = safePaid,
-                                dueDateMillis = effectiveDueDate,
-                                notes = notes,
-                                isCheck = true,
-                                checkNumber = checkNumber,
-                                status = status
+                val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
+                    coroutineScope.launch {
+                        val savedId = if (editing == null) {
+                            repository.addDebt(
+                                DebtEntity(
+                                    type = type,
+                                    personOrCompanyName = title,
+                                    totalAmount = totalAmount,
+                                    paidAmount = safePaid,
+                                    dueDateMillis = effectiveDueDate,
+                                    notes = notes,
+                                    isCheck = true,
+                                    checkNumber = checkNumber,
+                                    status = status
+                                )
                             )
-                        )
-                    } else {
-                        repository.updateDebt(
-                            editing.copy(
-                                type = type,
-                                personOrCompanyName = title,
-                                totalAmount = totalAmount,
-                                paidAmount = safePaid,
-                                dueDateMillis = effectiveDueDate,
-                                notes = notes,
-                                isCheck = true,
-                                checkNumber = checkNumber,
-                                status = status
+                        } else {
+                            repository.updateDebt(
+                                editing.copy(
+                                    type = type,
+                                    personOrCompanyName = title,
+                                    totalAmount = totalAmount,
+                                    paidAmount = safePaid,
+                                    dueDateMillis = effectiveDueDate,
+                                    notes = notes,
+                                    isCheck = true,
+                                    checkNumber = checkNumber,
+                                    status = status
+                                )
                             )
-                        )
-                        editing.id
-                    }
-
-                    if (enableReminder && status != DebtStatus.SETTLED) {
-                        val triggerMillis = AlarmHelper.computeSmartTriggerMillis(effectiveDueDate, offsetDays, hour, minute)
-                        val remTitle = if (type == DebtType.DEBT_I_OWE) "سررسید چک پرداختی: $title" else "سررسید چک دریافتی: $title"
-                        val remDesc = "مانده: ${PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)}"
-                        val remId = repository.syncTargetReminder(
-                            targetType = ReminderTargetType.DEBT,
-                            targetId = savedId,
-                            title = remTitle,
-                            description = remDesc,
-                            dueDateTimeMillis = triggerMillis,
-                            offsetDays = offsetDays,
-                            enabled = true
-                        )
-                        if (remId != null) {
-                            AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, triggerMillis)
+                            editing.id
                         }
-                    } else if (editing != null) {
-                        repository.removeTargetReminders(ReminderTargetType.DEBT, editing.id)
-                    }
 
-                    Toast.makeText(context, "چک با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
-                    showAddDialog = false
-                    checkToEdit = null
+                        if (needsReminder && resolvedTriggerMillis != null) {
+                            val remTitle = context.getString(
+                                if (type == DebtType.DEBT_I_OWE) R.string.checks_rem_pay_title else R.string.checks_rem_receive_title,
+                                title
+                            )
+                            val remDesc = context.getString(
+                                R.string.debt_rem_desc_remaining,
+                                PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
+                            )
+                            val remId = repository.syncTargetReminder(
+                                targetType = ReminderTargetType.DEBT,
+                                targetId = savedId,
+                                title = remTitle,
+                                description = remDesc,
+                                dueDateTimeMillis = resolvedTriggerMillis,
+                                offsetDays = offsetDays,
+                                enabled = true
+                            )
+                            if (remId != null) {
+                                when (val result = AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis)) {
+                                    is AlarmScheduleResult.Success -> Unit
+                                    is AlarmScheduleResult.ExactAlarmPermissionMissing -> showExactAlarmDialog = true
+                                    is AlarmScheduleResult.Error -> {
+                                        Log.e("ChecksScreen", "Check alarm schedule failed: ${result.reason}", result.throwable)
+                                        Toast.makeText(context, context.getString(R.string.debt_alarm_err_toast), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        } else if (editing != null) {
+                            repository.removeTargetReminders(ReminderTargetType.DEBT, editing.id)
+                        }
+
+                        Toast.makeText(context, context.getString(R.string.checks_saved_toast), Toast.LENGTH_SHORT).show()
+                        showAddDialog = false
+                        checkToEdit = null
+                    }
+                }
+
+                if (needsReminder) {
+                    val eval = AlarmHelper.evaluateTriggerTime(effectiveDueDate, offsetDays, hour, minute)
+                    if (eval.isInPast) {
+                        pendingPastCheckSave = { immediateMs -> performSave(immediateMs) }
+                    } else {
+                        performSave(eval.triggerMillis)
+                    }
+                } else {
+                    performSave(null)
                 }
             }
+        )
+    }
+
+    pendingPastCheckSave?.let { onConfirmImmediate ->
+        PastReminderTimeDialog(
+            onConfirmImmediate = {
+                val action = onConfirmImmediate
+                pendingPastCheckSave = null
+                action(System.currentTimeMillis() + 3_000L)
+            },
+            onChooseAnotherTime = { pendingPastCheckSave = null },
+            onDismiss = { pendingPastCheckSave = null }
+        )
+    }
+
+    if (showExactAlarmDialog) {
+        ExactAlarmPermissionDialog(
+            onOpenSettings = { AlarmHelper.openExactAlarmSettings(context) },
+            onDismiss = { showExactAlarmDialog = false }
         )
     }
 
@@ -510,10 +562,10 @@ fun ChecksScreen(
         }
         GraphicalFormDialog(
             onDismissRequest = { checkForQuickPay = null },
-            title = "پاس شدن چک: ${check.personOrCompanyName}",
+            title = stringResource(R.string.checks_pass_dialog_title, check.personOrCompanyName),
             icon = Icons.Default.FactCheck,
             accentColor = IncomeGreen,
-            confirmText = "ثبت",
+            confirmText = stringResource(R.string.common_confirm),
             onConfirm = {
                 val amt = PersianNumberFormatter.parseAmount(amountText)
                 if (amt > 0L) {
@@ -524,11 +576,11 @@ fun ChecksScreen(
                             accountId = selectedAccId,
                             notes = note.trim()
                         )
-                        Toast.makeText(context, "پاس شدن چک ثبت شد ✓", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.checks_pass_saved_toast), Toast.LENGTH_SHORT).show()
                         checkForQuickPay = null
                     }
                 } else {
-                    Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                 }
             }
         ) {
@@ -536,16 +588,17 @@ fun ChecksScreen(
                 value = amountText,
                 onValueChange = { amountText = it },
                 currency = userPreferences.currency,
-                label = "مبلغ پاس‌شده"
+                label = stringResource(R.string.checks_pass_amount_label)
             )
             if (activeAccounts.isNotEmpty()) {
                 val selectedAccObj = activeAccounts.firstOrNull { it.id == selectedAccId } ?: activeAccounts.first()
+                val accSubTemplate = stringResource(R.string.debt_account_balance_sub)
                 DodotaDropdownField(
-                    label = if (check.type == DebtType.DEBT_I_OWE) "حساب پرداخت‌کننده" else "حساب دریافت‌کننده",
+                    label = stringResource(if (check.type == DebtType.DEBT_I_OWE) R.string.debt_pay_account_label else R.string.debt_receive_account_label),
                     selectedText = "${selectedAccObj.name} (${PersianNumberFormatter.formatCurrency(selectedAccObj.balance, userPreferences.currency)})",
                     items = activeAccounts,
                     itemText = { it.name },
-                    itemSubtitle = { "موجودی: ${PersianNumberFormatter.formatCurrency(it.balance, userPreferences.currency)}" },
+                    itemSubtitle = { accSubTemplate.format(PersianNumberFormatter.formatCurrency(it.balance, userPreferences.currency)) },
                     onItemSelected = { selectedAccId = it.id },
                     leadingIcon = Icons.Default.CreditCard
                 )
@@ -553,7 +606,7 @@ fun ChecksScreen(
             DodotaTextField(
                 value = note,
                 onValueChange = { note = it },
-                label = "توضیحات",
+                label = stringResource(R.string.common_notes),
                 leadingIcon = Icons.Default.Notes,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -563,39 +616,43 @@ fun ChecksScreen(
     checkToDelete?.let { check ->
         AlertDialog(
             onDismissRequest = { checkToDelete = null },
-            title = { Text("حذف چک") },
-            text = { Text("آیا از حذف چک «${check.personOrCompanyName}» اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.checks_delete_title)) },
+            text = { Text(stringResource(R.string.checks_delete_confirm, check.personOrCompanyName)) },
             confirmButton = {
                 Button(
                     onClick = {
                         coroutineScope.launch {
                             repository.deleteDebt(check)
-                            Toast.makeText(context, "چک حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.checks_deleted_toast), Toast.LENGTH_SHORT).show()
                             checkToDelete = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { checkToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
     }
 
     if (showPrintDialog) {
-        val subSections = remember {
+        val pendingTitle = stringResource(R.string.checks_print_pending)
+        val pendingSub = stringResource(R.string.checks_print_pending_sub)
+        val settledTitle = stringResource(R.string.checks_print_settled)
+        val settledSub = stringResource(R.string.checks_print_settled_sub)
+        val subSections = remember(pendingTitle, settledTitle) {
             listOf(
-                PrintableSubSection("pending_checks", "چک‌های در جریان", "چک‌های سررسیددار و پاس‌نشده"),
-                PrintableSubSection("settled_checks", "چک‌های پاس‌شده", "چک‌های تسویه‌شده")
+                PrintableSubSection("pending_checks", pendingTitle, pendingSub),
+                PrintableSubSection("settled_checks", settledTitle, settledSub)
             )
         }
         DodotaPrintDialog(
-            sectionTitle = "چک‌ها",
+            sectionTitle = stringResource(R.string.tool_checks_short),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = PrintDatePreset.ALL,
@@ -611,6 +668,7 @@ fun ChecksScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildChecksDocument(
+                    context = context,
                     payload = payload,
                     debts = checkItems,
                     userPreferences = userPreferences
@@ -665,15 +723,15 @@ private fun AddOrEditCheckDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = if (existingCheck == null) "ثبت چک جدید" else "ویرایش چک",
+        title = stringResource(if (existingCheck == null) R.string.checks_dialog_add_title else R.string.checks_dialog_edit_title),
         icon = Icons.Default.FactCheck,
         accentColor = accentColor,
-        confirmText = if (existingCheck == null) "ثبت چک" else "بروزرسانی",
+        confirmText = stringResource(if (existingCheck == null) R.string.checks_dialog_add_confirm else R.string.common_save_changes),
         onConfirm = {
             val amount = PersianNumberFormatter.parseAmount(amountText)
             val paidAmt = PersianNumberFormatter.parseAmount(paidAmountText)
             if (amount > 0L) {
-                val effectiveTitle = title.trim().ifBlank { "چک" }
+                val effectiveTitle = title.trim().ifBlank { context.getString(R.string.checks_fallback_title) }
                 onSave(
                     effectiveTitle,
                     amount,
@@ -688,7 +746,7 @@ private fun AddOrEditCheckDialog(
                     reminderMinute
                 )
             } else {
-                Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
             }
         }
     ) {
@@ -699,13 +757,13 @@ private fun AddOrEditCheckDialog(
             FilterChip(
                 selected = selectedType == DebtType.DEBT_I_OWE,
                 onClick = { selectedType = DebtType.DEBT_I_OWE },
-                label = { Text("چک پرداختی") },
+                label = { Text(stringResource(R.string.checks_type_pay)) },
                 modifier = Modifier.weight(1f)
             )
             FilterChip(
                 selected = selectedType == DebtType.RECEIVABLE_OWED_TO_ME,
                 onClick = { selectedType = DebtType.RECEIVABLE_OWED_TO_ME },
-                label = { Text("چک دریافتی") },
+                label = { Text(stringResource(R.string.checks_type_receive)) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -713,7 +771,7 @@ private fun AddOrEditCheckDialog(
         DodotaTextField(
             value = checkNumber,
             onValueChange = { checkNumber = PersianNumberFormatter.formatDigits(it, currency) },
-            label = "شماره صیادی یا نام بانک چک",
+            label = stringResource(R.string.checks_number_label),
             leadingIcon = Icons.Default.FactCheck,
             modifier = Modifier.fillMaxWidth()
         )
@@ -721,7 +779,7 @@ private fun AddOrEditCheckDialog(
         DodotaTextField(
             value = title,
             onValueChange = { title = it },
-            label = "عنوان چک / در وجه",
+            label = stringResource(R.string.checks_title_label),
             leadingIcon = Icons.Default.Description,
             modifier = Modifier.fillMaxWidth()
         )
@@ -730,14 +788,14 @@ private fun AddOrEditCheckDialog(
             value = amountText,
             onValueChange = { amountText = it },
             currency = currency,
-            label = "مبلغ کل چک"
+            label = stringResource(R.string.checks_total_label)
         )
 
         PersianAmountInput(
             value = paidAmountText,
             onValueChange = { paidAmountText = it },
             currency = currency,
-            label = "مبلغ پاس‌شده"
+            label = stringResource(R.string.checks_pass_amount_label)
         )
 
         OutlinedButton(
@@ -749,7 +807,7 @@ private fun AddOrEditCheckDialog(
             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "تاریخ سررسید چک: ${PersianDateHelper.formatToPersianDate(dueDateMillis ?: System.currentTimeMillis(), currency.isEnglishDigits)}",
+                text = stringResource(R.string.checks_due_btn, PersianDateHelper.formatToPersianDate(dueDateMillis ?: System.currentTimeMillis(), currency.isEnglishDigits)),
                 fontWeight = FontWeight.Bold,
                 color = accentColor
             )
@@ -764,7 +822,7 @@ private fun AddOrEditCheckDialog(
             onHourChange = { reminderHour = it },
             selectedMinute = reminderMinute,
             onMinuteChange = { reminderMinute = it },
-            title = "یادآور و ساعت هشدار چک",
+            title = stringResource(R.string.checks_rem_section_title),
             dueDateMillis = dueDateMillis ?: System.currentTimeMillis(),
             onDueDateChange = { dueDateMillis = it }
         )
@@ -772,7 +830,7 @@ private fun AddOrEditCheckDialog(
         DodotaTextField(
             value = notes,
             onValueChange = { notes = it },
-            label = "توضیحات",
+            label = stringResource(R.string.common_notes),
             leadingIcon = Icons.Default.Notes,
             singleLine = false,
             minLines = 2,

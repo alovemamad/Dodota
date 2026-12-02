@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -95,6 +96,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
+import ir.mmd.dodota.R
 import ir.mmd.dodota.ui.navigation.BottomNavItem
 import kotlin.math.roundToInt
 
@@ -122,13 +124,8 @@ fun glassTabIcon(item: BottomNavItem): ImageVector = when (item) {
     BottomNavItem.SETTINGS -> GlassIcons.Gear
 }
 
-fun glassTabLabel(item: BottomNavItem): String = when (item) {
-    BottomNavItem.HOME -> "ویترین"
-    BottomNavItem.TRANSACTIONS -> "تراکنش"
-    BottomNavItem.REPORTS -> "گزارش"
-    BottomNavItem.DEBTS -> "بدهی‌ها"
-    BottomNavItem.SETTINGS -> "تنظیمات"
-}
+@Composable
+fun glassTabLabel(item: BottomNavItem): String = stringResource(item.glassTitleRes)
 
 private enum class BarMode { Full, Mini, Search }
 
@@ -194,7 +191,7 @@ fun GlassTabBar(
 private fun SearchCircle(backdrop: Backdrop?, tilt: State<Float>?, onClick: () -> Unit) {
     GlassCircleButton(
         icon = GlassIcons.Search,
-        label = "جستجو در تراکنش‌ها",
+        label = stringResource(R.string.glass_search_cd),
         onClick = onClick,
         size = GlassTabBarHeight,
         iconSize = 23.dp,
@@ -208,7 +205,7 @@ private fun SearchCircle(backdrop: Backdrop?, tilt: State<Float>?, onClick: () -
 private fun CurrentTabCircle(current: BottomNavItem, backdrop: Backdrop?, tilt: State<Float>?, onClick: () -> Unit) {
     GlassCircleButton(
         icon = glassTabIcon(current),
-        label = current.title,
+        label = stringResource(current.titleRes),
         onClick = onClick,
         size = GlassTabBarHeight,
         iconSize = 25.dp,
@@ -224,7 +221,7 @@ private fun SearchCapsule(search: GlassSearchState, backdrop: Backdrop?, tilt: S
     val c = Glass.colors
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val placeholder = "جستجو در تراکنش‌ها..."
+    val placeholder = stringResource(R.string.glass_search_placeholder)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Row(
         modifier
@@ -256,17 +253,18 @@ private fun SearchCapsule(search: GlassSearchState, backdrop: Backdrop?, tilt: S
         }
         if (search.query.isNotEmpty()) {
             val source = remember { MutableInteractionSource() }
+            val clearLabel = stringResource(R.string.glass_search_clear)
             Box(
                 Modifier
                     .size(48.dp)
                     .clip(CircleShape)
                     .testTag("glass_search_clear_button")
-                    .semantics { contentDescription = "پاک کردن جستجو" }
+                    .semantics { contentDescription = clearLabel }
                     .clickable(source, null, role = Role.Button) { search.query = "" },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(c.label3), contentAlignment = Alignment.Center) {
-                    Icon(GlassIcons.Close, contentDescription = "پاک کردن", tint = if (c.dark) Color.Black else Color.White, modifier = Modifier.size(12.dp))
+                    Icon(GlassIcons.Close, contentDescription = clearLabel, tint = if (c.dark) Color.Black else Color.White, modifier = Modifier.size(12.dp))
                 }
             }
         }

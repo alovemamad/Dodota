@@ -36,6 +36,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import androidx.compose.ui.platform.LocalContext
 import ir.mmd.dodota.data.preferences.UserPreferences
@@ -63,7 +66,7 @@ private data class CalendarObligationEvent(
     val dayOfMonth: Int,
     val dateMillis: Long,
     val color: Color,
-    val typeBadge: String,
+    @StringRes val typeBadgeRes: Int,
     val isCompleted: Boolean
 )
 
@@ -114,7 +117,7 @@ fun FinancialCalendarScreen(
     val planMap = remember(installmentPlans) { installmentPlans.associateBy { it.id } }
 
     // Build all Obligation Events across all years so we can filter by selectedYear & selectedMonth
-    val allObligationEvents = remember(debts, allInstallments, planMap, userPreferences.currency) {
+    val allObligationEvents = remember(debts, allInstallments, planMap, userPreferences.currency, context) {
         val events = mutableListOf<CalendarObligationEvent>()
 
         // 1. Debts, Receivables & Checks
@@ -127,25 +130,25 @@ fun FinancialCalendarScreen(
                 debt.type == DebtType.DEBT_I_OWE -> CalendarDebtRed
                 else -> CalendarReceivableGreen
             }
-            val badge = when {
-                isCheck && debt.type == DebtType.DEBT_I_OWE -> "چک پرداختی"
-                isCheck && debt.type == DebtType.RECEIVABLE_OWED_TO_ME -> "چک دریافتی"
-                debt.type == DebtType.DEBT_I_OWE -> "بدهی"
-                else -> "طلب"
+            val badgeRes = when {
+                isCheck && debt.type == DebtType.DEBT_I_OWE -> R.string.checks_type_pay
+                isCheck && debt.type == DebtType.RECEIVABLE_OWED_TO_ME -> R.string.checks_type_receive
+                debt.type == DebtType.DEBT_I_OWE -> R.string.enum_debt_owe
+                else -> R.string.enum_debt_receivable
             }
             val remaining = (debt.totalAmount - debt.paidAmount).coerceAtLeast(0L)
             events.add(
                 CalendarObligationEvent(
                     idKey = "debt_${debt.id}",
                     title = debt.personOrCompanyName,
-                    subtitle = if (debt.checkNumber.isNotBlank()) "شماره چک: ${PersianNumberFormatter.formatDigits(debt.checkNumber, userPreferences.currency)}" else debt.notes.ifBlank { badge },
+                    subtitle = if (debt.checkNumber.isNotBlank()) context.getString(R.string.calendar_check_num_sub, PersianNumberFormatter.formatDigits(debt.checkNumber, userPreferences.currency)) else debt.notes.ifBlank { context.getString(badgeRes) },
                     amount = if (remaining > 0) remaining else debt.totalAmount,
                     year = pDate.year,
                     month = pDate.month,
                     dayOfMonth = pDate.day,
                     dateMillis = due,
                     color = color,
-                    typeBadge = badge,
+                    typeBadgeRes = badgeRes,
                     isCompleted = debt.status == DebtStatus.SETTLED
                 )
             )
@@ -155,20 +158,26 @@ fun FinancialCalendarScreen(
         allInstallments.forEach { inst ->
             val pDate = PersianDateHelper.gregorianMillisToPersian(inst.dueDateMillis)
             val plan = planMap[inst.planId]
-            val planTitle = plan?.title ?: "اقساط"
+            val planTitle = plan?.title ?: context.getString(R.string.calendar_plans_fallback)
             val totalInst = plan?.numberOfInstallments ?: inst.installmentIndex
             events.add(
                 CalendarObligationEvent(
                     idKey = "inst_${inst.id}",
-                    title = "$planTitle (قسط ${PersianNumberFormatter.formatDigits(inst.installmentIndex, userPreferences.currency)} از ${PersianNumberFormatter.formatDigits(totalInst, userPreferences.currency)})",
-                    subtitle = plan?.creditorOrCompany?.ifBlank { "سررسید قسط" } ?: "سررسید قسط",
+                    title = context.getString(
+                        R.string.calendar_ob_installment_title,
+                        planTitle,
+                        PersianNumberFormatter.formatDigits(inst.installmentIndex, userPreferences.currency),
+                        PersianNumberFormatter.formatDigits(totalInst, userPreferences.currency)
+                    ),
+                    subtitle = plan?.creditorOrCompany?.ifBlank { context.getString(R.string.calendar_ob_installment_badge_sub) }
+                        ?: context.getString(R.string.calendar_ob_installment_badge_sub),
                     amount = inst.amount,
                     year = pDate.year,
                     month = pDate.month,
                     dayOfMonth = pDate.day,
                     dateMillis = inst.dueDateMillis,
                     color = CalendarInstallmentPurple,
-                    typeBadge = "قسط",
+                    typeBadgeRes = R.string.calendar_badge_installment,
                     isCompleted = inst.isPaid
                 )
             )
@@ -220,7 +229,7 @@ fun FinancialCalendarScreen(
         topBar = {
             // Item 16 & 19: Clean title "تقویم مالی" without "(چک، قسط...)" and without "امروز" in topBar
             DodotaTopBar(
-                title = "تقویم مالی",
+                title = stringResource(R.string.calendar_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -283,7 +292,7 @@ fun FinancialCalendarScreen(
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "سال قبل",
+                                    contentDescription = stringResource(R.string.comp_prev_year),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -330,7 +339,7 @@ fun FinancialCalendarScreen(
                                     }
                                     Icon(
                                         Icons.Default.KeyboardArrowDown,
-                                        contentDescription = "باز کردن فهرست سال‌ها",
+                                        contentDescription = stringResource(R.string.calendar_open_years_cd),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier
                                             .size(22.dp)
@@ -347,7 +356,7 @@ fun FinancialCalendarScreen(
                                     modifier = Modifier.clickable { selectedYear = currentPDate.year }
                                 ) {
                                     Text(
-                                        text = "امسال",
+                                        text = stringResource(R.string.calendar_this_year_btn),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -363,7 +372,7 @@ fun FinancialCalendarScreen(
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "سال بعد",
+                                    contentDescription = stringResource(R.string.comp_next_year),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -393,7 +402,7 @@ fun FinancialCalendarScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "انتخاب سال تقویم:",
+                                                text = stringResource(R.string.comp_select_year),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary
@@ -404,7 +413,7 @@ fun FinancialCalendarScreen(
                                             ) {
                                                 Icon(
                                                     Icons.Default.Close,
-                                                    contentDescription = "بستن",
+                                                    contentDescription = stringResource(R.string.common_close),
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -464,7 +473,7 @@ fun FinancialCalendarScreen(
                                                             )
                                                             if (isCurrentYear && !isSelected) {
                                                                 Text(
-                                                                    text = "امسال",
+                                                                    text = stringResource(R.string.calendar_this_year_btn),
                                                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                                                     fontWeight = FontWeight.Bold,
                                                                     color = MaterialTheme.colorScheme.primary
@@ -507,7 +516,7 @@ fun FinancialCalendarScreen(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "برای باز شدن سال‌ها روی سال لمس کنید",
+                                    text = stringResource(R.string.calendar_tap_years_hint),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                                     fontWeight = FontWeight.Medium
@@ -524,16 +533,23 @@ fun FinancialCalendarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "ماه‌های سال ${PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)}:",
+                                text = stringResource(
+                                    R.string.calendar_year_months_header,
+                                    PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = if (yearObligations.isNotEmpty()) {
-                                    "${PersianNumberFormatter.formatDigits(yearObligations.size, userPreferences.currency)} سررسید در سال ${PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)}"
+                                    stringResource(
+                                        R.string.calendar_year_ob_count,
+                                        PersianNumberFormatter.formatDigits(yearObligations.size, userPreferences.currency),
+                                        PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)
+                                    )
                                 } else {
-                                    "بدون سررسید ثبت‌شده در این سال"
+                                    stringResource(R.string.calendar_year_no_ob)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (yearObligations.isNotEmpty()) CalendarCheckGold else MaterialTheme.colorScheme.outline,
@@ -610,11 +626,11 @@ fun FinancialCalendarScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    LegendDotItem(label = "چک", color = CalendarCheckGold)
-                    LegendDotItem(label = "قسط", color = CalendarInstallmentPurple)
-                    LegendDotItem(label = "بدهی", color = CalendarDebtRed)
-                    LegendDotItem(label = "طلب", color = CalendarReceivableGreen)
-                    LegendDotItem(label = "تراکنش", color = MaterialTheme.colorScheme.primary)
+                    LegendDotItem(label = stringResource(R.string.calendar_legend_check), color = CalendarCheckGold)
+                    LegendDotItem(label = stringResource(R.string.calendar_badge_installment), color = CalendarInstallmentPurple)
+                    LegendDotItem(label = stringResource(R.string.enum_debt_owe), color = CalendarDebtRed)
+                    LegendDotItem(label = stringResource(R.string.enum_debt_receivable), color = CalendarReceivableGreen)
+                    LegendDotItem(label = stringResource(R.string.calendar_legend_tx), color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -671,7 +687,10 @@ fun FinancialCalendarScreen(
                             if (monthObligations.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${PersianNumberFormatter.formatDigits(monthObligations.size, userPreferences.currency)} سررسید در این ماه",
+                                    text = stringResource(
+                                        R.string.calendar_month_ob_count,
+                                        PersianNumberFormatter.formatDigits(monthObligations.size, userPreferences.currency)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CalendarCheckGold,
                                     fontWeight = FontWeight.Bold
@@ -775,13 +794,13 @@ fun FinancialCalendarScreen(
                                             ) {
                                                 Icon(
                                                     Icons.Default.Today,
-                                                    contentDescription = "امروز",
+                                                    contentDescription = stringResource(R.string.common_today),
                                                     tint = if (isViewingToday) MaterialTheme.colorScheme.primary else Color.White,
                                                     modifier = Modifier.size(15.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Text(
-                                                    text = "امروز",
+                                                    text = stringResource(R.string.common_today),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = if (isViewingToday) MaterialTheme.colorScheme.primary else Color.White
@@ -799,7 +818,12 @@ fun FinancialCalendarScreen(
             // Selected Day Header
             item {
                 Text(
-                    text = "سررسیدها و تراکنش‌های ${PersianNumberFormatter.formatDigits(selectedDay, userPreferences.currency)} ${PersianDateHelper.PERSIAN_MONTHS[selectedMonth - 1]} ${PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)}",
+                    text = stringResource(
+                        R.string.calendar_day_full_header,
+                        PersianNumberFormatter.formatDigits(selectedDay, userPreferences.currency),
+                        PersianDateHelper.PERSIAN_MONTHS[selectedMonth - 1],
+                        PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -837,12 +861,12 @@ fun FinancialCalendarScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = tx.title.ifBlank { cat?.name ?: "تراکنش" },
+                                    text = tx.title.ifBlank { cat?.name ?: stringResource(R.string.tx_default_title) },
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = tx.type.title,
+                                    text = stringResource(tx.type.titleRes),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -877,7 +901,7 @@ fun FinancialCalendarScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "برای امروز چیزی ثبت نشده برو عشق کن❤️🔥",
+                                text = stringResource(R.string.calendar_day_empty),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
@@ -892,8 +916,15 @@ fun FinancialCalendarScreen(
             if (monthObligations.isNotEmpty()) {
                 item {
                     DodotaExpandableSection(
-                        title = "همه سررسیدهای ${PersianDateHelper.PERSIAN_MONTHS[selectedMonth - 1]} ${PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)}",
-                        subtitle = "${PersianNumberFormatter.formatDigits(monthObligations.size, userPreferences.currency)} مورد در این ماه",
+                        title = stringResource(
+                            R.string.calendar_month_all_obs,
+                            PersianDateHelper.PERSIAN_MONTHS[selectedMonth - 1],
+                            PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)
+                        ),
+                        subtitle = stringResource(
+                            R.string.calendar_month_obs_sub,
+                            PersianNumberFormatter.formatDigits(monthObligations.size, userPreferences.currency)
+                        ),
                         icon = Icons.Default.EventNote,
                         initiallyExpanded = true
                     ) {
@@ -920,15 +951,25 @@ fun FinancialCalendarScreen(
         val monthEnd = remember(selectedYear, selectedMonth) {
             PersianDateHelper.getEndOfMonthMillis(selectedYear, selectedMonth)
         }
-        val subSections = remember {
-            listOf(
-                PrintableSubSection("transactions", "تراکنش‌های بازه", "درآمد، هزینه و انتقال‌های ثبت‌شده"),
-                PrintableSubSection("installments", "سررسید اقساط", "اقساط وام‌ها در بازه انتخابی"),
-                PrintableSubSection("checks_debts", "سررسید چک‌ها و بدهی/طلب", "تعهدات مالی بازه")
+        val subSections = listOf(
+            PrintableSubSection(
+                "transactions",
+                stringResource(R.string.calendar_print_tx_sec_range),
+                stringResource(R.string.calendar_print_tx_sec_range_sub)
+            ),
+            PrintableSubSection(
+                "installments",
+                stringResource(R.string.calendar_print_inst_sec),
+                stringResource(R.string.calendar_print_inst_sec_sub)
+            ),
+            PrintableSubSection(
+                "checks_debts",
+                stringResource(R.string.calendar_print_ob_sec_range),
+                stringResource(R.string.calendar_print_ob_sec_range_sub)
             )
-        }
+        )
         DodotaPrintDialog(
-            sectionTitle = "تقویم مالی",
+            sectionTitle = stringResource(R.string.calendar_title),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = PrintDatePreset.CUSTOM,
@@ -947,6 +988,7 @@ fun FinancialCalendarScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildCalendarDocument(
+                    context = context,
                     payload = payload,
                     transactions = transactions,
                     accounts = accounts,
@@ -1077,9 +1119,9 @@ private fun ObligationCalendarCard(
                     )
                 } else {
                     Icon(
-                        imageVector = when (event.typeBadge) {
-                            "قسط" -> Icons.Default.EventRepeat
-                            "چک پرداختی", "چک دریافتی" -> Icons.Default.FactCheck
+                        imageVector = when (event.typeBadgeRes) {
+                            R.string.calendar_badge_installment -> Icons.Default.EventRepeat
+                            R.string.checks_type_pay, R.string.checks_type_receive -> Icons.Default.FactCheck
                             else -> Icons.Default.Handshake
                         },
                         contentDescription = null,
@@ -1098,7 +1140,7 @@ private fun ObligationCalendarCard(
                         color = event.color.copy(alpha = 0.2f)
                     ) {
                         Text(
-                            text = event.typeBadge,
+                            text = stringResource(event.typeBadgeRes),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = event.color,
@@ -1108,7 +1150,7 @@ private fun ObligationCalendarCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     if (event.isCompleted) {
                         Text(
-                            text = "✓ تسویه شده",
+                            text = stringResource(R.string.calendar_ob_settled_badge),
                             style = MaterialTheme.typography.labelSmall,
                             color = IncomeGreen,
                             fontWeight = FontWeight.Bold

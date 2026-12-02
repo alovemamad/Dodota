@@ -18,8 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
@@ -65,7 +67,10 @@ fun BudgetsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "بودجه‌بندی ماهانه (${PersianDateHelper.PERSIAN_MONTHS[currentPDate.month - 1]})",
+                title = stringResource(
+                    R.string.budgets_month_header,
+                    PersianDateHelper.PERSIAN_MONTHS[currentPDate.month - 1]
+                ),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -82,7 +87,7 @@ fun BudgetsScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "تعریف بودجه")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.budgets_add_cd))
             }
         }
     ) { paddingValues ->
@@ -98,7 +103,7 @@ fun BudgetsScreen(
             if (budgets.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "بودجه‌ای برای این ماه ثبت نشده است",
+                        title = stringResource(R.string.budgets_empty_title),
                         description = "",
                         icon = Icons.Outlined.AccountBalanceWallet
                     )
@@ -140,12 +145,15 @@ fun BudgetsScreen(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
                                         Text(
-                                            text = cat?.name ?: "دسته‌بندی",
+                                            text = cat?.name ?: stringResource(R.string.tx_category_label),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "هشدار در ${PersianNumberFormatter.formatDigits(budget.warningThresholdPercent)}٪",
+                                            text = stringResource(
+                                                R.string.budgets_warn_at_label,
+                                                PersianNumberFormatter.formatDigits(budget.warningThresholdPercent)
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
@@ -162,7 +170,10 @@ fun BudgetsScreen(
                                         }
                                     ) {
                                         Text(
-                                            text = "${PersianNumberFormatter.formatDigits(percent)}٪",
+                                            text = stringResource(
+                                                R.string.budgets_pct_only,
+                                                PersianNumberFormatter.formatDigits(percent)
+                                            ),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = when {
@@ -180,7 +191,7 @@ fun BudgetsScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Edit,
-                                            contentDescription = "ویرایش بودجه",
+                                            contentDescription = stringResource(R.string.budgets_edit_cd),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -192,7 +203,7 @@ fun BudgetsScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Delete,
-                                            contentDescription = "حذف بودجه",
+                                            contentDescription = stringResource(R.string.budgets_delete_cd),
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -223,15 +234,24 @@ fun BudgetsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "مصرف: ${PersianNumberFormatter.formatCurrency(spent, userPreferences.currency)}",
+                                    text = stringResource(
+                                        R.string.budgets_spent_total,
+                                        PersianNumberFormatter.formatCurrency(spent, userPreferences.currency)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (remaining >= 0) {
-                                        "باقی‌مانده: ${PersianNumberFormatter.formatCurrency(remaining, userPreferences.currency)}"
+                                        stringResource(
+                                            R.string.budgets_remaining_amount,
+                                            PersianNumberFormatter.formatCurrency(remaining, userPreferences.currency)
+                                        )
                                     } else {
-                                        "عبور از سقف: ${PersianNumberFormatter.formatCurrency(kotlin.math.abs(remaining), userPreferences.currency)}"
+                                        stringResource(
+                                            R.string.budgets_exceeded_by,
+                                            PersianNumberFormatter.formatCurrency(kotlin.math.abs(remaining), userPreferences.currency)
+                                        )
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
@@ -260,7 +280,7 @@ fun BudgetsScreen(
                             warningThresholdPercent = warningThreshold
                         )
                     )
-                    Toast.makeText(context, "بودجه ثبت شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.budgets_saved_toast), Toast.LENGTH_SHORT).show()
                     showAddDialog = false
                 }
             }
@@ -271,7 +291,7 @@ fun BudgetsScreen(
         val cat = categoryMap[budget.categoryId]
         EditBudgetDialog(
             budget = budget,
-            categoryName = cat?.name ?: "دسته‌بندی",
+            categoryName = cat?.name ?: stringResource(R.string.tx_category_label),
             currency = userPreferences.currency,
             onDismiss = { budgetToEdit = null },
             onSave = { newAmount, warningThreshold ->
@@ -282,7 +302,7 @@ fun BudgetsScreen(
                             warningThresholdPercent = warningThreshold
                         )
                     )
-                    Toast.makeText(context, "بودجه با موفقیت ویرایش شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.budgets_updated_toast), Toast.LENGTH_SHORT).show()
                     budgetToEdit = null
                 }
             }
@@ -293,25 +313,32 @@ fun BudgetsScreen(
         val cat = categoryMap[budget.categoryId]
         AlertDialog(
             onDismissRequest = { budgetToDelete = null },
-            title = { Text("حذف بودجه") },
-            text = { Text("آیا مطمئن هستید که می‌خواهید بودجه دسته‌بندی «${cat?.name ?: "انتخاب شده"}» برای این ماه حذف شود؟") },
+            title = { Text(stringResource(R.string.budgets_delete_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.budgets_delete_confirm,
+                        cat?.name ?: stringResource(R.string.tx_budget_fallback_cat)
+                    )
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
                         coroutineScope.launch {
                             repository.deleteBudget(budget)
-                            Toast.makeText(context, "بودجه حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.budgets_deleted_toast), Toast.LENGTH_SHORT).show()
                             budgetToDelete = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { budgetToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -321,12 +348,12 @@ fun BudgetsScreen(
         val monthTitle = PersianDateHelper.PERSIAN_MONTHS[currentPDate.month - 1]
         val budgetCatIds = remember(budgets) { budgets.map { it.categoryId }.toSet() }
         DodotaPrintDialog(
-            sectionTitle = "بودجه‌بندی ماهانه ($monthTitle)",
+            sectionTitle = stringResource(R.string.budgets_month_header, monthTitle),
             userPreferences = userPreferences,
             supportsDateRange = false,
             subSections = listOf(
-                PrintableSubSection("budgets_status", "وضعیت بودجه‌های ماهانه"),
-                PrintableSubSection("expenses_detail", "ریز هزینه‌های مرتبط")
+                PrintableSubSection("budgets_status", stringResource(R.string.budgets_print_status)),
+                PrintableSubSection("expenses_detail", stringResource(R.string.budgets_print_expenses_detail))
             ),
             countProvider = { key, _, _ ->
                 when (key) {
@@ -340,6 +367,7 @@ fun BudgetsScreen(
             onConfirmPrint = { payload ->
                 showPrintDialog = false
                 val doc = DodotaPrintBuilders.buildBudgetsDocument(
+                    context = context,
                     payload = payload,
                     budgets = budgets,
                     categories = categories,
@@ -369,21 +397,21 @@ fun AddBudgetDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "تعریف بودجه ماهانه",
+        title = stringResource(R.string.budgets_dialog_add_title),
         icon = Icons.Outlined.AccountBalanceWallet,
-        confirmText = "ذخیره بودجه",
+        confirmText = stringResource(R.string.budgets_dialog_add_confirm),
         onConfirm = {
             val amount = PersianNumberFormatter.parseAmount(amountText)
             when {
-                selectedCatId == null -> Toast.makeText(context, "لطفاً دسته‌بندی را انتخاب کنید", Toast.LENGTH_SHORT).show()
-                amount <= 0L -> Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                selectedCatId == null -> Toast.makeText(context, context.getString(R.string.budgets_err_select_cat), Toast.LENGTH_SHORT).show()
+                amount <= 0L -> Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                 else -> onSave(selectedCatId!!, amount, warningThreshold)
             }
         }
     ) {
         DodotaExpandableSelector(
-            label = "انتخاب دسته‌بندی هزینه",
-            selectedTitle = selectedCat?.name ?: "انتخاب دسته‌بندی",
+            label = stringResource(R.string.budgets_pick_cat_label),
+            selectedTitle = selectedCat?.name ?: stringResource(R.string.tx_category_pick),
             leadingIcon = {
                 CategoryIconView(
                     iconName = selectedCat?.iconName ?: "category",
@@ -427,11 +455,14 @@ fun AddBudgetDialog(
             value = amountText,
             onValueChange = { amountText = it },
             currency = currency,
-            label = "سقف بودجه ماهانه"
+            label = stringResource(R.string.budgets_limit_field_label)
         )
 
         Text(
-            text = "درصد هشدار مصرف: ${PersianNumberFormatter.formatDigits(warningThreshold)}٪",
+            text = stringResource(
+                R.string.budgets_alert_threshold_label,
+                PersianNumberFormatter.formatDigits(warningThreshold)
+            ),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
@@ -458,15 +489,15 @@ fun EditBudgetDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "ویرایش بودجه «$categoryName»",
+        title = stringResource(R.string.budgets_dialog_edit_title, categoryName),
         icon = Icons.Outlined.Edit,
-        confirmText = "بروزرسانی",
+        confirmText = stringResource(R.string.accounts_update_btn),
         onConfirm = {
             val amount = PersianNumberFormatter.parseAmount(amountText)
             if (amount > 0L) {
                 onSave(amount, warningThreshold)
             } else {
-                Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
             }
         }
     ) {
@@ -474,11 +505,14 @@ fun EditBudgetDialog(
             value = amountText,
             onValueChange = { amountText = it },
             currency = currency,
-            label = "سقف بودجه ماهانه جدید"
+            label = stringResource(R.string.budgets_limit_new_field_label)
         )
 
         Text(
-            text = "درصد هشدار مصرف: ${PersianNumberFormatter.formatDigits(warningThreshold)}٪",
+            text = stringResource(
+                R.string.budgets_alert_threshold_label,
+                PersianNumberFormatter.formatDigits(warningThreshold)
+            ),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary

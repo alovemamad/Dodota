@@ -1,5 +1,6 @@
 package ir.mmd.dodota.ui.screens.reports
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -25,9 +26,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
@@ -49,17 +52,17 @@ import ir.mmd.dodota.util.DodotaPrintHelper
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
 
-enum class ReportPeriod(val title: String) {
-    THIS_MONTH("این ماه"),
-    LAST_THREE_MONTHS("۳ ماه گذشته"),
-    THIS_YEAR("امسال"),
-    ALL("همه")
+enum class ReportPeriod(@StringRes val titleRes: Int) {
+    THIS_MONTH(R.string.report_period_this_month),
+    LAST_THREE_MONTHS(R.string.report_period_3_months),
+    THIS_YEAR(R.string.report_period_1_year),
+    ALL(R.string.report_period_all)
 }
 
-enum class ChartViewType(val title: String, val icon: ImageVector) {
-    PIE("سهم دایره‌ای", Icons.Default.DonutLarge),
-    BAR("مقایسه میله‌ای", Icons.Default.BarChart),
-    LINE("روند خطی", Icons.Default.ShowChart)
+enum class ChartViewType(@StringRes val titleRes: Int, val icon: ImageVector) {
+    PIE(R.string.report_chart_pie, Icons.Default.DonutLarge),
+    BAR(R.string.report_chart_bar, Icons.Default.BarChart),
+    LINE(R.string.report_chart_trend, Icons.Default.ShowChart)
 }
 
 @Composable
@@ -149,7 +152,7 @@ fun ReportsScreen(
     val dailyAvgExpense = if (totalExpense > 0) totalExpense / activeDaysCount else 0L
 
     // Slices for Pie Chart
-    val pieSlices = remember(filteredTransactions, categoryMap, pieCategoryType) {
+    val pieSlices = remember(filteredTransactions, categoryMap, pieCategoryType, context) {
         val defaultHexColors = listOf(
             "#EF4444", "#3B82F6", "#10B981", "#F59E0B", "#8B5CF6",
             "#06B6D4", "#EC4899", "#6366F1", "#EAB308", "#14B8A6"
@@ -161,7 +164,10 @@ fun ReportsScreen(
             .entries
             .mapIndexed { idx, (catId, txs) ->
                 val cat = catId?.let { categoryMap[it] }
-                val name = cat?.name ?: if (pieCategoryType == TransactionType.EXPENSE) "سایر هزینه‌ها" else "سایر درآمدها"
+                val name = cat?.name ?: context.getString(
+                    if (pieCategoryType == TransactionType.EXPENSE) R.string.reports_other_expenses
+                    else R.string.reports_other_incomes
+                )
                 val sum = txs.sumOf { it.amount }
                 val hex = cat?.colorHex ?: defaultHexColors[idx % defaultHexColors.size]
                 val color = parseHexColorCached(hex, defaultFallback)
@@ -180,7 +186,7 @@ fun ReportsScreen(
     }
 
     // Groups for Bar Comparison Chart (Last 6 Months across year boundaries) - Single pass O(N) accumulation
-    val barGroups = remember(transactions, currentPDate.year, currentPDate.month) {
+    val barGroups = remember(transactions, currentPDate.year, currentPDate.month, context, userPreferences.currency) {
         val monthPairs = buildList {
             var y = currentPDate.year
             var m = currentPDate.month
@@ -217,7 +223,11 @@ fun ReportsScreen(
             }
         }
         monthPairs.mapIndexed { idx, (_, m) ->
-            val label = PersianDateHelper.PERSIAN_MONTHS.getOrNull(m - 1) ?: "ماه $m"
+            val label = PersianDateHelper.PERSIAN_MONTHS.getOrNull(m - 1)
+                ?: context.getString(
+                    R.string.reports_month_fallback,
+                    PersianNumberFormatter.formatDigits(m, userPreferences.currency)
+                )
             BarComparisonGroup(
                 label = label,
                 incomeAmount = incomeTotals[idx],
@@ -266,7 +276,7 @@ fun ReportsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "آمار و نمودارهای هوشمند",
+                title = stringResource(R.string.reports_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -313,7 +323,7 @@ fun ReportsScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = period.title,
+                                        text = stringResource(period.titleRes),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
                                         color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
@@ -386,13 +396,16 @@ fun ReportsScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        text = "${PersianNumberFormatter.formatDigits(savingsRate, userPreferences.currency)}٪",
+                                        text = stringResource(
+                                            R.string.budgets_pct_only,
+                                            PersianNumberFormatter.formatDigits(savingsRate, userPreferences.currency)
+                                        ),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = healthColor
                                     )
                                     Text(
-                                        text = "پس‌انداز",
+                                        text = stringResource(R.string.reports_savings_short),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -411,7 +424,10 @@ fun ReportsScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "تراز خالص (${selectedPeriod.title})",
+                                        text = stringResource(
+                                            R.string.reports_net_balance_period,
+                                            stringResource(selectedPeriod.titleRes)
+                                        ),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = healthColor
@@ -425,7 +441,10 @@ fun ReportsScreen(
                                     color = if (netSavings >= 0) IncomeGreen else ExpenseRed
                                 )
                                 Text(
-                                    text = "${PersianNumberFormatter.formatDigits(filteredTransactions.size, userPreferences.currency)} تراکنش در این بازه",
+                                    text = stringResource(
+                                        R.string.reports_tx_count_in_period,
+                                        PersianNumberFormatter.formatDigits(filteredTransactions.size, userPreferences.currency)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -455,7 +474,7 @@ fun ReportsScreen(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "مجموع ورودی (درآمد)",
+                                            text = stringResource(R.string.reports_total_income_box),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = IncomeGreen,
                                             fontWeight = FontWeight.Bold
@@ -489,7 +508,7 @@ fun ReportsScreen(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "مجموع خروجی (هزینه)",
+                                            text = stringResource(R.string.reports_total_expense_box),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = ExpenseRed,
                                             fontWeight = FontWeight.Bold
@@ -516,12 +535,15 @@ fun ReportsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "نسبت مصرف به درآمد",
+                                    text = stringResource(R.string.reports_expense_ratio_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
                                 Text(
-                                    text = "${PersianNumberFormatter.formatDigits((expenseRatio * 100).toInt(), userPreferences.currency)}٪ مصرف‌شده",
+                                    text = stringResource(
+                                        R.string.reports_pct_consumed,
+                                        PersianNumberFormatter.formatDigits((expenseRatio * 100).toInt(), userPreferences.currency)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (expenseRatio > 0.85f) ExpenseRed else WarningAmber
@@ -574,7 +596,7 @@ fun ReportsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = "میانگین روزهای خرج",
+                                        text = stringResource(R.string.reports_daily_avg_card),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -614,7 +636,7 @@ fun ReportsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = "بزرگ‌ترین هزینه",
+                                        text = stringResource(R.string.reports_biggest_expense_card),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -667,7 +689,7 @@ fun ReportsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = chartType.title,
+                                    text = stringResource(chartType.titleRes),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -696,12 +718,15 @@ fun ReportsScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = if (pieCategoryType == TransactionType.EXPENSE) "کالبدشکافی هزینه‌ها" else "کالبدشکافی منابع درآمد",
+                                            text = stringResource(
+                                                if (pieCategoryType == TransactionType.EXPENSE) R.string.reports_pie_exp_title
+                                                else R.string.reports_pie_inc_title
+                                            ),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                         Text(
-                                            text = "برای مشاهده جزئیات، روی هر بخش نمودار ضربه بزنید",
+                                            text = stringResource(R.string.reports_pie_tap_hint),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
@@ -723,7 +748,7 @@ fun ReportsScreen(
                                                 .clickable { pieCategoryType = TransactionType.EXPENSE }
                                         ) {
                                             Text(
-                                                text = "هزینه‌ها",
+                                                text = stringResource(R.string.tx_chip_expenses),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (pieCategoryType == TransactionType.EXPENSE) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -738,7 +763,7 @@ fun ReportsScreen(
                                                 .clickable { pieCategoryType = TransactionType.INCOME }
                                         ) {
                                             Text(
-                                                text = "درآمدها",
+                                                text = stringResource(R.string.tx_chip_incomes),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (pieCategoryType == TransactionType.INCOME) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -759,12 +784,12 @@ fun ReportsScreen(
 
                             ChartViewType.BAR -> {
                                 Text(
-                                    text = "مقایسه میله‌ای درآمد و هزینه ماه‌های اخیر",
+                                    text = stringResource(R.string.reports_bar_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
-                                    text = "برای مشاهده تراز دقیق هر ماه، روی ستون آن ماه ضربه بزنید",
+                                    text = stringResource(R.string.reports_bar_hint),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -777,12 +802,12 @@ fun ReportsScreen(
 
                             ChartViewType.LINE -> {
                                 Text(
-                                    text = "نمودار خطی روند تراز مالی",
+                                    text = stringResource(R.string.reports_line_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
-                                    text = "نمایش شیب تغییرات موجودی و پس‌انداز انباشته در طول زمان",
+                                    text = stringResource(R.string.reports_line_hint),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -791,7 +816,7 @@ fun ReportsScreen(
                                     points = trendPoints,
                                     currency = userPreferences.currency,
                                     lineColor = if (netSavings >= 0) IncomeGreen else ExpenseRed,
-                                    chartTitle = "تراز انباشته دوره"
+                                    chartTitle = stringResource(R.string.reports_line_chart_title)
                                 )
                             }
                         }
@@ -808,16 +833,31 @@ fun ReportsScreen(
             ReportPeriod.THIS_YEAR -> PrintDatePreset.THIS_YEAR
             ReportPeriod.ALL -> PrintDatePreset.ALL
         }
-        val reportSubSections = remember {
-            listOf(
-                PrintableSubSection("kpi", "شاخص‌های کلیدی عملکرد", "درآمد، هزینه، نرخ پس‌انداز و میانگین روزانه"),
-                PrintableSubSection("categories", "تفکیک هزینه‌ها بر اساس دسته‌بندی", "جدول سهم هر دسته‌بندی از کل مخارج"),
-                PrintableSubSection("monthly", "مقایسه روند ۶ ماهه", "تراز درآمد و هزینه در ماه‌های اخیر"),
-                PrintableSubSection("transactions", "جدول ریز تراکنش‌های بازه", "تمامی تراکنش‌های ثبت‌شده در بازه", defaultSelected = false)
+        val reportSubSections = listOf(
+            PrintableSubSection(
+                "kpi",
+                stringResource(R.string.reports_print_kpi),
+                stringResource(R.string.reports_print_summary_sub)
+            ),
+            PrintableSubSection(
+                "categories",
+                stringResource(R.string.reports_print_categories),
+                stringResource(R.string.reports_print_categories_sub)
+            ),
+            PrintableSubSection(
+                "monthly",
+                stringResource(R.string.reports_print_monthly),
+                stringResource(R.string.reports_print_monthly_sub)
+            ),
+            PrintableSubSection(
+                "transactions",
+                stringResource(R.string.reports_print_transactions),
+                stringResource(R.string.reports_print_tx_list_sub),
+                defaultSelected = false
             )
-        }
+        )
         DodotaPrintDialog(
-            sectionTitle = "آمار و نمودارها",
+            sectionTitle = stringResource(R.string.nav_reports),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = initialPreset,
@@ -833,6 +873,7 @@ fun ReportsScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildReportsDocument(
+                    context = context,
                     payload = payload,
                     transactions = transactions,
                     categories = categories,

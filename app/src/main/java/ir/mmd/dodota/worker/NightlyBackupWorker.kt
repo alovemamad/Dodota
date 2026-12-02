@@ -1,6 +1,7 @@
 package ir.mmd.dodota.worker
 
 import android.content.Context
+import android.util.Log
 import androidx.work.*
 import ir.mmd.dodota.data.local.DodotaDatabase
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
@@ -19,7 +20,7 @@ class NightlyBackupWorker(
             val prefsRepo = UserPreferencesRepository(context)
             val prefs = prefsRepo.userPreferencesFlow.first()
 
-            if (prefs.isWeeklyBackupEnabled) {
+            if (prefs.isAutoBackupEnabled) {
                 val db = DodotaDatabase.getDatabase(context)
                 val backupRepo = BackupRepository(context, db)
                 // Save JSON file in MyFinanceBackup folder
@@ -28,17 +29,20 @@ class NightlyBackupWorker(
                     prefsRepo.updateLastBackupTime(System.currentTimeMillis())
                     Result.success()
                 } else {
+                    Log.w(TAG, "Nightly backup produced empty/missing file: ${file.absolutePath}")
                     Result.retry()
                 }
             } else {
                 Result.success()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "NightlyBackupWorker failed; scheduling retry", e)
             Result.retry()
         }
     }
 
     companion object {
+        private const val TAG = "NightlyBackupWorker"
         const val WORK_NAME = "dodota_nightly_backup_work"
 
         fun schedule(context: Context) {
@@ -46,17 +50,18 @@ class NightlyBackupWorker(
                 .setRequiresBatteryNotLow(true)
                 .build()
 
-            // Calculate initial delay until 03:00 AM
+            // Calculate initial delay until next 03:00:00.000 AM
             val currentDate = Calendar.getInstance()
             val dueDate = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, 3)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)
-                if (before(currentDate)) {
-                    add(Calendar.HOUR_OF_DAY, 24)
+                set(Calendar.MILLISECOND, 0)
+                if (!after(currentDate)) {
+                    add(Calendar.DAY_OF_YEAR, 1)
                 }
             }
-            val timeDiff = dueDate.timeInMillis - currentDate.timeInMillis
+            val timeDiff = (dueDate.timeInMillis - currentDate.timeInMillis).coerceAtLeast(0L)
 
             val nightlyWorkRequest = PeriodicWorkRequestBuilder<NightlyBackupWorker>(24, TimeUnit.HOURS)
                 .setConstraints(constraints)

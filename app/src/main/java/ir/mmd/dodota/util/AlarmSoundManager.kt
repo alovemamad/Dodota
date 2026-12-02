@@ -2,19 +2,15 @@ package ir.mmd.dodota.util
 
 import android.app.NotificationManager
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
+import android.content.Intent
 import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import ir.mmd.dodota.R
+import ir.mmd.dodota.data.local.DodotaDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,127 +21,138 @@ data class ActiveAlarmInfo(
     val notifId: Int,
     val title: String,
     val desc: String,
-    val triggerTimeMillis: Long = System.currentTimeMillis()
+    val triggerTimeMillis: Long = System.currentTimeMillis(),
+    val isTestPreview: Boolean = false
 )
 
 object AlarmSoundManager {
 
+    private const val TAG = "AlarmSoundManager"
+
     private val _activeAlarmState = MutableStateFlow<ActiveAlarmInfo?>(null)
     val activeAlarmState: StateFlow<ActiveAlarmInfo?> = _activeAlarmState.asStateFlow()
 
-    private var currentRingtone: Ringtone? = null
-    private var currentVibrator: Vibrator? = null
-    private var timeoutJob: Job? = null
-    private var lastAlarmStartTime: Long = 0L
+    internal fun updateActiveState(info: ActiveAlarmInfo?) {
+        _activeAlarmState.value = info
+    }
 
     /**
-     * Starts continuous ringing, vibration, and in-app state for an active alarm.
+     * Populates active alarm dialog state without starting or restarting audio playback.
      */
-    fun startAlarm(
-        context: Context,
+    fun showAlarmDialogOnly(
         reminderId: Long,
         notifId: Int,
         title: String,
         desc: String
     ) {
-        val appContext = context.applicationContext
+        if (_activeAlarmState.value == null) {
+            _activeAlarmState.value = ActiveAlarmInfo(
+                reminderId = reminderId,
+                notifId = notifId,
+                title = title,
+                desc = desc
+            )
+        }
+    }
 
-        // Set active alarm state for In-App dialog
+    fun startAlarm(
+        context: Context,
+        reminderId: Long,
+        notifId: Int,
+        title: String,
+        desc: String,
+        isTestPreview: Boolean = false
+    ) {
+        startAlarmService(context, reminderId, notifId, title, desc, isTestPreview)
+    }
+
+    /**
+     * Starts foreground AlarmRingService with looping alarm audio and vibration.
+     */
+    fun startAlarmService(
+        context: Context,
+        reminderId: Long,
+        notifId: Int,
+        title: String,
+        desc: String,
+        isTestPreview: Boolean = false
+    ) {
+        val appContext = context.applicationContext
+        val safeNotifId = (notifId and 0x0FFFFFFF).coerceAtLeast(1)
+
         _activeAlarmState.value = ActiveAlarmInfo(
             reminderId = reminderId,
-            notifId = notifId,
+            notifId = safeNotifId,
             title = title,
-            desc = desc
+            desc = desc,
+            isTestPreview = isTestPreview
         )
 
-        val now = System.currentTimeMillis()
-        if (currentRingtone?.isPlaying == true && (now - lastAlarmStartTime) < 15_000L) {
-            // Already ringing! Do not start another audio stream concurrently
-            return
+        val serviceIntent = Intent(appContext, AlarmRingService::class.java).apply {
+            action = AlarmRingService.ACTION_START
+            putExtra(AlarmHelper.EXTRA_REMINDER_ID, reminderId)
+            putExtra(ReminderAlarmReceiver.EXTRA_NOTIFICATION_ID, safeNotifId)
+            putExtra(AlarmHelper.EXTRA_REMINDER_TITLE, title)
+            putExtra(AlarmHelper.EXTRA_REMINDER_DESC, desc)
+            putExtra(AlarmRingService.EXTRA_IS_TEST_PREVIEW, isTestPreview)
         }
-        lastAlarmStartTime = now
 
-        // Stop any previous instance first
-        stopAudio()
-        stopVibration()
-
-        // 1. Play Alarm Ringtone
         try {
-            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: Settings.System.DEFAULT_ALARM_ALERT_URI
-
-            val ringtone = RingtoneManager.getRingtone(appContext, soundUri)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                val audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-                ringtone?.audioAttributes = audioAttributes
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                ringtone?.isLooping = true
-            }
-            ringtone?.play()
-            currentRingtone = ringtone
-        } catch (_: Exception) {}
-
-        // 2. Play Repeating Vibration
-        try {
-            val pattern = longArrayOf(0, 800, 400, 800, 400)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                val v = vm?.defaultVibrator
-                currentVibrator = v
-                v?.vibrate(VibrationEffect.createWaveform(pattern, 0))
-            } else {
-                @Suppress("DEPRECATION")
-                val v = appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                currentVibrator = v
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    v?.vibrate(VibrationEffect.createWaveform(pattern, 0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    v?.vibrate(pattern, 0)
-                }
-            }
-        } catch (_: Exception) {}
-
-        // 3. Auto-stop after 60 seconds to prevent indefinite ringing
-        timeoutJob?.cancel()
-        timeoutJob = CoroutineScope(Dispatchers.Main).launch {
-            delay(60_000L)
-            stopAlarm(appContext, notifId)
+            ContextCompat.startForegroundService(appContext, serviceIntent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not start AlarmRingService; falling back to notification only", e)
+            ReminderAlarmReceiver.showAlarmNotification(
+                context = appContext,
+                reminderId = reminderId,
+                notifId = safeNotifId,
+                title = title,
+                message = desc,
+                includeFullScreenIntent = !isTestPreview
+            )
         }
     }
 
     /**
-     * Completely stops ringing, vibration, dismisses the notification, and clears active state.
+     * Stops AlarmRingService, cancels notification, clears active alarm UI state, and clears snooze.
      */
-    fun stopAlarm(context: Context, notifId: Int? = null) {
-        timeoutJob?.cancel()
-        timeoutJob = null
-
-        stopAudio()
-        stopVibration()
+    fun stopAlarm(context: Context, notifId: Int? = null, clearSnoozeForReminderId: Long? = null) {
+        val appContext = context.applicationContext
+        val current = _activeAlarmState.value
 
         try {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (notifId != null && notifId != 0) {
-                nm.cancel(notifId)
-            } else {
-                val current = _activeAlarmState.value
-                if (current != null && current.notifId != 0) {
-                    nm.cancel(current.notifId)
+            appContext.stopService(Intent(appContext, AlarmRingService::class.java))
+        } catch (e: Exception) {
+            Log.w(TAG, "Error stopping AlarmRingService", e)
+        }
+
+        try {
+            val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val targetNotifId = notifId?.takeIf { it != 0 } ?: current?.notifId ?: 0
+            if (targetNotifId != 0) {
+                nm.cancel(targetNotifId)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed cancelling alarm notification", e)
+        }
+
+        val reminderIdToClear = clearSnoozeForReminderId ?: current?.reminderId
+        if (reminderIdToClear != null && reminderIdToClear > 0L) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    DodotaDatabase.getDatabase(appContext)
+                        .reminderDao()
+                        .updateSnoozeTime(reminderIdToClear, null)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed clearing snooze timestamp for reminder $reminderIdToClear", e)
                 }
             }
-        } catch (_: Exception) {}
+        }
 
         _activeAlarmState.value = null
     }
 
     /**
-     * Stops current alarm sound and schedules snooze for 10 minutes.
+     * Stops current alarm sound, persists snooze time in Room, and reschedules exact alarm.
      */
     fun snoozeAlarm(
         context: Context,
@@ -156,10 +163,23 @@ object AlarmSoundManager {
         minutes: Int = 10
     ) {
         val appContext = context.applicationContext
-        stopAlarm(appContext, notifId)
+        val safeMinutes = minutes.coerceIn(1, 60)
+        stopAlarm(appContext, notifId, clearSnoozeForReminderId = null)
 
-        val triggerTime = System.currentTimeMillis() + (minutes * 60 * 1000L)
-        val validReminderId = if (reminderId > 0) reminderId else System.currentTimeMillis()
+        val triggerTime = System.currentTimeMillis() + (safeMinutes * 60 * 1000L)
+        val validReminderId = if (reminderId > 0L) reminderId else System.currentTimeMillis()
+
+        if (reminderId > 0L) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    DodotaDatabase.getDatabase(appContext)
+                        .reminderDao()
+                        .updateSnoozeTime(reminderId, triggerTime)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed persisting snooze timestamp for reminder $reminderId", e)
+                }
+            }
+        }
 
         AlarmHelper.scheduleExactAlarm(
             context = appContext,
@@ -170,24 +190,13 @@ object AlarmSoundManager {
         )
 
         try {
-            val msg = "یادآور به مدت ${PersianNumberFormatter.formatDigits(minutes)} دقیقه به تعویق افتاد"
+            val msg = appContext.getString(
+                R.string.alarm_snoozed_toast,
+                PersianNumberFormatter.formatDigits(safeMinutes)
+            )
             Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
-        } catch (_: Exception) {}
-    }
-
-    private fun stopAudio() {
-        try {
-            if (currentRingtone?.isPlaying == true) {
-                currentRingtone?.stop()
-            }
-            currentRingtone = null
-        } catch (_: Exception) {}
-    }
-
-    private fun stopVibration() {
-        try {
-            currentVibrator?.cancel()
-            currentVibrator = null
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d(TAG, "Toast skipped in background", e)
+        }
     }
 }

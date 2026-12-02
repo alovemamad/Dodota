@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.AccountType
 import ir.mmd.dodota.data.preferences.UserPreferences
@@ -88,7 +91,7 @@ fun CardsManagerScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "کارت‌ها",
+                title = stringResource(R.string.cards_title),
                 onBackClick = onBack,
                 actions = {
                     IconButton(
@@ -99,7 +102,7 @@ fun CardsManagerScreen(
                     ) {
                         Icon(
                             Icons.Default.AddCard,
-                            contentDescription = "افزودن کارت جدید",
+                            contentDescription = stringResource(R.string.cards_add_btn),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -116,7 +119,7 @@ fun CardsManagerScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp),
                 icon = { Icon(Icons.Default.AddCard, contentDescription = null) },
-                text = { Text("ثبت کارت جدید", fontWeight = FontWeight.ExtraBold) }
+                text = { Text(stringResource(R.string.cards_add_btn), fontWeight = FontWeight.ExtraBold) }
             )
         }
     ) { paddingValues ->
@@ -133,12 +136,12 @@ fun CardsManagerScreen(
                 DodotaTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = "جستجوی نام کارت، بانک، شماره کارت یا صاحب کارت...",
+                    label = stringResource(R.string.cards_search_placeholder),
                     leadingIcon = Icons.Default.Search,
                     trailingContent = if (searchQuery.isNotEmpty()) {
                         {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "پاک کردن")
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.tx_clear_cd))
                             }
                         }
                     } else null,
@@ -149,7 +152,7 @@ fun CardsManagerScreen(
             if (activeCards.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "کارتی ثبت نشده است",
+                        title = stringResource(R.string.cards_empty_title),
                         description = "",
                         icon = Icons.Outlined.CreditCard
                     )
@@ -187,10 +190,10 @@ fun CardsManagerScreen(
                 coroutineScope.launch {
                     if (editingAccount == null) {
                         repository.insertAccount(updatedEntity)
-                        Toast.makeText(context, "کارت جدید ثبت شد", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.cards_saved_toast), Toast.LENGTH_SHORT).show()
                     } else {
                         repository.updateAccount(updatedEntity)
-                        Toast.makeText(context, "اطلاعات کارت ویرایش شد", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.cards_updated_toast), Toast.LENGTH_SHORT).show()
                     }
                     showAddOrEditDialog = false
                     editingAccount = null
@@ -202,25 +205,25 @@ fun CardsManagerScreen(
     deletingAccount?.let { acc ->
         AlertDialog(
             onDismissRequest = { deletingAccount = null },
-            title = { Text("حذف کارت بانکی", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("آیا از حذف کارت «${acc.name}» اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.cards_delete_title), fontWeight = FontWeight.ExtraBold) },
+            text = { Text(stringResource(R.string.cards_delete_confirm, acc.name)) },
             confirmButton = {
                 Button(
                     onClick = {
                         coroutineScope.launch {
                             repository.deleteAccountSafely(acc)
-                            Toast.makeText(context, "کارت حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.cards_deleted_toast), Toast.LENGTH_SHORT).show()
                             deletingAccount = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingAccount = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -229,13 +232,13 @@ fun CardsManagerScreen(
 
 private fun copyToClipboard(context: Context, label: String, value: String) {
     if (value.isBlank()) {
-        Toast.makeText(context, "$label ثبت نشده است", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.cards_err_field_empty, label), Toast.LENGTH_SHORT).show()
         return
     }
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val clip = ClipData.newPlainText(label, value)
     clipboard.setPrimaryClip(clip)
-    Toast.makeText(context, "$label کپی شد", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.cards_copied_field, label), Toast.LENGTH_SHORT).show()
 }
 
 private fun formatCardNumberGroups(raw: String): String {
@@ -299,7 +302,8 @@ private fun RealisticIranianBankCardItem(
     val baseColor = remember(account.colorHex, bankInfo) {
         bankInfo?.primaryColor ?: try {
             Color(android.graphics.Color.parseColor(account.colorHex))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("CardsManagerScreen", "Invalid account colorHex '${account.colorHex}'", e)
             Color(0xFF334155)
         }
     }
@@ -668,7 +672,7 @@ private fun RealisticIranianBankCardItem(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = if (bankInfo?.englishName?.isNotBlank() == true) bankInfo.englishName else "کارت نقدی",
+                                    text = if (bankInfo?.englishName?.isNotBlank() == true) bankInfo.englishName else stringResource(R.string.bank_debit_card_fa),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.5.sp,
@@ -691,13 +695,13 @@ private fun RealisticIranianBankCardItem(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .clickable { onCopyField("شماره حساب", account.accountNumber) }
+                                    .clickable { onCopyField(context.getString(R.string.cards_field_acc_no), account.accountNumber) }
                                     .padding(horizontal = 6.dp, vertical = 1.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = "شماره حساب: ",
+                                    text = "${stringResource(R.string.cards_field_acc_no)}: ",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = cardSubtextColor
@@ -723,7 +727,7 @@ private fun RealisticIranianBankCardItem(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .clickable {
-                                    if (displaySheba.isNotBlank()) onCopyField("شماره شبا", displaySheba)
+                                    if (displaySheba.isNotBlank()) onCopyField(context.getString(R.string.cards_field_sheba), displaySheba)
                                     else onEdit()
                                 }
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -760,7 +764,7 @@ private fun RealisticIranianBankCardItem(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable { onCopyField("شماره کارت", cleanDigits.ifBlank { account.cardNumber }) }
+                                .clickable { onCopyField(context.getString(R.string.cards_field_card_no), cleanDigits.ifBlank { account.cardNumber }) }
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -808,13 +812,13 @@ private fun RealisticIranianBankCardItem(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .clickable { onCopyField("تاریخ انقضا", formattedExpiry) }
+                                    .clickable { onCopyField(context.getString(R.string.cards_field_expiry), formattedExpiry) }
                                     .padding(horizontal = 4.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
-                                    text = "تاریخ انقضا:",
+                                    text = "${stringResource(R.string.cards_field_expiry)}:",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = cardSubtextColor
@@ -869,7 +873,7 @@ private fun RealisticIranianBankCardItem(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(4.dp))
-                                .clickable { onCopyField("نام صاحب کارت", ownerName) }
+                                .clickable { onCopyField(context.getString(R.string.cards_field_owner), ownerName) }
                                 .padding(vertical = 1.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -909,7 +913,7 @@ private fun RealisticIranianBankCardItem(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "موجودی:",
+                        text = stringResource(R.string.cards_balance_colon),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -930,24 +934,24 @@ private fun RealisticIranianBankCardItem(
                             val cleanCard = account.cardNumber.filter { it.isDigit() }.ifBlank { account.cardNumber.trim() }
                             val owner = account.cardHolderName.ifBlank { account.name }.trim()
                             val shareText = buildString {
-                                if (cleanCard.isNotBlank()) append("شماره کارت: $cleanCard\n")
-                                if (owner.isNotBlank()) append("به نام: $owner")
+                                if (cleanCard.isNotBlank()) append(context.getString(R.string.cards_share_card_no, cleanCard) + "\n")
+                                if (owner.isNotBlank()) append(context.getString(R.string.cards_share_owner_line, owner))
                             }.trim()
                             if (shareText.isNotBlank()) {
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, shareText)
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "ارسال اطلاعات کارت"))
+                                context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.cards_share_chooser)))
                             } else {
-                                Toast.makeText(context, "اطلاعات کارت جهت ارسال ثبت نشده است", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.cards_err_no_share_info), Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier.size(30.dp)
                     ) {
                         Icon(
                             Icons.Outlined.Share,
-                            contentDescription = "ارسال اطلاعات کارت",
+                            contentDescription = stringResource(R.string.cards_share_chooser),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(17.dp)
                         )
@@ -956,26 +960,26 @@ private fun RealisticIranianBankCardItem(
                     TextButton(
                         onClick = {
                             val fullInfo = buildString {
-                                append("بانک: ${account.bankName.ifBlank { account.name }}\n")
-                                if (account.cardHolderName.isNotBlank()) append("صاحب کارت: ${account.cardHolderName}\n")
-                                if (account.cardNumber.isNotBlank()) append("شماره کارت: ${account.cardNumber}\n")
-                                if (displaySheba.isNotBlank()) append("شبا: $displaySheba\n")
-                                if (account.accountNumber.isNotBlank()) append("شماره حساب: ${account.accountNumber}\n")
-                                if (account.cvv2.isNotBlank()) append("CVV2: ${account.cvv2}\n")
-                                if (account.expiryDate.isNotBlank()) append("انقضا: ${account.expiryDate}")
+                                append(context.getString(R.string.cards_copy_all_bank_line, account.bankName.ifBlank { account.name }) + "\n")
+                                if (account.cardHolderName.isNotBlank()) append(context.getString(R.string.cards_share_owner, account.cardHolderName) + "\n")
+                                if (account.cardNumber.isNotBlank()) append(context.getString(R.string.cards_share_card_no, account.cardNumber) + "\n")
+                                if (displaySheba.isNotBlank()) append(context.getString(R.string.cards_copy_all_sheba_line, displaySheba) + "\n")
+                                if (account.accountNumber.isNotBlank()) append(context.getString(R.string.cards_share_acc_no, account.accountNumber) + "\n")
+                                if (account.cvv2.isNotBlank()) append(context.getString(R.string.cards_copy_all_cvv2_line, account.cvv2) + "\n")
+                                if (account.expiryDate.isNotBlank()) append(context.getString(R.string.cards_copy_all_exp_line, account.expiryDate))
                             }.trim()
-                            onCopyField("اطلاعات کامل کارت", fullInfo)
+                            onCopyField(context.getString(R.string.cards_field_full_info), fullInfo)
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         modifier = Modifier.height(30.dp)
                     ) {
                         Icon(
                             Icons.Default.CopyAll,
-                            contentDescription = "کپی همه",
+                            contentDescription = stringResource(R.string.cards_chip_copy_all),
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("کپی همه", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.cards_chip_copy_all), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     }
 
                     IconButton(
@@ -984,7 +988,7 @@ private fun RealisticIranianBankCardItem(
                     ) {
                         Icon(
                             Icons.Outlined.Edit,
-                            contentDescription = "ویرایش کارت",
+                            contentDescription = stringResource(R.string.cards_edit_cd),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(17.dp)
                         )
@@ -996,7 +1000,7 @@ private fun RealisticIranianBankCardItem(
                     ) {
                         Icon(
                             Icons.Outlined.Delete,
-                            contentDescription = "حذف کارت",
+                            contentDescription = stringResource(R.string.cards_delete_cd),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(17.dp)
                         )
@@ -1014,6 +1018,7 @@ fun AddOrEditBankCardDialog(
     onDismiss: () -> Unit,
     onSave: (AccountEntity) -> Unit
 ) {
+    val context = LocalContext.current
     var name by remember { mutableStateOf(initialAccount?.name ?: "") }
     var bankName by remember { mutableStateOf(initialAccount?.bankName ?: "بانک سپه") }
     var cardHolderName by remember { mutableStateOf(initialAccount?.cardHolderName ?: "") }
@@ -1051,17 +1056,18 @@ fun AddOrEditBankCardDialog(
 
     val accentColor = try {
         Color(android.graphics.Color.parseColor(selectedColor))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("CardsManagerScreen", "Invalid selectedColor '$selectedColor'", e)
         MaterialTheme.colorScheme.primary
     }
 
     GraphicalFormDialog(
-        title = if (initialAccount == null) "ثبت کارت بانکی" else "ویرایش کارت",
+        title = if (initialAccount == null) stringResource(R.string.cards_dialog_add_title) else stringResource(R.string.cards_dialog_edit_title),
         icon = Icons.Default.CreditCard,
         accentColor = accentColor,
-        confirmText = if (initialAccount == null) "ثبت کارت" else "ذخیره",
+        confirmText = if (initialAccount == null) stringResource(R.string.cards_dialog_add_confirm) else stringResource(R.string.common_save),
         onConfirm = {
-            val finalBank = bankName.trim().ifEmpty { selectedBankInfo?.persianName ?: "بانک" }
+            val finalBank = bankName.trim().ifEmpty { selectedBankInfo?.persianName ?: context.getString(R.string.accounts_default_bank_label) }
             val finalName = name.trim().ifEmpty { finalBank }
             val finalBalance = PersianNumberFormatter.parseAmount(balanceText)
             val combinedExpiry = if (expiryYear.isNotBlank() || expiryMonth.isNotBlank()) {
@@ -1113,13 +1119,13 @@ fun AddOrEditBankCardDialog(
                     )
                     Column {
                         Text(
-                            text = "انتخاب بانک (پک لوگوی بانک‌ها)",
+                            text = stringResource(R.string.cards_bank_pack_label),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = selectedBankInfo?.persianName ?: bankName.ifBlank { "انتخاب از لیست بانک‌ها" },
+                            text = selectedBankInfo?.persianName ?: bankName.ifBlank { stringResource(R.string.accounts_pick_bank_placeholder) },
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -1135,7 +1141,7 @@ fun AddOrEditBankCardDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "تغییر بانک",
+                            text = stringResource(R.string.cards_change_bank_btn),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.primary
@@ -1155,7 +1161,7 @@ fun AddOrEditBankCardDialog(
         DodotaTextField(
             value = name,
             onValueChange = { name = it },
-            label = "عنوان کارت",
+            label = stringResource(R.string.cards_nickname_label),
             leadingIcon = Icons.Default.CreditCard,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1163,7 +1169,7 @@ fun AddOrEditBankCardDialog(
         DodotaTextField(
             value = cardHolderName,
             onValueChange = { cardHolderName = it },
-            label = "نام صاحب کارت",
+            label = stringResource(R.string.cards_owner_label),
             leadingIcon = Icons.Default.Person,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1179,10 +1185,10 @@ fun AddOrEditBankCardDialog(
                     selectedColor = detected.primaryColorHex
                 }
                 if (digits.length == 16) {
-                    try { monthFocusRequester.requestFocus() } catch (_: Exception) {}
+                    try { monthFocusRequester.requestFocus() } catch (e: Exception) { Log.d("CardsManagerScreen", "Focus transfer skipped", e) }
                 }
             },
-            label = "شماره کارت ۱۶ رقمی",
+            label = stringResource(R.string.cards_card_no_label),
             leadingIcon = Icons.Default.Dialpad,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
@@ -1200,10 +1206,10 @@ fun AddOrEditBankCardDialog(
                     val clean = PersianNumberFormatter.toEnglishDigits(raw).filter { it.isDigit() }.take(2)
                     expiryMonth = clean
                     if (clean.length == 2) {
-                        try { yearFocusRequester.requestFocus() } catch (_: Exception) {}
+                        try { yearFocusRequester.requestFocus() } catch (e: Exception) { Log.d("CardsManagerScreen", "Focus transfer skipped", e) }
                     }
                 },
-                label = "ماه انقضا (08)",
+                label = stringResource(R.string.cards_exp_month_hint),
                 placeholder = "08",
                 leadingIcon = null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1218,10 +1224,10 @@ fun AddOrEditBankCardDialog(
                     val clean = PersianNumberFormatter.toEnglishDigits(raw).filter { it.isDigit() }.take(2)
                     expiryYear = clean
                     if (clean.length == 2) {
-                        try { cvv2FocusRequester.requestFocus() } catch (_: Exception) {}
+                        try { cvv2FocusRequester.requestFocus() } catch (e: Exception) { Log.d("CardsManagerScreen", "Focus transfer skipped", e) }
                     }
                 },
-                label = "سال انقضا (08)",
+                label = stringResource(R.string.cards_exp_year_hint),
                 placeholder = "08",
                 leadingIcon = null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1237,10 +1243,10 @@ fun AddOrEditBankCardDialog(
                 val clean = PersianNumberFormatter.toEnglishDigits(raw).filter { it.isDigit() }.take(4)
                 cvv2 = clean
                 if (clean.length == 4) {
-                    try { shebaFocusRequester.requestFocus() } catch (_: Exception) {}
+                    try { shebaFocusRequester.requestFocus() } catch (e: Exception) { Log.d("CardsManagerScreen", "Focus transfer skipped", e) }
                 }
             },
-            label = "CVV2",
+            label = stringResource(R.string.cards_field_cvv2),
             leadingIcon = Icons.Default.Password,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier
@@ -1257,7 +1263,7 @@ fun AddOrEditBankCardDialog(
                     .take(26)
                 shebaNumber = clean
             },
-            label = "شماره شبا (IR)",
+            label = stringResource(R.string.cards_sheba_ir_label),
             leadingIcon = Icons.Default.CompareArrows,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1269,7 +1275,7 @@ fun AddOrEditBankCardDialog(
             onValueChange = { raw ->
                 accountNumber = PersianNumberFormatter.toEnglishDigits(raw).filter { it.isDigit() || it == '.' || it == '-' }.take(24)
             },
-            label = "شماره حساب",
+            label = stringResource(R.string.cards_acc_simple_label),
             leadingIcon = Icons.Default.Numbers,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
@@ -1279,10 +1285,10 @@ fun AddOrEditBankCardDialog(
             value = balanceText,
             onValueChange = { balanceText = it },
             currency = currency,
-            label = "موجودی کارت"
+            label = stringResource(R.string.cards_balance_label)
         )
 
-        Text("پالت رنگ زمینه کارت:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.cards_color_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(colors) { hex ->
                 val c = Color(android.graphics.Color.parseColor(hex))

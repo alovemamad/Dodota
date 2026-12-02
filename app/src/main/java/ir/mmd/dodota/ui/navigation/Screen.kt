@@ -1,9 +1,11 @@
 package ir.mmd.dodota.ui.navigation
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import ir.mmd.dodota.R
 
 sealed class Screen(val route: String) {
     object Splash : Screen("splash")
@@ -55,14 +57,15 @@ sealed class Screen(val route: String) {
 }
 
 enum class BottomNavItem(
-    val title: String,
+    @StringRes val titleRes: Int,
+    @StringRes val glassTitleRes: Int,
     val route: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME("ویترین", Screen.Home.route, Icons.Default.Dashboard, Icons.Outlined.Dashboard),
-    TRANSACTIONS("تراکنش‌ها", Screen.Transactions.route, Icons.Default.ReceiptLong, Icons.Outlined.ReceiptLong),
-    REPORTS("آمار و نمودار", Screen.Reports.route, Icons.Default.DonutLarge, Icons.Outlined.DonutLarge),
-    DEBTS("بدهی و طلب", Screen.Debts.route, Icons.Default.Handshake, Icons.Outlined.Handshake),
-    SETTINGS("تنظیمات", Screen.Settings.route, Icons.Default.Tune, Icons.Outlined.Tune)
+    HOME(R.string.nav_home, R.string.nav_glass_home, Screen.Home.route, Icons.Default.Dashboard, Icons.Outlined.Dashboard),
+    TRANSACTIONS(R.string.nav_transactions, R.string.nav_glass_transactions, Screen.Transactions.route, Icons.Default.ReceiptLong, Icons.Outlined.ReceiptLong),
+    REPORTS(R.string.nav_reports, R.string.nav_glass_reports, Screen.Reports.route, Icons.Default.DonutLarge, Icons.Outlined.DonutLarge),
+    DEBTS(R.string.nav_debts, R.string.nav_glass_debts, Screen.Debts.route, Icons.Default.Handshake, Icons.Outlined.Handshake),
+    SETTINGS(R.string.nav_settings, R.string.nav_glass_settings, Screen.Settings.route, Icons.Default.Tune, Icons.Outlined.Tune)
 }

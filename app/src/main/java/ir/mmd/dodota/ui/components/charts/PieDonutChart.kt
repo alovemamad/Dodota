@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.ui.components.CategoryIconView
 import ir.mmd.dodota.util.PersianNumberFormatter
@@ -79,7 +81,7 @@ fun InteractiveDonutChart(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "داده‌ای برای ترسیم نمودار دایره‌ای در این بازه وجود ندارد",
+                    text = stringResource(R.string.chart_pie_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline,
                     textAlign = TextAlign.Center
@@ -219,7 +221,10 @@ fun InteractiveDonutChart(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "${PersianNumberFormatter.formatDigits(pct, currency)}٪",
+                        text = stringResource(
+                            R.string.chart_pie_percent,
+                            PersianNumberFormatter.formatDigits(pct, currency)
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -234,7 +239,10 @@ fun InteractiveDonutChart(
                     )
                 } else {
                     Text(
-                        text = "${PersianNumberFormatter.formatDigits(slices.size, currency)} دسته‌بندی",
+                        text = stringResource(
+                            R.string.chart_pie_cat_count,
+                            PersianNumberFormatter.formatDigits(slices.size, currency)
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -305,7 +313,10 @@ fun InteractiveDonutChart(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${PersianNumberFormatter.formatDigits(slice.transactionCount, currency)} تراکنش ثبت‌شده",
+                                    text = stringResource(
+                                        R.string.chart_pie_tx_count,
+                                        PersianNumberFormatter.formatDigits(slice.transactionCount, currency)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -323,7 +334,10 @@ fun InteractiveDonutChart(
                                     color = slice.color.copy(alpha = 0.16f)
                                 ) {
                                     Text(
-                                        text = "${PersianNumberFormatter.formatDigits(pct, currency)}٪ از کل",
+                                        text = stringResource(
+                                            R.string.chart_pie_percent_of_total,
+                                            PersianNumberFormatter.formatDigits(pct, currency)
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = slice.color,

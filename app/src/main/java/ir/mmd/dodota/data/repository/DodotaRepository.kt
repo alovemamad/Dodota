@@ -3,6 +3,7 @@ package ir.mmd.dodota.data.repository
 import androidx.room.withTransaction
 import ir.mmd.dodota.data.local.DodotaDatabase
 import ir.mmd.dodota.data.model.*
+import ir.mmd.dodota.util.AlarmScheduler
 import ir.mmd.dodota.util.PersianDateHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -10,7 +11,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 
-class DodotaRepository(private val db: DodotaDatabase) {
+class DodotaRepository(
+    private val db: DodotaDatabase,
+    private val alarmScheduler: AlarmScheduler? = null
+) {
 
     private companion object {
         val timeFormatThreadLocal = object : ThreadLocal<java.text.SimpleDateFormat>() {
@@ -197,6 +201,7 @@ class DodotaRepository(private val db: DodotaDatabase) {
         accountId: Long?,
         notes: String
     ) {
+        val cancelledIds = mutableListOf<Long>()
         db.withTransaction {
             val payment = DebtPaymentEntity(
                 debtId = debt.id,
@@ -211,6 +216,11 @@ class DodotaRepository(private val db: DodotaDatabase) {
             val updatedDebt = debtDao.getDebtById(debt.id)
             if (updatedDebt != null && updatedDebt.paidAmount >= updatedDebt.totalAmount) {
                 debtDao.updateDebtStatus(debt.id, DebtStatus.SETTLED)
+                val ids = reminderDao.getReminderIdsForTarget(ReminderTargetType.DEBT, debt.id)
+                if (ids.isNotEmpty()) {
+                    cancelledIds.addAll(ids)
+                    reminderDao.deleteRemindersForTarget(ReminderTargetType.DEBT, debt.id)
+                }
             }
 
             // Adjust selected account balance if provided
@@ -224,13 +234,17 @@ class DodotaRepository(private val db: DodotaDatabase) {
                 }
             }
         }
+        cancelledIds.forEach { alarmScheduler?.cancelReminder(it) }
     }
 
     suspend fun deleteDebt(debt: DebtEntity) {
-        db.withTransaction {
+        val cancelledIds = db.withTransaction {
+            val ids = reminderDao.getReminderIdsForTarget(ReminderTargetType.DEBT, debt.id)
             reminderDao.deleteRemindersForTarget(ReminderTargetType.DEBT, debt.id)
             debtDao.deleteDebt(debt)
+            ids
         }
+        cancelledIds.forEach { alarmScheduler?.cancelReminder(it) }
     }
 
     suspend fun deleteDebtPayment(debt: DebtEntity, payment: DebtPaymentEntity) {
@@ -456,10 +470,13 @@ class DodotaRepository(private val db: DodotaDatabase) {
     }
 
     suspend fun deleteInstallmentPlan(plan: InstallmentPlanEntity) {
-        db.withTransaction {
+        val cancelledIds = db.withTransaction {
+            val ids = reminderDao.getReminderIdsForTarget(ReminderTargetType.INSTALLMENT, plan.id)
             reminderDao.deleteRemindersForTarget(ReminderTargetType.INSTALLMENT, plan.id)
             installmentDao.deletePlan(plan)
+            ids
         }
+        cancelledIds.forEach { alarmScheduler?.cancelReminder(it) }
     }
 
     // ----------------------------------------------------
@@ -472,10 +489,13 @@ class DodotaRepository(private val db: DodotaDatabase) {
     suspend fun insertRecurring(item: RecurringTransactionEntity): Long = recurringDao.insertRecurring(item)
     suspend fun updateRecurring(item: RecurringTransactionEntity) = recurringDao.updateRecurring(item)
     suspend fun deleteRecurring(item: RecurringTransactionEntity) {
-        db.withTransaction {
+        val cancelledIds = db.withTransaction {
+            val ids = reminderDao.getReminderIdsForTarget(ReminderTargetType.RECURRING, item.id)
             reminderDao.deleteRemindersForTarget(ReminderTargetType.RECURRING, item.id)
             recurringDao.deleteRecurring(item)
+            ids
         }
+        cancelledIds.forEach { alarmScheduler?.cancelReminder(it) }
     }
 
     // ----------------------------------------------------
@@ -485,13 +505,30 @@ class DodotaRepository(private val db: DodotaDatabase) {
     val activeReminders: Flow<List<ReminderEntity>> = reminderDao.getActiveReminders().distinctUntilChanged()
 
     suspend fun insertReminder(reminder: ReminderEntity): Long = reminderDao.insertReminder(reminder)
-    suspend fun updateReminder(reminder: ReminderEntity) = reminderDao.updateReminder(reminder)
-    suspend fun deleteReminder(reminder: ReminderEntity) = reminderDao.deleteReminder(reminder)
-    suspend fun deleteRemindersForTarget(targetType: ReminderTargetType, targetId: Long) =
-        reminderDao.deleteRemindersForTarget(targetType, targetId)
+    suspend fun updateReminder(reminder: ReminderEntity) {
+        reminderDao.updateReminder(reminder)
+        if (!reminder.isEnabled || reminder.isCompleted) {
+            alarmScheduler?.cancelReminder(reminder.id)
+        }
+    }
 
-    suspend fun removeTargetReminders(targetType: ReminderTargetType, targetId: Long) =
-        reminderDao.deleteRemindersForTarget(targetType, targetId)
+    suspend fun deleteReminder(reminder: ReminderEntity) {
+        reminderDao.deleteReminder(reminder)
+        alarmScheduler?.cancelReminder(reminder.id)
+    }
+
+    suspend fun deleteRemindersForTarget(targetType: ReminderTargetType, targetId: Long) {
+        val ids = db.withTransaction {
+            val existingIds = reminderDao.getReminderIdsForTarget(targetType, targetId)
+            reminderDao.deleteRemindersForTarget(targetType, targetId)
+            existingIds
+        }
+        ids.forEach { alarmScheduler?.cancelReminder(it) }
+    }
+
+    suspend fun removeTargetReminders(targetType: ReminderTargetType, targetId: Long) {
+        deleteRemindersForTarget(targetType, targetId)
+    }
 
     suspend fun syncTargetReminder(
         targetType: ReminderTargetType,
@@ -502,9 +539,10 @@ class DodotaRepository(private val db: DodotaDatabase) {
         offsetDays: Int = 0,
         enabled: Boolean = true
     ): Long? {
-        return db.withTransaction {
+        val (oldIds, newId) = db.withTransaction {
+            val existingIds = reminderDao.getReminderIdsForTarget(targetType, targetId)
             reminderDao.deleteRemindersForTarget(targetType, targetId)
-            if (enabled) {
+            val createdId = if (enabled) {
                 reminderDao.insertReminder(
                     ReminderEntity(
                         title = title,
@@ -514,13 +552,17 @@ class DodotaRepository(private val db: DodotaDatabase) {
                         dueDateTimeMillis = dueDateTimeMillis,
                         reminderOffsetDays = offsetDays,
                         isEnabled = true,
-                        isCompleted = false
+                        isCompleted = false,
+                        snoozedUntilMillis = null
                     )
                 )
             } else {
                 null
             }
+            existingIds to createdId
         }
+        oldIds.filter { it != newId }.forEach { alarmScheduler?.cancelReminder(it) }
+        return newId
     }
 
     // ----------------------------------------------------
@@ -691,7 +733,8 @@ class DodotaRepository(private val db: DodotaDatabase) {
 
     // Reset database completely
     suspend fun clearDatabase() {
-        db.withTransaction {
+        val cancelledIds = db.withTransaction {
+            val allIds = reminderDao.getAllReminderIdsSync()
             accountDao.clearAll()
             transactionDao.clearAll()
             categoryDao.clearAll()
@@ -707,7 +750,9 @@ class DodotaRepository(private val db: DodotaDatabase) {
             checklistDao.clearAllChecklists()
             checklistDao.clearAllChecklistItems()
             chandRoozDao.clearAll()
+            allIds
         }
+        cancelledIds.forEach { alarmScheduler?.cancelReminder(it) }
     }
 }
 

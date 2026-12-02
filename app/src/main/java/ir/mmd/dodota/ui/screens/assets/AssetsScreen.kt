@@ -18,8 +18,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
@@ -51,7 +53,7 @@ fun AssetsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "دارایی‌ها و ارزش خالص",
+                title = stringResource(R.string.assets_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -68,7 +70,7 @@ fun AssetsScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "افزودن دارایی")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.assets_add_cd))
             }
         }
     ) { paddingValues ->
@@ -91,7 +93,7 @@ fun AssetsScreen(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "ارزش خالص دارایی‌های شما (Net Worth)",
+                            text = stringResource(R.string.assets_hero_networth_label),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
@@ -104,7 +106,10 @@ fun AssetsScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "مجموع اموال غیرنقدی: ${PersianNumberFormatter.formatCurrency(totalAssetsValue, userPreferences.currency)}",
+                            text = stringResource(
+                                R.string.assets_hero_noncash_sum,
+                                PersianNumberFormatter.formatCurrency(totalAssetsValue, userPreferences.currency)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -115,8 +120,8 @@ fun AssetsScreen(
             if (assets.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "دارایی غیرنقدی ثبت نشده است",
-                        description = "می‌توانید ارزش تخمینی خودرو، ملک، طلا و سکه یا بورس را ثبت کنید تا ارزش دارایی شما دقیق محاسبه شود.",
+                        title = stringResource(R.string.assets_empty_title),
+                        description = stringResource(R.string.assets_empty_sub),
                         icon = Icons.Outlined.Savings
                     )
                 }
@@ -145,7 +150,7 @@ fun AssetsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${asset.type.title}${if (asset.notes.isNotBlank()) " • " + asset.notes else ""}",
+                                    text = "${stringResource(asset.type.titleRes)}${if (asset.notes.isNotBlank()) " • " + asset.notes else ""}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -167,7 +172,7 @@ fun AssetsScreen(
                                 ) {
                                     Icon(
                                         Icons.Outlined.Edit,
-                                        contentDescription = "ویرایش دارایی",
+                                        contentDescription = stringResource(R.string.assets_edit_cd),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -179,7 +184,7 @@ fun AssetsScreen(
                                 ) {
                                     Icon(
                                         Icons.Outlined.Delete,
-                                        contentDescription = "حذف دارایی",
+                                        contentDescription = stringResource(R.string.assets_delete_cd),
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -206,7 +211,7 @@ fun AssetsScreen(
                             notes = notes
                         )
                     )
-                    Toast.makeText(context, "دارایی ثبت شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.assets_saved_toast), Toast.LENGTH_SHORT).show()
                     showAddDialog = false
                 }
             }
@@ -228,7 +233,7 @@ fun AssetsScreen(
                             notes = newNotes
                         )
                     )
-                    Toast.makeText(context, "دارایی با موفقیت ویرایش شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.assets_updated_toast), Toast.LENGTH_SHORT).show()
                     assetToEdit = null
                 }
             }
@@ -238,25 +243,25 @@ fun AssetsScreen(
     assetToDelete?.let { asset ->
         AlertDialog(
             onDismissRequest = { assetToDelete = null },
-            title = { Text("حذف دارایی") },
-            text = { Text("آیا از حذف دارایی «${asset.name}» اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.assets_delete_title)) },
+            text = { Text(stringResource(R.string.assets_delete_confirm, asset.name)) },
             confirmButton = {
                 Button(
                     onClick = {
                         coroutineScope.launch {
                             repository.deleteAsset(asset)
-                            Toast.makeText(context, "دارایی حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.assets_deleted_toast), Toast.LENGTH_SHORT).show()
                             assetToDelete = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { assetToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -264,12 +269,12 @@ fun AssetsScreen(
 
     if (showPrintDialog) {
         DodotaPrintDialog(
-            sectionTitle = "دارایی‌ها و ارزش خالص",
+            sectionTitle = stringResource(R.string.assets_title),
             userPreferences = userPreferences,
             supportsDateRange = false,
             subSections = listOf(
-                PrintableSubSection("net_worth_summary", "خلاصه وضعیت ثروت و دارایی"),
-                PrintableSubSection("assets_list", "فهرست دارایی‌های ثبت‌شده")
+                PrintableSubSection("net_worth_summary", stringResource(R.string.assets_print_summary)),
+                PrintableSubSection("assets_list", stringResource(R.string.assets_print_list), stringResource(R.string.assets_print_list_sub))
             ),
             countProvider = { key, _, _ ->
                 when (key) {
@@ -281,6 +286,7 @@ fun AssetsScreen(
             onConfirmPrint = { payload ->
                 showPrintDialog = false
                 val doc = DodotaPrintBuilders.buildAssetsDocument(
+                    context = context,
                     payload = payload,
                     assets = assets,
                     netWorth = netWorth,
@@ -306,7 +312,7 @@ fun AddAssetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ثبت دارایی جدید", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.assets_dialog_add_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -315,12 +321,12 @@ fun AddAssetDialog(
                 DodotaTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = "نام دارایی (مثال: سکه تمام، پژو ${PersianNumberFormatter.formatDigits("206", currency)})",
+                    label = stringResource(R.string.assets_name_label, PersianNumberFormatter.formatDigits("206", currency)),
                     leadingIcon = Icons.Outlined.Savings,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("نوع دارایی:", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.assets_type_label), style = MaterialTheme.typography.labelMedium)
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -329,7 +335,7 @@ fun AddAssetDialog(
                         FilterChip(
                             selected = selectedType == type,
                             onClick = { selectedType = type },
-                            label = { Text(type.title) }
+                            label = { Text(stringResource(type.titleRes)) }
                         )
                     }
                 }
@@ -338,12 +344,12 @@ fun AddAssetDialog(
                     value = valueText,
                     onValueChange = { valueText = it },
                     currency = currency,
-                    label = "ارزش تخمینی روز"
+                    label = stringResource(R.string.assets_current_value_label)
                 )
                 DodotaTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = "توضیحات (اختیاری)",
+                    label = stringResource(R.string.assets_notes_label),
                     leadingIcon = Icons.Outlined.Edit,
                     singleLine = false,
                     minLines = 2,
@@ -357,18 +363,18 @@ fun AddAssetDialog(
                 onClick = {
                     val value = PersianNumberFormatter.parseAmount(valueText)
                     when {
-                        name.isBlank() -> Toast.makeText(context, "لطفاً نام دارایی را وارد کنید", Toast.LENGTH_SHORT).show()
-                        value <= 0L -> Toast.makeText(context, "لطفاً ارزش معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                        name.isBlank() -> Toast.makeText(context, context.getString(R.string.assets_err_empty_name), Toast.LENGTH_SHORT).show()
+                        value <= 0L -> Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                         else -> onSave(name.trim(), selectedType, value, notes)
                     }
                 }
             ) {
-                Text("ثبت")
+                Text(stringResource(R.string.assets_dialog_add_confirm))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("انصراف")
+                Text(stringResource(R.string.common_cancel))
             }
         }
     )
@@ -389,7 +395,7 @@ fun EditAssetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ویرایش دارایی", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.assets_dialog_edit_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -398,12 +404,12 @@ fun EditAssetDialog(
                 DodotaTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = "نام دارایی",
+                    label = stringResource(R.string.assets_name_simple_label),
                     leadingIcon = Icons.Outlined.Savings,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("نوع دارایی:", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.assets_type_label), style = MaterialTheme.typography.labelMedium)
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -412,7 +418,7 @@ fun EditAssetDialog(
                         FilterChip(
                             selected = selectedType == type,
                             onClick = { selectedType = type },
-                            label = { Text(type.title) }
+                            label = { Text(stringResource(type.titleRes)) }
                         )
                     }
                 }
@@ -421,12 +427,12 @@ fun EditAssetDialog(
                     value = valueText,
                     onValueChange = { valueText = it },
                     currency = currency,
-                    label = "ارزش تخمینی روز"
+                    label = stringResource(R.string.assets_current_value_label)
                 )
                 DodotaTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = "توضیحات (اختیاری)",
+                    label = stringResource(R.string.assets_notes_label),
                     leadingIcon = Icons.Outlined.Edit,
                     singleLine = false,
                     minLines = 2,
@@ -440,18 +446,18 @@ fun EditAssetDialog(
                 onClick = {
                     val value = PersianNumberFormatter.parseAmount(valueText)
                     when {
-                        name.isBlank() -> Toast.makeText(context, "لطفاً نام دارایی را وارد کنید", Toast.LENGTH_SHORT).show()
-                        value <= 0L -> Toast.makeText(context, "لطفاً ارزش معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                        name.isBlank() -> Toast.makeText(context, context.getString(R.string.assets_err_empty_name), Toast.LENGTH_SHORT).show()
+                        value <= 0L -> Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                         else -> onSave(name.trim(), selectedType, value, notes)
                     }
                 }
             ) {
-                Text("بروزرسانی")
+                Text(stringResource(R.string.common_save_changes))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("انصراف")
+                Text(stringResource(R.string.common_cancel))
             }
         }
     )

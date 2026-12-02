@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBars
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.TransactionEntity
 import ir.mmd.dodota.data.model.TransactionType
@@ -154,7 +156,7 @@ fun GlassDodotaHome(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "دودوتا",
+                            text = stringResource(R.string.app_name),
                             style = GlassType.largeTitle(),
                             color = c.label,
                             maxLines = 1,
@@ -172,13 +174,13 @@ fun GlassDodotaHome(
                         items = listOf(
                             GlassToolItem(
                                 icon = Icons.Default.Print,
-                                label = "چاپ گزارش مالی",
+                                label = stringResource(R.string.home_print_cd),
                                 onClick = onOpenPrintDialog,
                                 modifier = Modifier.testTag("home_print_button"),
                             ),
                             GlassToolItem(
                                 icon = Icons.Default.CalendarMonth,
-                                label = "تقویم مالی",
+                                label = stringResource(R.string.home_calendar_cd),
                                 onClick = onNavigateToCalendar,
                                 modifier = Modifier.testTag("home_calendar_button"),
                             ),
@@ -212,21 +214,29 @@ fun GlassDodotaHome(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassBadge(color = c.tint, icon = GlassIcons.Shield, size = 28.dp)
                         Column {
-                            Text("موجودی کل حساب‌ها", style = GlassType.subhead().copy(fontWeight = FontWeight.SemiBold), color = c.label2)
                             Text(
-                                "${PersianNumberFormatter.formatDigits(activeAccounts.size, userPreferences.currency)} حساب فعال",
+                                stringResource(R.string.home_total_balance_label),
+                                style = GlassType.subhead().copy(fontWeight = FontWeight.SemiBold),
+                                color = c.label2,
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.home_active_accounts_count,
+                                    PersianNumberFormatter.formatDigits(activeAccounts.size, userPreferences.currency),
+                                ),
                                 style = GlassType.caption(),
                                 color = c.label3,
                             )
                         }
                     }
+                    val toggleBalanceCd = stringResource(R.string.home_toggle_balance_cd)
                     Box(
                         Modifier
                             .size(48.dp)
                             .clip(CircleShape)
                             .background(c.fill2)
                             .testTag("glass_home_privacy_toggle")
-                            .semantics { contentDescription = "نمایش یا مخفی‌سازی موجودی" }
+                            .semantics { contentDescription = toggleBalanceCd }
                             .clickable(role = Role.Button, onClick = onToggleBalanceVisibility),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -255,8 +265,11 @@ fun GlassDodotaHome(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = if (isBalanceVisible) {
-                            "خالص دارایی و ثروت کل: ${PersianNumberFormatter.formatCurrency(netWorth, userPreferences.currency)}"
-                        } else "خالص دارایی و ثروت کل: ••••••••",
+                            stringResource(
+                                R.string.home_net_worth_value,
+                                PersianNumberFormatter.formatCurrency(netWorth, userPreferences.currency),
+                            )
+                        } else stringResource(R.string.home_net_worth_hidden),
                         style = GlassType.footnote(),
                         color = c.label2,
                     )
@@ -276,7 +289,7 @@ fun GlassDodotaHome(
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Column {
-                                Text("درآمد ماه", style = GlassType.caption(), color = c.label2)
+                                Text(stringResource(R.string.home_glass_month_income), style = GlassType.caption(), color = c.label2)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = if (isBalanceVisible) PersianNumberFormatter.formatNumberWithCommas(currentMonthIncome, userPreferences.currency) else "•••",
@@ -295,7 +308,7 @@ fun GlassDodotaHome(
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Column {
-                                Text("هزینه ماه", style = GlassType.caption(), color = c.label2)
+                                Text(stringResource(R.string.home_glass_month_expense), style = GlassType.caption(), color = c.label2)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = if (isBalanceVisible) PersianNumberFormatter.formatNumberWithCommas(currentMonthExpense, userPreferences.currency) else "•••",
@@ -346,7 +359,7 @@ fun GlassDodotaHome(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     GlassSparkModule(
-                        title = "روند درآمد",
+                        title = stringResource(R.string.home_trend_income),
                         icon = GlassIcons.Down,
                         amountText = if (isBalanceVisible) PersianNumberFormatter.formatNumberWithCommas(currentMonthIncome, userPreferences.currency) else "•••",
                         unit = userPreferences.currency.unitName,
@@ -355,7 +368,7 @@ fun GlassDodotaHome(
                         modifier = Modifier.weight(1f),
                     )
                     GlassSparkModule(
-                        title = "روند هزینه",
+                        title = stringResource(R.string.home_trend_expense),
                         icon = GlassIcons.Up,
                         amountText = if (isBalanceVisible) PersianNumberFormatter.formatNumberWithCommas(currentMonthExpense, userPreferences.currency) else "•••",
                         unit = userPreferences.currency.unitName,
@@ -376,7 +389,7 @@ fun GlassDodotaHome(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlassQuickTile(
-                    title = "ثبت درآمد",
+                    title = stringResource(R.string.home_quick_income),
                     icon = Icons.Default.AddCard,
                     badgeColor = c.green,
                     onClick = { onNavigateToAddTransaction("INCOME") },
@@ -385,7 +398,7 @@ fun GlassDodotaHome(
                         .testTag("glass_quick_income"),
                 )
                 GlassQuickTile(
-                    title = "ثبت هزینه",
+                    title = stringResource(R.string.home_quick_expense),
                     icon = Icons.Default.LocalMall,
                     badgeColor = c.red,
                     onClick = { onNavigateToAddTransaction("EXPENSE") },
@@ -394,7 +407,7 @@ fun GlassDodotaHome(
                         .testTag("glass_quick_expense"),
                 )
                 GlassQuickTile(
-                    title = "کارت‌ها",
+                    title = stringResource(R.string.home_quick_cards),
                     icon = Icons.Default.CreditCard,
                     badgeColor = c.tint,
                     onClick = onNavigateToCardsManager,
@@ -415,9 +428,9 @@ fun GlassDodotaHome(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("حساب‌ها و کارت‌های من", style = GlassType.headline(), color = c.label)
+                    Text(stringResource(R.string.home_my_accounts), style = GlassType.headline(), color = c.label)
                     GlassCapsuleButton(
-                        text = "مدیریت",
+                        text = stringResource(R.string.home_manage_short),
                         onClick = onNavigateToAccounts,
                         modifier = Modifier.testTag("glass_manage_accounts_button"),
                     )
@@ -426,8 +439,8 @@ fun GlassDodotaHome(
                 if (activeAccounts.isEmpty()) {
                     GlassGroup {
                         GlassRow(
-                            title = "افزودن اولین حساب یا کارت",
-                            subtitle = "برای مدیریت موجودی و ثبت تراکنش کلیک کنید",
+                            title = stringResource(R.string.home_glass_add_first_account),
+                            subtitle = stringResource(R.string.home_glass_add_first_account_sub),
                             leading = {
                                 GlassBadge(color = c.tint, icon = Icons.Default.AccountBalanceWallet, size = 34.dp)
                             },
@@ -470,7 +483,7 @@ fun GlassDodotaHome(
                                         )
                                     }
                                     Text(
-                                        text = account.type.title,
+                                        text = stringResource(account.type.titleRes),
                                         style = GlassType.caption(),
                                         color = c.label2,
                                         maxLines = 1,
@@ -512,61 +525,67 @@ fun GlassDodotaHome(
         // 6. Financial Tools Grouped Section (iOS Settings-like Clean Grouped List)
         if (prefs.homeToolsGrid) {
             item {
-                GlassSectionHeader("ابزارهای پیشرفته مالی")
+                GlassSectionHeader(stringResource(R.string.home_tools_section))
                 GlassGroup(inset = 58.dp) {
                     GlassRow(
-                        title = "اقساط و وام‌ها",
-                        value = if (upcomingInstallmentCount > 0) "${PersianNumberFormatter.formatDigits(upcomingInstallmentCount, userPreferences.currency)} سررسید" else null,
+                        title = stringResource(R.string.tool_installments_long),
+                        value = if (upcomingInstallmentCount > 0) stringResource(
+                            R.string.home_glass_due_count,
+                            PersianNumberFormatter.formatDigits(upcomingInstallmentCount, userPreferences.currency),
+                        ) else null,
                         leading = { GlassBadge(IosColors.blue(c.dark), icon = Icons.Default.EventRepeat) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_installments"),
                         onClick = onNavigateToInstallments,
                     )
                     GlassRow(
-                        title = "چک‌های دریافتی و پرداختی",
+                        title = stringResource(R.string.tool_checks_long),
                         leading = { GlassBadge(IosColors.indigo(c.dark), icon = Icons.Default.FactCheck) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_checks"),
                         onClick = onNavigateToChecks,
                     )
                     GlassRow(
-                        title = "بودجه‌بندی ماهانه",
+                        title = stringResource(R.string.tool_budgets_long),
                         leading = { GlassBadge(IosColors.orange(c.dark), icon = Icons.Default.PieChart) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_budgets"),
                         onClick = onNavigateToBudgets,
                     )
                     GlassRow(
-                        title = "اهداف پس‌انداز",
+                        title = stringResource(R.string.tool_goals_long),
                         leading = { GlassBadge(IosColors.green(c.dark), icon = Icons.Default.Savings) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_goals"),
                         onClick = onNavigateToGoals,
                     )
                     GlassRow(
-                        title = "دارایی‌ها و ارزش خالص",
+                        title = stringResource(R.string.tool_assets_long),
                         leading = { GlassBadge(IosColors.purple(c.dark), icon = Icons.Default.Diamond) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_assets"),
                         onClick = onNavigateToAssets,
                     )
                     GlassRow(
-                        title = "یادآورهای هوشمند",
-                        value = if (activeReminderCount > 0) "${PersianNumberFormatter.formatDigits(activeReminderCount, userPreferences.currency)} فعال" else null,
+                        title = stringResource(R.string.tool_reminders_long),
+                        value = if (activeReminderCount > 0) stringResource(
+                            R.string.home_glass_active_count,
+                            PersianNumberFormatter.formatDigits(activeReminderCount, userPreferences.currency),
+                        ) else null,
                         leading = { GlassBadge(IosColors.pink(c.dark), icon = Icons.Default.NotificationsActive) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_reminders"),
                         onClick = onNavigateToReminders,
                     )
                     GlassRow(
-                        title = "چک‌لیست خرید و کارها",
+                        title = stringResource(R.string.tool_checklists_long),
                         leading = { GlassBadge(IosColors.teal(c.dark), icon = Icons.Default.Checklist) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_checklists"),
                         onClick = onNavigateToChecklists,
                     )
                     GlassRow(
-                        title = "ماشین‌حساب بانکی (باحساب)",
+                        title = stringResource(R.string.tool_bahesab_long),
                         leading = { GlassBadge(IosColors.mint(c.dark), icon = Icons.Default.Calculate) },
                         chevron = true,
                         modifier = Modifier.testTag("glass_tool_bahesab"),
@@ -574,7 +593,7 @@ fun GlassDodotaHome(
                     )
                     if (userPreferences.isChichiPlusEnabled) {
                         GlassRow(
-                            title = "چندروز؟ (ماموریت و رویدادها)",
+                            title = stringResource(R.string.tool_chandrooz_long),
                             leading = { GlassBadge(IosColors.yellow(c.dark), icon = Icons.Default.DateRange) },
                             chevron = true,
                             modifier = Modifier.testTag("glass_tool_chandrooz"),

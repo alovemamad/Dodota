@@ -20,11 +20,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.DodotaExpandableSection
 import ir.mmd.dodota.ui.components.DodotaTopBar
@@ -40,37 +44,37 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToLong
 
-enum class BahesabMainTab(val title: String) {
-    LOAN("وام"),
-    DEPOSIT("سپرده")
+enum class BahesabMainTab(@StringRes val titleRes: Int) {
+    LOAN(R.string.bahesab_tab_loan),
+    DEPOSIT(R.string.bahesab_tab_deposit)
 }
 
-enum class LoanCalculationType(val title: String) {
-    INSTALLMENT_AMOUNT("اقساط و سود وام"),
-    INTEREST_RATE("درصد سود وام"),
-    EARLY_PAYOFF("مبلغ تسویه پیش از موعد وام"),
-    STEPPED_LOAN("اقساط وام پلکانی"),
-    QARZ_AL_HASANEH("وام قرض الحسنه ( ازدواج , ...)")
+enum class LoanCalculationType(@StringRes val titleRes: Int) {
+    INSTALLMENT_AMOUNT(R.string.bahesab_loan_type_installment),
+    INTEREST_RATE(R.string.bahesab_loan_type_rate),
+    EARLY_PAYOFF(R.string.bahesab_loan_type_early),
+    STEPPED_LOAN(R.string.bahesab_loan_type_stepped),
+    QARZ_AL_HASANEH(R.string.bahesab_loan_type_qarz)
 }
 
-enum class InstallmentIntervalOption(val title: String, val months: Int) {
-    ONE_MONTH("یک ماه", 1),
-    TWO_MONTHS("دو ماه", 2),
-    THREE_MONTHS("سه ماه", 3),
-    FOUR_MONTHS("چهار ماه", 4),
-    FIVE_MONTHS("پنج ماه", 5),
-    SIX_MONTHS("شش ماه", 6),
-    SEVEN_MONTHS("هفت ماه", 7),
-    EIGHT_MONTHS("هشت ماه", 8),
-    NINE_MONTHS("نه ماه", 9),
-    TEN_MONTHS("ده ماه", 10),
-    ELEVEN_MONTHS("یازده ماه", 11),
-    TWELVE_MONTHS("دوازده ماه", 12)
+enum class InstallmentIntervalOption(@StringRes val titleRes: Int, val months: Int) {
+    ONE_MONTH(R.string.bahesab_interval_1, 1),
+    TWO_MONTHS(R.string.bahesab_interval_2, 2),
+    THREE_MONTHS(R.string.bahesab_interval_3, 3),
+    FOUR_MONTHS(R.string.bahesab_interval_4, 4),
+    FIVE_MONTHS(R.string.bahesab_interval_5, 5),
+    SIX_MONTHS(R.string.bahesab_interval_6, 6),
+    SEVEN_MONTHS(R.string.bahesab_interval_7, 7),
+    EIGHT_MONTHS(R.string.bahesab_interval_8, 8),
+    NINE_MONTHS(R.string.bahesab_interval_9, 9),
+    TEN_MONTHS(R.string.bahesab_interval_10, 10),
+    ELEVEN_MONTHS(R.string.bahesab_interval_11, 11),
+    TWELVE_MONTHS(R.string.bahesab_interval_12, 12)
 }
 
-enum class DepositCalculationType(val title: String) {
-    PROFIT_AMOUNT("محاسبه مبلغ سود سپرده"),
-    PROFIT_RATE("محاسبه درصد سود")
+enum class DepositCalculationType(@StringRes val titleRes: Int) {
+    PROFIT_AMOUNT(R.string.bahesab_deposit_type_amount),
+    PROFIT_RATE(R.string.bahesab_deposit_type_rate)
 }
 
 private data class ResultItem(
@@ -106,6 +110,7 @@ fun BahesabScreen(
     userPreferences: UserPreferences,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(BahesabMainTab.LOAN) }
     val glassStyle = LocalDodotaGlassStyle.current
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -142,7 +147,7 @@ fun BahesabScreen(
     var depositResults by remember { mutableStateOf<List<ResultItem>>(emptyList()) }
     var depositError by remember { mutableStateOf<String?>(null) }
 
-    val unitName = "تومان"
+    val unitName = context.getString(R.string.onboarding_curr_toman)
     val isEnglish = userPreferences.currency.isEnglishDigits
 
     fun formatMoney(value: Double): String {
@@ -156,7 +161,7 @@ fun BahesabScreen(
             s = String.format(Locale.US, "%.5f", rate).trimEnd('0').trimEnd('.')
         }
         val display = s.replace('.', '/')
-        return "${PersianNumberFormatter.formatDigits(display, isEnglish)} ٪"
+        return context.getString(R.string.bahesab_percent_value, PersianNumberFormatter.formatDigits(display, isEnglish))
     }
 
     fun calculateLoan() {
@@ -171,17 +176,17 @@ fun BahesabScreen(
         when (loanCalcType) {
             LoanCalculationType.INSTALLMENT_AMOUNT -> {
                 if (p <= 0) {
-                    loanError = "خطا در ورود مبلغ وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_amount)
                     loanResults = emptyList()
                     return
                 }
                 if (rateVal < 0) {
-                    loanError = "خطا در ورود درصد سود وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_rate)
                     loanResults = emptyList()
                     return
                 }
                 if (n <= 0) {
-                    loanError = "خطا در ورود تعداد اقساط وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_count)
                     loanResults = emptyList()
                     return
                 }
@@ -197,35 +202,35 @@ fun BahesabScreen(
                 val totalInterest = totalPayment - p.roundToLong()
 
                 loanResults = listOf(
-                    ResultItem("اصل وام", formatMoney(p)),
-                    ResultItem("نرخ سود سالانه", formatBahesabRate(rateVal)),
-                    ResultItem("تعداد اقساط", "${PersianNumberFormatter.formatDigits(n, isEnglish)} قسط"),
-                    ResultItem("فاصله اقساط", "${PersianNumberFormatter.formatDigits(intervalMonths, isEnglish)} ماه"),
-                    ResultItem("مبلغ هر قسط", formatMoney(roundedPmt.toDouble()), isHighlighted = true),
-                    ResultItem("جمع کل اقساط", formatMoney(totalPayment.toDouble()), isHighlighted = true),
-                    ResultItem("سود کل وام", formatMoney(totalInterest.toDouble()), isHighlighted = true)
+                    ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
+                    ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(rateVal)),
+                    ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(n, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_interval), context.getString(R.string.bahesab_res_months_suffix, PersianNumberFormatter.formatDigits(intervalMonths, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_each_installment), formatMoney(roundedPmt.toDouble()), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_total_payment), formatMoney(totalPayment.toDouble()), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(totalInterest.toDouble()), isHighlighted = true)
                 )
             }
 
             LoanCalculationType.INTEREST_RATE -> {
                 if (p <= 0) {
-                    loanError = "خطا در ورود مبلغ وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_amount)
                     loanResults = emptyList()
                     return
                 }
                 if (instVal <= 0) {
-                    loanError = "خطا در ورود مبلغ قسط وام"
+                    loanError = context.getString(R.string.bahesab_err_installment_amount)
                     loanResults = emptyList()
                     return
                 }
                 if (n <= 0) {
-                    loanError = "خطا در ورود تعداد اقساط وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_count)
                     loanResults = emptyList()
                     return
                 }
                 val totalPayment = instVal * n
                 if (totalPayment < p) {
-                    loanError = "خطا، مبلغ قسط یا تعداد اقساط نادرست است"
+                    loanError = context.getString(R.string.bahesab_err_installment_mismatch)
                     loanResults = emptyList()
                     return
                 }
@@ -234,44 +239,44 @@ fun BahesabScreen(
                 val totalInterest = totalPayment - p
 
                 loanResults = listOf(
-                    ResultItem("اصل وام", formatMoney(p)),
-                    ResultItem("مبلغ قسط", formatMoney(instVal)),
-                    ResultItem("تعداد اقساط", "${PersianNumberFormatter.formatDigits(n, isEnglish)} قسط"),
-                    ResultItem("فاصله اقساط", "${PersianNumberFormatter.formatDigits(intervalMonths, isEnglish)} ماه"),
-                    ResultItem("نرخ سود سالانه", formatBahesabRate(annualRate), isHighlighted = true),
-                    ResultItem("جمع کل اقساط", formatMoney(totalPayment), isHighlighted = true),
-                    ResultItem("سود کل وام", formatMoney(totalInterest), isHighlighted = true)
+                    ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
+                    ResultItem(context.getString(R.string.bahesab_res_each_installment), formatMoney(instVal)),
+                    ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(n, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_interval), context.getString(R.string.bahesab_res_months_suffix, PersianNumberFormatter.formatDigits(intervalMonths, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(annualRate), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_total_payment), formatMoney(totalPayment), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(totalInterest), isHighlighted = true)
                 )
             }
 
             LoanCalculationType.EARLY_PAYOFF -> {
                 if (p <= 0) {
-                    loanError = "خطا در ورود مبلغ وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_amount)
                     loanResults = emptyList()
                     return
                 }
                 if (instVal <= 0) {
-                    loanError = "خطا در ورود مبلغ قسط وام"
+                    loanError = context.getString(R.string.bahesab_err_installment_amount)
                     loanResults = emptyList()
                     return
                 }
                 if (paidCount < 0) {
-                    loanError = "خطا در ورود تعداد اقساط پرداخت شده وام"
+                    loanError = context.getString(R.string.bahesab_err_paid_count)
                     loanResults = emptyList()
                     return
                 }
                 if (n <= 0) {
-                    loanError = "خطا در ورود تعداد اقساط وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_count)
                     loanResults = emptyList()
                     return
                 }
                 if (n * instVal < p) {
-                    loanError = "خطا، مبلغ قسط یا تعداد اقساط نادرست است"
+                    loanError = context.getString(R.string.bahesab_err_installment_mismatch)
                     loanResults = emptyList()
                     return
                 }
                 if (n <= paidCount) {
-                    loanError = "تعداد اقساط پرداخت شده باید کوچکتر از تعداد اقساط وام باشد"
+                    loanError = context.getString(R.string.bahesab_err_paid_ge_total)
                     loanResults = emptyList()
                     return
                 }
@@ -291,31 +296,31 @@ fun BahesabScreen(
                 }
 
                 loanResults = listOf(
-                    ResultItem("اصل وام", formatMoney(p)),
-                    ResultItem("مبلغ قسط", formatMoney(instVal)),
-                    ResultItem("نرخ سود سالانه", formatBahesabRate(annualRate)),
-                    ResultItem("تعداد اقساط", "${PersianNumberFormatter.formatDigits(n, isEnglish)} قسط"),
-                    ResultItem("فاصله اقساط", "${PersianNumberFormatter.formatDigits(intervalMonths, isEnglish)} ماه"),
-                    ResultItem("اقساط پرداخت شده", "${PersianNumberFormatter.formatDigits(paidCount, isEnglish)} قسط"),
-                    ResultItem("جمع اقساط پرداخت شده", formatMoney(paidTotal), isHighlighted = true),
-                    ResultItem("مبلغ تسویه پیش از موعد", formatMoney(payoffAmount), isHighlighted = true)
+                    ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
+                    ResultItem(context.getString(R.string.bahesab_res_each_installment), formatMoney(instVal)),
+                    ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(annualRate)),
+                    ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(n, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_interval), context.getString(R.string.bahesab_res_months_suffix, PersianNumberFormatter.formatDigits(intervalMonths, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_paid_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(paidCount, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_paid_total), formatMoney(paidTotal), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_early_payoff), formatMoney(payoffAmount), isHighlighted = true)
                 )
             }
 
             LoanCalculationType.QARZ_AL_HASANEH -> {
                 if (p <= 0) {
-                    loanError = "خطا در ورود مبلغ وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_amount)
                     loanResults = emptyList()
                     return
                 }
                 val effectiveFeeRate = if (loanRate.isBlank()) 4.0 else rateVal
                 if (effectiveFeeRate < 0 || effectiveFeeRate > 200) {
-                    loanError = "خطا در ورود درصد کارمزد وام"
+                    loanError = context.getString(R.string.bahesab_err_qarz_fee_rate)
                     loanResults = emptyList()
                     return
                 }
                 if (n <= 3 || n % 12 == 1) {
-                    loanError = "خطا در تعداد اقساط وام"
+                    loanError = context.getString(R.string.bahesab_err_qarz_count)
                     loanResults = emptyList()
                     return
                 }
@@ -328,11 +333,11 @@ fun BahesabScreen(
                 val regularInstallment = bExact.roundToLong()
 
                 val items = mutableListOf(
-                    ResultItem("اصل وام", formatMoney(p)),
-                    ResultItem("درصد کارمزد", formatBahesabRate(effectiveFeeRate)),
-                    ResultItem("تعداد اقساط", "${PersianNumberFormatter.formatDigits(n, isEnglish)} قسط"),
-                    ResultItem("فاصله اقساط", "${PersianNumberFormatter.formatDigits(1, isEnglish)} ماه"),
-                    ResultItem("مبلغ هر قسط (به جز اقساط زیر)", formatMoney(regularInstallment.toDouble()), isHighlighted = true)
+                    ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
+                    ResultItem(context.getString(R.string.bahesab_res_fee_rate), formatBahesabRate(effectiveFeeRate)),
+                    ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(n, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_interval), context.getString(R.string.bahesab_res_months_suffix, PersianNumberFormatter.formatDigits(1, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_regular_qarz_inst), formatMoney(regularInstallment.toDouble()), isHighlighted = true)
                 )
 
                 var totalFee = 0L
@@ -347,15 +352,15 @@ fun BahesabScreen(
                     totalFee += w
                     items.add(
                         ResultItem(
-                            "مبلغ قسط ${PersianNumberFormatter.formatDigits(instNumber, isEnglish)}",
+                            context.getString(R.string.bahesab_res_installment_number, PersianNumberFormatter.formatDigits(instNumber, isEnglish)),
                             formatMoney(w.toDouble())
                         )
                     )
                 }
 
                 val totalPayable = p.roundToLong() + totalFee
-                items.add(ResultItem("جمع کل اقساط وام", formatMoney(totalPayable.toDouble()), isHighlighted = true))
-                items.add(ResultItem("سود کل وام", formatMoney(totalFee.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_qarz_total), formatMoney(totalPayable.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(totalFee.toDouble()), isHighlighted = true))
 
                 loanResults = items
             }
@@ -364,22 +369,22 @@ fun BahesabScreen(
                 val years = PersianNumberFormatter.toEnglishDigits(stepYearsInput).trim().toIntOrNull() ?: 0
                 val stepPercent = PersianNumberFormatter.toEnglishDigits(stepIncreasePercent).replace("٫", ".").replace("/", ".").trim().toDoubleOrNull() ?: -1.0
                 if (p <= 0) {
-                    loanError = "خطا در ورود مبلغ وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_amount)
                     loanResults = emptyList()
                     return
                 }
                 if (rateVal < 0) {
-                    loanError = "خطا در ورود درصد سود وام"
+                    loanError = context.getString(R.string.bahesab_err_loan_rate)
                     loanResults = emptyList()
                     return
                 }
                 if (stepPercent < 0) {
-                    loanError = "خطا در ورود درصد رشد سالانه پله"
+                    loanError = context.getString(R.string.bahesab_err_step_percent)
                     loanResults = emptyList()
                     return
                 }
                 if (years <= 1 || years > 100) {
-                    loanError = "مدت بازپرداخت وام بیشتر از یک سال باشد"
+                    loanError = context.getString(R.string.bahesab_err_step_years)
                     loanResults = emptyList()
                     return
                 }
@@ -400,10 +405,10 @@ fun BahesabScreen(
                 }
 
                 val items = mutableListOf(
-                    ResultItem("اصل وام", formatMoney(p)),
-                    ResultItem("نرخ سود سالانه", formatBahesabRate(rateVal)),
-                    ResultItem("تعداد اقساط", "${PersianNumberFormatter.formatDigits(12 * years, isEnglish)} قسط"),
-                    ResultItem("رشد سالانه پله", formatBahesabRate(stepPercent))
+                    ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
+                    ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(rateVal)),
+                    ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(12 * years, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_step_growth), formatBahesabRate(stepPercent))
                 )
 
                 var sumYearlyMonthly = 0.0
@@ -411,7 +416,7 @@ fun BahesabScreen(
                     sumYearlyMonthly += yearlyInstallments[idx]
                     items.add(
                         ResultItem(
-                            "قسط هر ماه در سال ${PersianNumberFormatter.formatDigits(idx + 1, isEnglish)}",
+                            context.getString(R.string.bahesab_res_step_year_monthly, PersianNumberFormatter.formatDigits(idx + 1, isEnglish)),
                             formatMoney(yearlyInstallments[idx]),
                             isHighlighted = idx == 0
                         )
@@ -420,8 +425,8 @@ fun BahesabScreen(
 
                 val totalPay = (12.0 * sumYearlyMonthly).roundToLong()
                 val totalInterest = (12.0 * sumYearlyMonthly - p).roundToLong()
-                items.add(ResultItem("جمع کل اقساط", formatMoney(totalPay.toDouble()), isHighlighted = true))
-                items.add(ResultItem("سود کل وام", formatMoney(totalInterest.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_total_payment), formatMoney(totalPay.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(totalInterest.toDouble()), isHighlighted = true))
 
                 loanResults = items
             }
@@ -438,7 +443,7 @@ fun BahesabScreen(
         when (depositCalcType) {
             DepositCalculationType.PROFIT_AMOUNT -> {
                 if (p <= 0 || rateVal <= 0) {
-                    depositError = "لطفاً مبلغ سپرده و درصد سود سالانه را وارد نمایید."
+                    depositError = context.getString(R.string.bahesab_err_deposit_profit_input)
                     depositResults = emptyList()
                     return
                 }
@@ -447,16 +452,16 @@ fun BahesabScreen(
                 val periodProfit = dailyProfit * days
 
                 depositResults = listOf(
-                    ResultItem("سود ${PersianNumberFormatter.formatDigits(days, isEnglish)} روزه (ماهانه)", formatMoney(periodProfit), isHighlighted = true),
-                    ResultItem("سود روزانه (هر روز)", formatMoney(dailyProfit)),
-                    ResultItem("سود سالانه", formatMoney(annualProfit)),
-                    ResultItem("اصل سرمایه + سود دوره", formatMoney(p + periodProfit))
+                    ResultItem(context.getString(R.string.bahesab_res_dep_period_profit, PersianNumberFormatter.formatDigits(days, isEnglish)), formatMoney(periodProfit), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_dep_daily_profit), formatMoney(dailyProfit)),
+                    ResultItem(context.getString(R.string.bahesab_res_dep_annual_profit), formatMoney(annualProfit)),
+                    ResultItem(context.getString(R.string.bahesab_res_dep_principal_plus_profit), formatMoney(p + periodProfit))
                 )
             }
 
             DepositCalculationType.PROFIT_RATE -> {
                 if (p <= 0 || profitInput <= 0 || days <= 0) {
-                    depositError = "لطفاً مبلغ سپرده، مبلغ سود دریافتی و تعداد روز را وارد نمایید."
+                    depositError = context.getString(R.string.bahesab_err_deposit_rate_input)
                     depositResults = emptyList()
                     return
                 }
@@ -465,9 +470,9 @@ fun BahesabScreen(
                 val annualProfit = dailyProfit * 365.0
 
                 depositResults = listOf(
-                    ResultItem("درصد سود سالانه سپرده", formatBahesabRate(annualRate), isHighlighted = true),
-                    ResultItem("سود روزانه", formatMoney(dailyProfit)),
-                    ResultItem("معادل سود سالانه", formatMoney(annualProfit))
+                    ResultItem(context.getString(R.string.bahesab_res_dep_annual_rate), formatBahesabRate(annualRate), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_dep_daily), formatMoney(dailyProfit)),
+                    ResultItem(context.getString(R.string.bahesab_res_dep_annual_eq), formatMoney(annualProfit))
                 )
             }
         }
@@ -476,7 +481,7 @@ fun BahesabScreen(
     Scaffold(
         topBar = {
             DodotaTopBar(
-                title = "باحساب",
+                title = stringResource(R.string.tool_bahesab_short),
                 onBackClick = onBack
             )
         },
@@ -523,15 +528,16 @@ fun BahesabScreen(
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    val tabTitle = stringResource(tab.titleRes)
                                     Icon(
                                         imageVector = if (tab == BahesabMainTab.LOAN) Icons.Default.AccountBalance else Icons.Default.Savings,
-                                        contentDescription = tab.title,
+                                        contentDescription = tabTitle,
                                         tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = tab.title,
+                                        text = tabTitle,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -558,8 +564,8 @@ fun BahesabScreen(
                         ) {
                             // انتخاب نوع محاسبه
                             BahesabPillSelectorField(
-                                label = "انتخاب نوع محاسبه",
-                                selectedValue = loanCalcType.title,
+                                label = stringResource(R.string.bahesab_field_select_calc_type),
+                                selectedValue = stringResource(loanCalcType.titleRes),
                                 onClick = { showLoanTypePicker = true },
                                 testTag = "loan_calc_type_selector"
                             )
@@ -568,8 +574,8 @@ fun BahesabScreen(
                             BahesabAmountField(
                                 value = loanAmount,
                                 onValueChange = { loanAmount = it },
-                                label = "مبلغ وام ( تومان )",
-                                placeholder = "مثال: 20,000,000",
+                                label = stringResource(R.string.bahesab_field_loan_amount, unitName),
+                                placeholder = stringResource(R.string.bahesab_ph_20m),
                                 isEnglishDigits = isEnglish
                             )
 
@@ -578,8 +584,8 @@ fun BahesabScreen(
                                     BahesabNumericField(
                                         value = loanRate,
                                         onValueChange = { loanRate = it },
-                                        label = "درصد سود سالانه ( % )",
-                                        placeholder = "مثال: 18",
+                                        label = stringResource(R.string.bahesab_field_annual_rate_pct),
+                                        placeholder = stringResource(R.string.bahesab_ph_18),
                                         isDecimal = true,
                                         isEnglishDigits = isEnglish
                                     )
@@ -593,16 +599,16 @@ fun BahesabScreen(
                                             BahesabNumericField(
                                                 value = loanCount,
                                                 onValueChange = { loanCount = it },
-                                                label = "تعداد اقساط وام",
-                                                placeholder = "مثال: 48",
+                                                label = stringResource(R.string.bahesab_field_loan_count_long),
+                                                placeholder = stringResource(R.string.bahesab_ph_48),
                                                 isDecimal = false,
                                                 isEnglishDigits = isEnglish
                                             )
                                         }
                                         Box(modifier = Modifier.weight(1f)) {
                                             BahesabPillSelectorField(
-                                                label = "فاصله بین اقساط",
-                                                selectedValue = loanInterval.title,
+                                                label = stringResource(R.string.bahesab_field_interval),
+                                                selectedValue = stringResource(loanInterval.titleRes),
                                                 onClick = { showIntervalPicker = true },
                                                 testTag = "loan_interval_selector"
                                             )
@@ -614,8 +620,8 @@ fun BahesabScreen(
                                     BahesabAmountField(
                                         value = monthlyInstallmentInput,
                                         onValueChange = { monthlyInstallmentInput = it },
-                                        label = "مبلغ قسط ( تومان )",
-                                        placeholder = "مثال: 1,000,000",
+                                        label = stringResource(R.string.bahesab_field_inst_amount_short, unitName),
+                                        placeholder = stringResource(R.string.bahesab_ph_1m),
                                         isEnglishDigits = isEnglish
                                     )
 
@@ -628,16 +634,16 @@ fun BahesabScreen(
                                             BahesabNumericField(
                                                 value = loanCount,
                                                 onValueChange = { loanCount = it },
-                                                label = "تعداد اقساط وام",
-                                                placeholder = "مثال: 48",
+                                                label = stringResource(R.string.bahesab_field_loan_count_long),
+                                                placeholder = stringResource(R.string.bahesab_ph_48),
                                                 isDecimal = false,
                                                 isEnglishDigits = isEnglish
                                             )
                                         }
                                         Box(modifier = Modifier.weight(1f)) {
                                             BahesabPillSelectorField(
-                                                label = "فاصله بین اقساط",
-                                                selectedValue = loanInterval.title,
+                                                label = stringResource(R.string.bahesab_field_interval),
+                                                selectedValue = stringResource(loanInterval.titleRes),
                                                 onClick = { showIntervalPicker = true }
                                             )
                                         }
@@ -648,16 +654,16 @@ fun BahesabScreen(
                                     BahesabAmountField(
                                         value = monthlyInstallmentInput,
                                         onValueChange = { monthlyInstallmentInput = it },
-                                        label = "مبلغ قسط ( تومان )",
-                                        placeholder = "مثال: 1,000,000",
+                                        label = stringResource(R.string.bahesab_field_inst_amount_short, unitName),
+                                        placeholder = stringResource(R.string.bahesab_ph_1m),
                                         isEnglishDigits = isEnglish
                                     )
 
                                     BahesabNumericField(
                                         value = paidInstallmentsCount,
                                         onValueChange = { paidInstallmentsCount = it },
-                                        label = "تعداد اقساط پرداخت شده",
-                                        placeholder = "مثال: 20",
+                                        label = stringResource(R.string.bahesab_field_paid_count_long),
+                                        placeholder = stringResource(R.string.bahesab_ph_20),
                                         isDecimal = false,
                                         isEnglishDigits = isEnglish
                                     )
@@ -671,16 +677,16 @@ fun BahesabScreen(
                                             BahesabNumericField(
                                                 value = loanCount,
                                                 onValueChange = { loanCount = it },
-                                                label = "تعداد اقساط وام",
-                                                placeholder = "مثال: 48",
+                                                label = stringResource(R.string.bahesab_field_loan_count_long),
+                                                placeholder = stringResource(R.string.bahesab_ph_48),
                                                 isDecimal = false,
                                                 isEnglishDigits = isEnglish
                                             )
                                         }
                                         Box(modifier = Modifier.weight(1f)) {
                                             BahesabPillSelectorField(
-                                                label = "فاصله بین اقساط",
-                                                selectedValue = loanInterval.title,
+                                                label = stringResource(R.string.bahesab_field_interval),
+                                                selectedValue = stringResource(loanInterval.titleRes),
                                                 onClick = { showIntervalPicker = true }
                                             )
                                         }
@@ -697,8 +703,8 @@ fun BahesabScreen(
                                             BahesabNumericField(
                                                 value = loanRate,
                                                 onValueChange = { loanRate = it },
-                                                label = "درصد کارمزد وام",
-                                                placeholder = "مثال: 4",
+                                                label = stringResource(R.string.bahesab_field_fee_rate),
+                                                placeholder = stringResource(R.string.bahesab_ph_4),
                                                 isDecimal = true,
                                                 isEnglishDigits = isEnglish
                                             )
@@ -707,8 +713,8 @@ fun BahesabScreen(
                                             BahesabNumericField(
                                                 value = loanCount,
                                                 onValueChange = { loanCount = it },
-                                                label = "تعداد اقساط وام",
-                                                placeholder = "مثال: 36",
+                                                label = stringResource(R.string.bahesab_field_loan_count_long),
+                                                placeholder = stringResource(R.string.bahesab_ph_36),
                                                 isDecimal = false,
                                                 isEnglishDigits = isEnglish
                                             )
@@ -720,8 +726,8 @@ fun BahesabScreen(
                                     BahesabNumericField(
                                         value = loanRate,
                                         onValueChange = { loanRate = it },
-                                        label = "درصد سود سالانه ( % )",
-                                        placeholder = "مثال: 18",
+                                        label = stringResource(R.string.bahesab_field_annual_rate_pct),
+                                        placeholder = stringResource(R.string.bahesab_ph_18),
                                         isDecimal = true,
                                         isEnglishDigits = isEnglish
                                     )
@@ -735,8 +741,8 @@ fun BahesabScreen(
                                             BahesabNumericField(
                                                 value = stepIncreasePercent,
                                                 onValueChange = { stepIncreasePercent = it },
-                                                label = "درصد رشد سالانه پله",
-                                                placeholder = "مثال: 3",
+                                                label = stringResource(R.string.bahesab_field_step_growth),
+                                                placeholder = stringResource(R.string.bahesab_ph_3),
                                                 isDecimal = true,
                                                 isEnglishDigits = isEnglish
                                             )
@@ -745,8 +751,8 @@ fun BahesabScreen(
                                             BahesabNumericField(
                                                 value = stepYearsInput,
                                                 onValueChange = { stepYearsInput = it },
-                                                label = "مدت بازپرداخت (سال)",
-                                                placeholder = "مثال: 7",
+                                                label = stringResource(R.string.bahesab_field_step_years),
+                                                placeholder = stringResource(R.string.bahesab_ph_7),
                                                 isDecimal = false,
                                                 isEnglishDigits = isEnglish
                                             )
@@ -764,7 +770,7 @@ fun BahesabScreen(
                             )
 
                             Text(
-                                text = "برای محاسبه اقساط وام ازدواج و وامهای قرض الحسنه ابتدا نوع محاسبه را به قرض الحسنه تغییر دهید.",
+                                text = stringResource(R.string.bahesab_qarz_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
                                 textAlign = TextAlign.Center,
@@ -807,7 +813,7 @@ fun BahesabScreen(
                 if (loanResults.isNotEmpty()) {
                     item {
                         BahesabResultsCard(
-                            title = "نتیجه ${loanCalcType.title}",
+                            title = stringResource(R.string.bahesab_result_title, stringResource(loanCalcType.titleRes)),
                             results = loanResults
                         )
                     }
@@ -816,19 +822,19 @@ fun BahesabScreen(
                 // راهنمای محاسبه وام (طبق متن درخواستی کاربر)
                 item {
                     DodotaExpandableSection(
-                        title = "راهنمای محاسبه‌گر وام و کارمزد قرض‌الحسنه",
+                        title = stringResource(R.string.bahesab_loan_guide_expand_title),
                         icon = Icons.Default.HelpOutline,
                         initiallyExpanded = false
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "برای محاسبه اقساط وام و یا نرخ سود و مانده تسویه و سایر محاسبات لازم است ابتدا نوع محاسبه را بدقت انتخاب نمایید و پس از آن با وارد کردن مقادیر مرتبط با هر کادر نسبت به محاسبه مورد نظر اقدام نمایید. توجه داشته باشید که برای سهولت مبالغ به تومان در نظر گرفته شده اند. در حقیقت محاسبه گر وام را میتوان برای هر واحد پولی به کار برد و فقط نتایج برحسب همان واحد پولی است که وارد کرده‌اید.",
+                                text = stringResource(R.string.bahesab_loan_guide_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
                             )
                             Text(
-                                text = "همچنین لازم بذکر است وامهای با کارمزد 4 درصد مانند وام ازدواج در ایران عموما از نوع قرض الحسنه هستند و برای محاسبه اقساط وام قرض الحسنه نوع محاسبه را به گزینه قرض الحسنه تغییر دهید.",
+                                text = stringResource(R.string.bahesab_loan_guide_qarz),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -852,8 +858,8 @@ fun BahesabScreen(
                         ) {
                             // نوع محاسبه
                             BahesabPillSelectorField(
-                                label = "نوع محاسبه",
-                                selectedValue = depositCalcType.title,
+                                label = stringResource(R.string.bahesab_field_calc_type),
+                                selectedValue = stringResource(depositCalcType.titleRes),
                                 onClick = { showDepositTypePicker = true },
                                 testTag = "deposit_calc_type_selector"
                             )
@@ -862,8 +868,8 @@ fun BahesabScreen(
                             BahesabAmountField(
                                 value = depositAmount,
                                 onValueChange = { depositAmount = it },
-                                label = "مبلغ سپرده ( تومان )",
-                                placeholder = "مثال: 20,000,000",
+                                label = stringResource(R.string.bahesab_field_deposit_amount, unitName),
+                                placeholder = stringResource(R.string.bahesab_ph_20m),
                                 isEnglishDigits = isEnglish
                             )
 
@@ -876,8 +882,8 @@ fun BahesabScreen(
                                         BahesabNumericField(
                                             value = depositRate,
                                             onValueChange = { depositRate = it },
-                                            label = "درصد سود سالانه",
-                                            placeholder = "مثال: 18",
+                                            label = stringResource(R.string.bahesab_field_deposit_rate),
+                                            placeholder = stringResource(R.string.bahesab_ph_18),
                                             isDecimal = true,
                                             isEnglishDigits = isEnglish
                                         )
@@ -886,8 +892,8 @@ fun BahesabScreen(
                                         BahesabNumericField(
                                             value = depositDays,
                                             onValueChange = { depositDays = it },
-                                            label = "تعداد روز",
-                                            placeholder = "مثال: 30",
+                                            label = stringResource(R.string.bahesab_field_deposit_days),
+                                            placeholder = stringResource(R.string.bahesab_ph_30),
                                             isDecimal = false,
                                             isEnglishDigits = isEnglish
                                         )
@@ -897,16 +903,16 @@ fun BahesabScreen(
                                 BahesabAmountField(
                                     value = depositProfitAmountInput,
                                     onValueChange = { depositProfitAmountInput = it },
-                                    label = "مبلغ سود دریافتی ( تومان )",
-                                    placeholder = "مثال: 300,000",
+                                    label = stringResource(R.string.bahesab_field_deposit_profit, unitName),
+                                    placeholder = stringResource(R.string.bahesab_ph_300k),
                                     isEnglishDigits = isEnglish
                                 )
 
                                 BahesabNumericField(
                                     value = depositDays,
                                     onValueChange = { depositDays = it },
-                                    label = "تعداد روز",
-                                    placeholder = "مثال: 30",
+                                    label = stringResource(R.string.bahesab_field_deposit_days),
+                                    placeholder = stringResource(R.string.bahesab_ph_30),
                                     isDecimal = false,
                                     isEnglishDigits = isEnglish
                                 )
@@ -954,7 +960,7 @@ fun BahesabScreen(
                 if (depositResults.isNotEmpty()) {
                     item {
                         BahesabResultsCard(
-                            title = "نتیجه ${depositCalcType.title}",
+                            title = stringResource(R.string.bahesab_result_title, stringResource(depositCalcType.titleRes)),
                             results = depositResults
                         )
                     }
@@ -963,31 +969,31 @@ fun BahesabScreen(
                 // فرمول محاسبه سود بانکی (مطابق تصویر ارسالی کاربر)
                 item {
                     DodotaExpandableSection(
-                        title = "فرمول محاسبه سود بانکی",
+                        title = stringResource(R.string.bahesab_dep_guide_title),
                         icon = Icons.Default.Calculate,
                         initiallyExpanded = false
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "چنانچه به دنبال محاسبه نرخ سود سپرده بانکی هستید میتوانید از طریق کادر نوع محاسبه و انتخاب گزینه محاسبه درصد سود سالانه و وارد نمودن مبالغ ، نرخ سود را محاسبه نمایید.",
+                                text = stringResource(R.string.bahesab_dep_guide_intro),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
                             Text(
-                                text = "• مبلغ سود سالانه برابر است با مبلغ اصل سرمایه ضربدر درصد سود سالانه سپرده تقسیم بر 100",
+                                text = stringResource(R.string.bahesab_dep_guide_f1),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "• مبلغ سود هر روز برابر است با مبلغ اصل سرمایه ضربدر درصد سود سالانه سپرده تقسیم بر 36500",
+                                text = stringResource(R.string.bahesab_dep_guide_f2),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "• مبلغ سود ماهانه برابر است با مبلغ سود هر روز ضربدر تعداد روزهای ماه.",
+                                text = stringResource(R.string.bahesab_dep_guide_f3),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -1002,10 +1008,10 @@ fun BahesabScreen(
     // Dialog 1: Loan Calculation Type Radio Picker (matching Screenshot 2)
     if (showLoanTypePicker) {
         BahesabRadioPickerDialog(
-            title = "انتخاب نوع محاسبه وام",
+            title = stringResource(R.string.bahesab_picker_loan_long_title),
             options = LoanCalculationType.values().toList(),
             selectedOption = loanCalcType,
-            optionTitle = { it.title },
+            optionTitle = { stringResource(it.titleRes) },
             onSelect = {
                 loanCalcType = it
                 loanResults = emptyList()
@@ -1018,10 +1024,10 @@ fun BahesabScreen(
     // Dialog 2: Deposit Calculation Type Radio Picker (matching Screenshot 4)
     if (showDepositTypePicker) {
         BahesabRadioPickerDialog(
-            title = "نوع محاسبه سپرده",
+            title = stringResource(R.string.bahesab_picker_deposit_title),
             options = DepositCalculationType.values().toList(),
             selectedOption = depositCalcType,
-            optionTitle = { it.title },
+            optionTitle = { stringResource(it.titleRes) },
             onSelect = {
                 depositCalcType = it
                 depositResults = emptyList()
@@ -1034,10 +1040,10 @@ fun BahesabScreen(
     // Dialog 3: Installment Interval Picker
     if (showIntervalPicker) {
         BahesabRadioPickerDialog(
-            title = "فاصله بین اقساط",
+            title = stringResource(R.string.bahesab_field_interval),
             options = InstallmentIntervalOption.values().toList(),
             selectedOption = loanInterval,
-            optionTitle = { it.title },
+            optionTitle = { stringResource(it.titleRes) },
             onSelect = {
                 loanInterval = it
                 loanResults = emptyList()
@@ -1257,7 +1263,7 @@ private fun BahesabCalculateButton(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "محاسبه",
+                text = stringResource(R.string.bahesab_calc_btn),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -1359,7 +1365,7 @@ private fun <T> BahesabRadioPickerDialog(
     title: String,
     options: List<T>,
     selectedOption: T,
-    optionTitle: (T) -> String,
+    optionTitle: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1371,8 +1377,8 @@ private fun <T> BahesabRadioPickerDialog(
         title = title,
         icon = Icons.Default.Tune,
         accentColor = MaterialTheme.colorScheme.primary,
-        confirmText = "انجام",
-        dismissText = "انصراف",
+        confirmText = stringResource(R.string.bahesab_picker_done_btn),
+        dismissText = stringResource(R.string.common_cancel),
         onConfirm = {
             onSelect(tempSelected)
             onDismiss()
@@ -1392,7 +1398,7 @@ private fun <T> BahesabRadioPickerDialog(
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
             ) {
-                Text("قبلی", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.common_previous), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.width(8.dp))
             FilledTonalButton(
@@ -1403,7 +1409,7 @@ private fun <T> BahesabRadioPickerDialog(
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
             ) {
-                Text("بعدی", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.common_next), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
         }
 

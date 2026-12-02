@@ -1,5 +1,14 @@
 package ir.mmd.dodota.ui.screens.settings
 
+import android.app.Activity
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ir.mmd.dodota.BuildConfig
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.data.model.AppFontFamilyOption
 import ir.mmd.dodota.data.model.AppFontSizePreset
@@ -40,8 +51,10 @@ import ir.mmd.dodota.data.model.AppDesignMode
 import ir.mmd.dodota.data.model.AppThemeMode
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
+import ir.mmd.dodota.ui.components.BatteryOptimizationGuideDialog
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
+import ir.mmd.dodota.ui.components.UpdateDialog
 import ir.mmd.dodota.ui.glass.DodotaDesignPicker
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassAppearanceSection
@@ -58,12 +71,9 @@ import ir.mmd.dodota.ui.glass.glassBottomExtraPadding
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.getDodotaFontFamily
-import ir.mmd.dodota.util.ApkDownloadState
-import ir.mmd.dodota.util.GitHubUpdateHelper
-import ir.mmd.dodota.util.GitHubUpdateResult
+import ir.mmd.dodota.util.AlarmSoundManager
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -83,9 +93,61 @@ fun SettingsScreen(
     var showThemeModeDialog by remember { mutableStateOf(false) }
     var showTypographyDialog by remember { mutableStateOf(false) }
     var showGithubUpdateDialog by remember { mutableStateOf(false) }
+    var showSnoozeDurationDialog by remember { mutableStateOf(false) }
+    var showRingDurationDialog by remember { mutableStateOf(false) }
+    var showBatteryGuideDialog by remember { mutableStateOf(false) }
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            val uriStr = pickedUri?.toString().orEmpty()
+            val title = try {
+                if (pickedUri != null) {
+                    RingtoneManager.getRingtone(context, pickedUri)?.getTitle(context)?.takeIf { it.isNotBlank() }
+                        ?: context.getString(R.string.settings_picked_ringtone_fallback)
+                } else {
+                    context.getString(R.string.settings_default_ringtone)
+                }
+            } catch (e: Exception) {
+                Log.w("SettingsScreen", "Failed resolving ringtone title", e)
+                context.getString(R.string.settings_picked_ringtone_fallback)
+            }
+            coroutineScope.launch {
+                preferencesRepo.setAlarmRingtone(uriStr, title)
+                Toast.makeText(context, context.getString(R.string.settings_ringtone_saved_toast), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun launchAlarmRingtonePicker() {
+        try {
+            val currentUri = userPreferences.alarmRingtoneUri.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, context.getString(R.string.settings_ringtone_picker_title))
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentUri)
+            }
+            ringtonePickerLauncher.launch(pickerIntent)
+        } catch (e: Exception) {
+            Log.e("SettingsScreen", "Failed opening ringtone picker", e)
+            Toast.makeText(context, context.getString(R.string.settings_ringtone_picker_err), Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val fontPercent = (userPreferences.fontScale * 100f).roundToInt()
-    val fontSizePresetTitle = AppFontSizePreset.fromScale(userPreferences.fontScale).title
+    val resolvedRingtoneTitle = userPreferences.alarmRingtoneTitle.ifBlank {
+        stringResource(R.string.settings_default_ringtone)
+    }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val glassExtraBottom = glassBottomExtraPadding()
     val effectiveBottomInset = if (glassExtraBottom > 0.dp) glassExtraBottom + navBottom else 0.dp
@@ -94,12 +156,16 @@ fun SettingsScreen(
         val c = Glass.colors
         val updateSubtitle = if (userPreferences.lastUpdateCheckMillis > 0L) {
             PersianNumberFormatter.formatDigits(
-                "نسخه ${BuildConfig.VERSION_NAME} • بررسی: ${PersianDateHelper.formatToPersianDate(userPreferences.lastUpdateCheckMillis)}",
+                stringResource(
+                    R.string.settings_update_ver_checked,
+                    BuildConfig.VERSION_NAME,
+                    PersianDateHelper.formatToPersianDate(userPreferences.lastUpdateCheckMillis)
+                ),
                 userPreferences.currency
             )
         } else {
             PersianNumberFormatter.formatDigits(
-                "نسخه ${BuildConfig.VERSION_NAME} • بررسی نسخه جدید",
+                stringResource(R.string.settings_update_ver_check, BuildConfig.VERSION_NAME),
                 userPreferences.currency
             )
         }
@@ -116,11 +182,11 @@ fun SettingsScreen(
             ) {
                 item {
                     if (onBack != null) {
-                        GlassPageBar("تنظیمات و ظاهر", onBack = onBack)
+                        GlassPageBar(stringResource(R.string.settings_title_glass), onBack = onBack)
                     } else {
                         Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                             GlassLargeTitle(
-                                text = "تنظیمات و ظاهر",
+                                text = stringResource(R.string.settings_title_glass),
                                 modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
                             )
                         }
@@ -161,11 +227,15 @@ fun SettingsScreen(
                 }
 
                 item {
-                    GlassSectionHeader("تنظیمات مالی و متن")
+                    GlassSectionHeader(stringResource(R.string.settings_sec_finance_text))
                     GlassGroup(inset = 58.dp) {
                         GlassRow(
-                            title = "فونت و اندازه نوشته",
-                            value = "${userPreferences.fontFamily.title} (${PersianNumberFormatter.formatDigits(fontPercent, userPreferences.currency)}٪)",
+                            title = stringResource(R.string.settings_font_title),
+                            value = stringResource(
+                                R.string.settings_font_value,
+                                stringResource(userPreferences.fontFamily.titleRes),
+                                PersianNumberFormatter.formatDigits(fontPercent, userPreferences.currency)
+                            ),
                             leading = {
                                 GlassBadge(IosColors.indigo(c.dark), icon = Icons.Outlined.FontDownload)
                             },
@@ -174,8 +244,8 @@ fun SettingsScreen(
                             modifier = Modifier.testTag("settings_typography_card")
                         )
                         GlassRow(
-                            title = "واحد پول",
-                            value = userPreferences.currency.title,
+                            title = stringResource(R.string.settings_currency_title),
+                            value = stringResource(userPreferences.currency.titleRes),
                             leading = {
                                 GlassBadge(IosColors.green(c.dark), icon = Icons.Outlined.Payments)
                             },
@@ -187,11 +257,11 @@ fun SettingsScreen(
                 }
 
                 item {
-                    GlassSectionHeader("امنیت و قابلیت‌های هوشمند")
+                    GlassSectionHeader(stringResource(R.string.settings_sec_security_smart))
                     GlassGroup(inset = 58.dp) {
                         GlassRow(
-                            title = "رمز عبور و اثر انگشت",
-                            value = if (userPreferences.isPinEnabled) "فعال" else "غیرفعال",
+                            title = stringResource(R.string.settings_lock_bio_title),
+                            value = if (userPreferences.isPinEnabled) stringResource(R.string.settings_status_on) else stringResource(R.string.settings_status_off),
                             leading = {
                                 GlassBadge(IosColors.orange(c.dark), icon = Icons.Outlined.Lock)
                             },
@@ -200,8 +270,8 @@ fun SettingsScreen(
                             modifier = Modifier.testTag("settings_security_card")
                         )
                         GlassSwitchRow(
-                            title = "چی‌چی پلاس",
-                            subtitle = "فعال‌سازی ماژول «چندروز؟» در داشبورد",
+                            title = stringResource(R.string.settings_chichi_title),
+                            subtitle = stringResource(R.string.settings_chichi_sub_glass),
                             checked = userPreferences.isChichiPlusEnabled,
                             onCheckedChange = { isChecked ->
                                 coroutineScope.launch {
@@ -217,10 +287,95 @@ fun SettingsScreen(
                 }
 
                 item {
-                    GlassSectionHeader("داده‌ها و نگهداری")
+                    GlassSectionHeader(stringResource(R.string.settings_sec_alarms))
                     GlassGroup(inset = 58.dp) {
                         GlassRow(
-                            title = "پشتیبان‌گیری و بازیابی",
+                            title = stringResource(R.string.settings_ringtone_title),
+                            value = resolvedRingtoneTitle,
+                            leading = {
+                                GlassBadge(IosColors.pink(c.dark), icon = Icons.Outlined.MusicNote)
+                            },
+                            chevron = true,
+                            onClick = { launchAlarmRingtonePicker() },
+                            modifier = Modifier.testTag("settings_alarm_ringtone_card")
+                        )
+                        GlassSwitchRow(
+                            title = stringResource(R.string.settings_vibrate_title),
+                            subtitle = stringResource(R.string.settings_vibrate_sub),
+                            checked = userPreferences.alarmVibrateEnabled,
+                            onCheckedChange = { isChecked ->
+                                coroutineScope.launch {
+                                    preferencesRepo.setAlarmVibrateEnabled(isChecked)
+                                }
+                            },
+                            leading = {
+                                GlassBadge(IosColors.orange(c.dark), icon = Icons.Outlined.Vibration)
+                            },
+                            modifier = Modifier.testTag("settings_alarm_vibrate_switch")
+                        )
+                        GlassRow(
+                            title = stringResource(R.string.settings_snooze_title),
+                            value = stringResource(
+                                R.string.settings_snooze_val,
+                                PersianNumberFormatter.formatDigits(userPreferences.alarmSnoozeMinutes, userPreferences.currency)
+                            ),
+                            leading = {
+                                GlassBadge(IosColors.indigo(c.dark), icon = Icons.Outlined.Snooze)
+                            },
+                            chevron = true,
+                            onClick = { showSnoozeDurationDialog = true },
+                            modifier = Modifier.testTag("settings_alarm_snooze_card")
+                        )
+                        GlassRow(
+                            title = stringResource(R.string.settings_ring_duration_title),
+                            value = stringResource(
+                                R.string.settings_ring_duration_val,
+                                PersianNumberFormatter.formatDigits(userPreferences.alarmRingDurationSeconds, userPreferences.currency)
+                            ),
+                            leading = {
+                                GlassBadge(IosColors.teal(c.dark), icon = Icons.Outlined.Timer)
+                            },
+                            chevron = true,
+                            onClick = { showRingDurationDialog = true },
+                            modifier = Modifier.testTag("settings_alarm_duration_card")
+                        )
+                        GlassRow(
+                            title = stringResource(R.string.settings_alarm_test_title),
+                            subtitle = stringResource(R.string.settings_alarm_test_sub),
+                            leading = {
+                                GlassBadge(IosColors.green(c.dark), icon = Icons.Outlined.NotificationsActive)
+                            },
+                            chevron = true,
+                            onClick = {
+                                AlarmSoundManager.startAlarmService(
+                                    context = context,
+                                    reminderId = 0L,
+                                    notifId = 998899,
+                                    title = context.getString(R.string.settings_alarm_test_notif_title),
+                                    desc = context.getString(R.string.settings_alarm_test_notif_desc),
+                                    isTestPreview = true
+                                )
+                            },
+                            modifier = Modifier.testTag("settings_alarm_test_card")
+                        )
+                        GlassRow(
+                            title = stringResource(R.string.settings_battery_guide_title),
+                            subtitle = stringResource(R.string.settings_battery_guide_sub),
+                            leading = {
+                                GlassBadge(IosColors.yellow(c.dark), icon = Icons.Outlined.BatteryChargingFull)
+                            },
+                            chevron = true,
+                            onClick = { showBatteryGuideDialog = true },
+                            modifier = Modifier.testTag("settings_alarm_battery_guide_card")
+                        )
+                    }
+                }
+
+                item {
+                    GlassSectionHeader(stringResource(R.string.settings_sec_data))
+                    GlassGroup(inset = 58.dp) {
+                        GlassRow(
+                            title = stringResource(R.string.settings_backup_title),
                             leading = {
                                 GlassBadge(IosColors.blue(c.dark), icon = Icons.Outlined.Backup)
                             },
@@ -229,7 +384,7 @@ fun SettingsScreen(
                             modifier = Modifier.testTag("settings_backup_card")
                         )
                         GlassRow(
-                            title = "سطل زباله",
+                            title = stringResource(R.string.settings_trash_title),
                             leading = {
                                 GlassBadge(IosColors.red(c.dark), icon = Icons.Outlined.Delete)
                             },
@@ -241,10 +396,10 @@ fun SettingsScreen(
                 }
 
                 item {
-                    GlassSectionHeader("بروزرسانی و درباره دودوتا")
+                    GlassSectionHeader(stringResource(R.string.settings_sec_about_update))
                     GlassGroup(inset = 58.dp) {
                         GlassRow(
-                            title = "بررسی بروزرسانی برنامه",
+                            title = stringResource(R.string.settings_check_update_title),
                             subtitle = updateSubtitle,
                             leading = {
                                 GlassBadge(IosColors.teal(c.dark), icon = Icons.Outlined.SystemUpdate)
@@ -254,8 +409,11 @@ fun SettingsScreen(
                             modifier = Modifier.testTag("settings_github_update_card")
                         )
                         GlassRow(
-                            title = "درباره «دودوتا»",
-                            value = PersianNumberFormatter.formatDigits("نسخه ${BuildConfig.VERSION_NAME}", userPreferences.currency),
+                            title = stringResource(R.string.settings_about_title),
+                            value = PersianNumberFormatter.formatDigits(
+                                stringResource(R.string.settings_version_short, BuildConfig.VERSION_NAME),
+                                userPreferences.currency
+                            ),
                             leading = {
                                 GlassBadge(IosColors.gray(c.dark), icon = Icons.Outlined.Info)
                             },
@@ -273,7 +431,7 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "تنظیمات و شخصی‌سازی",
+                title = stringResource(R.string.settings_title_classic),
                 onBackClick = onBack
             )
         }
@@ -302,7 +460,7 @@ fun SettingsScreen(
             // General & Appearance Settings Section
             item {
                 Text(
-                    text = "تنظیمات عمومی، فونت و ظاهر",
+                    text = stringResource(R.string.settings_sec_general_classic),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -312,8 +470,8 @@ fun SettingsScreen(
             item {
                 SettingsItemCard(
                     icon = Icons.Outlined.Palette,
-                    title = "تم برنامه",
-                    subtitle = userPreferences.themeMode.title,
+                    title = stringResource(R.string.settings_theme_title),
+                    subtitle = stringResource(userPreferences.themeMode.titleRes),
                     onClick = { showThemeModeDialog = true },
                     testTag = "settings_theme_card"
                 )
@@ -322,8 +480,12 @@ fun SettingsScreen(
             item {
                 SettingsItemCard(
                     icon = Icons.Outlined.FontDownload,
-                    title = "فونت و اندازه نوشته",
-                    subtitle = "${userPreferences.fontFamily.title} (${PersianNumberFormatter.formatDigits(fontPercent, userPreferences.currency)}٪)",
+                    title = stringResource(R.string.settings_font_title),
+                    subtitle = stringResource(
+                        R.string.settings_font_value,
+                        stringResource(userPreferences.fontFamily.titleRes),
+                        PersianNumberFormatter.formatDigits(fontPercent, userPreferences.currency)
+                    ),
                     onClick = { showTypographyDialog = true },
                     testTag = "settings_typography_card"
                 )
@@ -332,8 +494,8 @@ fun SettingsScreen(
             item {
                 SettingsItemCard(
                     icon = Icons.Outlined.Payments,
-                    title = "واحد پول",
-                    subtitle = userPreferences.currency.title,
+                    title = stringResource(R.string.settings_currency_title),
+                    subtitle = stringResource(userPreferences.currency.titleRes),
                     onClick = { showCurrencyDialog = true },
                     testTag = "settings_currency_card"
                 )
@@ -343,7 +505,7 @@ fun SettingsScreen(
             item {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "امنیت و قفل برنامه",
+                    text = stringResource(R.string.settings_sec_security_classic),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -353,8 +515,8 @@ fun SettingsScreen(
             item {
                 SettingsItemCard(
                     icon = Icons.Outlined.Lock,
-                    title = "رمز عبور و اثر انگشت",
-                    subtitle = if (userPreferences.isPinEnabled) "فعال" else "غیرفعال",
+                    title = stringResource(R.string.settings_lock_bio_title),
+                    subtitle = if (userPreferences.isPinEnabled) stringResource(R.string.settings_status_on) else stringResource(R.string.settings_status_off),
                     onClick = onNavigateToSecurity,
                     testTag = "settings_security_card"
                 )
@@ -365,7 +527,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "چی‌چی پلاس (قابلیت‌های هوشمند)",
+                        text = stringResource(R.string.settings_chichi_header_classic),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -376,7 +538,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = "جدید",
+                            text = stringResource(R.string.settings_badge_new),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -389,8 +551,8 @@ fun SettingsScreen(
             item {
                 SettingsSwitchCard(
                     icon = Icons.Outlined.DateRange,
-                    title = "چی‌چی پلاس",
-                    subtitle = "فعال‌سازی ماژول «چندروز؟» در داشبورد برای ثبت و شمارش روزهای ماموریت، مرخصی و فعالیت‌ها",
+                    title = stringResource(R.string.settings_chichi_title),
+                    subtitle = stringResource(R.string.settings_chichi_sub_classic),
                     checked = userPreferences.isChichiPlusEnabled,
                     onCheckedChange = { isChecked ->
                         coroutineScope.launch {
@@ -401,11 +563,102 @@ fun SettingsScreen(
                 )
             }
 
+            // Alarm & Reminder Settings Section
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.settings_sec_alarms),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            item {
+                SettingsItemCard(
+                    icon = Icons.Outlined.MusicNote,
+                    title = stringResource(R.string.settings_ringtone_title),
+                    subtitle = resolvedRingtoneTitle,
+                    onClick = { launchAlarmRingtonePicker() },
+                    testTag = "settings_alarm_ringtone_card"
+                )
+            }
+
+            item {
+                SettingsSwitchCard(
+                    icon = Icons.Outlined.Vibration,
+                    title = stringResource(R.string.settings_vibrate_title),
+                    subtitle = stringResource(R.string.settings_vibrate_sub),
+                    checked = userPreferences.alarmVibrateEnabled,
+                    onCheckedChange = { isChecked ->
+                        coroutineScope.launch {
+                            preferencesRepo.setAlarmVibrateEnabled(isChecked)
+                        }
+                    },
+                    testTag = "settings_alarm_vibrate_switch"
+                )
+            }
+
+            item {
+                SettingsItemCard(
+                    icon = Icons.Outlined.Snooze,
+                    title = stringResource(R.string.settings_snooze_title),
+                    subtitle = stringResource(
+                        R.string.settings_snooze_val,
+                        PersianNumberFormatter.formatDigits(userPreferences.alarmSnoozeMinutes, userPreferences.currency)
+                    ),
+                    onClick = { showSnoozeDurationDialog = true },
+                    testTag = "settings_alarm_snooze_card"
+                )
+            }
+
+            item {
+                SettingsItemCard(
+                    icon = Icons.Outlined.Timer,
+                    title = stringResource(R.string.settings_ring_duration_title),
+                    subtitle = stringResource(
+                        R.string.settings_ring_duration_val,
+                        PersianNumberFormatter.formatDigits(userPreferences.alarmRingDurationSeconds, userPreferences.currency)
+                    ),
+                    onClick = { showRingDurationDialog = true },
+                    testTag = "settings_alarm_duration_card"
+                )
+            }
+
+            item {
+                SettingsItemCard(
+                    icon = Icons.Outlined.NotificationsActive,
+                    title = stringResource(R.string.settings_alarm_test_title),
+                    subtitle = stringResource(R.string.settings_alarm_test_sub),
+                    onClick = {
+                        AlarmSoundManager.startAlarmService(
+                            context = context,
+                            reminderId = 0L,
+                            notifId = 998899,
+                            title = context.getString(R.string.settings_alarm_test_notif_title),
+                            desc = context.getString(R.string.settings_alarm_test_notif_desc),
+                            isTestPreview = true
+                        )
+                    },
+                    testTag = "settings_alarm_test_card"
+                )
+            }
+
+            item {
+                SettingsItemCard(
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    title = stringResource(R.string.settings_battery_guide_title),
+                    subtitle = stringResource(R.string.settings_battery_guide_sub),
+                    onClick = { showBatteryGuideDialog = true },
+                    testTag = "settings_alarm_battery_guide_card"
+                )
+            }
+
             // Data & Storage Section
             item {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "داده‌ها و نگهداری",
+                    text = stringResource(R.string.settings_sec_data),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -415,7 +668,7 @@ fun SettingsScreen(
             item {
                 SettingsItemCard(
                     icon = Icons.Outlined.Backup,
-                    title = "پشتیبان‌گیری و بازیابی",
+                    title = stringResource(R.string.settings_backup_title),
                     subtitle = "",
                     onClick = onNavigateToBackup,
                     testTag = "settings_backup_card"
@@ -425,7 +678,7 @@ fun SettingsScreen(
             item {
                 SettingsItemCard(
                     icon = Icons.Outlined.Delete,
-                    title = "سطل زباله",
+                    title = stringResource(R.string.settings_trash_title),
                     subtitle = "",
                     onClick = onNavigateToTrash,
                     testTag = "settings_trash_card"
@@ -436,7 +689,7 @@ fun SettingsScreen(
             item {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "بروزرسانی و درباره دودوتا",
+                    text = stringResource(R.string.settings_sec_about_update),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -446,18 +699,22 @@ fun SettingsScreen(
             item {
                 val updateSubtitle = if (userPreferences.lastUpdateCheckMillis > 0L) {
                     PersianNumberFormatter.formatDigits(
-                        "نسخه فعلی: ${BuildConfig.VERSION_NAME} • آخرین بررسی: ${PersianDateHelper.formatToPersianDate(userPreferences.lastUpdateCheckMillis)}",
+                        stringResource(
+                            R.string.settings_update_ver_checked_classic,
+                            BuildConfig.VERSION_NAME,
+                            PersianDateHelper.formatToPersianDate(userPreferences.lastUpdateCheckMillis)
+                        ),
                         userPreferences.currency
                     )
                 } else {
                     PersianNumberFormatter.formatDigits(
-                        "نسخه فعلی: ${BuildConfig.VERSION_NAME} • بررسی و دانلود مستقیم نسخه جدید",
+                        stringResource(R.string.settings_update_ver_check_classic, BuildConfig.VERSION_NAME),
                         userPreferences.currency
                     )
                 }
                 SettingsItemCard(
                     icon = Icons.Outlined.SystemUpdate,
-                    title = "بررسی بروزرسانی برنامه",
+                    title = stringResource(R.string.settings_check_update_title),
                     subtitle = updateSubtitle,
                     onClick = { showGithubUpdateDialog = true },
                     testTag = "settings_github_update_card"
@@ -467,8 +724,11 @@ fun SettingsScreen(
             item {
                 SettingsItemCard(
                     icon = Icons.Outlined.Info,
-                    title = "درباره «دودوتا»",
-                    subtitle = PersianNumberFormatter.formatDigits("نسخه ${BuildConfig.VERSION_NAME}", userPreferences.currency),
+                    title = stringResource(R.string.settings_about_title),
+                    subtitle = PersianNumberFormatter.formatDigits(
+                        stringResource(R.string.settings_version_short, BuildConfig.VERSION_NAME),
+                        userPreferences.currency
+                    ),
                     onClick = onNavigateToAbout,
                     testTag = "settings_about_card"
                 )
@@ -478,12 +738,15 @@ fun SettingsScreen(
     }
 
     if (showGithubUpdateDialog) {
-        GitHubUpdateDialog(
+        UpdateDialog(
             userPreferences = userPreferences,
-            onRecordCheck = { version ->
+            preferencesRepo = preferencesRepo,
+            initialRelease = null,
+            onDismissLater = { version ->
                 coroutineScope.launch {
-                    preferencesRepo.updateLastUpdateCheck(System.currentTimeMillis(), version)
+                    preferencesRepo.dismissUpdateForCooldown(version)
                 }
+                showGithubUpdateDialog = false
             },
             onDismiss = { showGithubUpdateDialog = false }
         )
@@ -509,7 +772,7 @@ fun SettingsScreen(
     if (showCurrencyDialog) {
         AlertDialog(
             onDismissRequest = { showCurrencyDialog = false },
-            title = { Text("انتخاب واحد پول و نمایش ارقام", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.settings_currency_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppCurrency.values().forEach { curr ->
@@ -549,12 +812,12 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = curr.title,
+                                        text = stringResource(curr.titleRes),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "نمونه نمایش: $sampleText",
+                                        text = stringResource(R.string.settings_currency_sample, sampleText),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -566,7 +829,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showCurrencyDialog = false }) {
-                    Text("بستن")
+                    Text(stringResource(R.string.common_close))
                 }
             }
         )
@@ -575,7 +838,7 @@ fun SettingsScreen(
     if (showThemeModeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeModeDialog = false },
-            title = { Text("انتخاب تم و پالت رنگی", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.settings_theme_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier
@@ -622,13 +885,14 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = mode.title,
+                                        text = stringResource(mode.titleRes),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold
                                     )
-                                    if (mode.subtitle.isNotBlank()) {
+                                    val sub = stringResource(mode.subtitleRes)
+                                    if (sub.isNotBlank()) {
                                         Text(
-                                            text = mode.subtitle,
+                                            text = sub,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
@@ -650,9 +914,133 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showThemeModeDialog = false }) {
-                    Text("بستن")
+                    Text(stringResource(R.string.common_close))
                 }
             }
+        )
+    }
+
+    if (showSnoozeDurationDialog) {
+        val snoozeOptions = listOf(5, 10, 15, 30)
+        AlertDialog(
+            onDismissRequest = { showSnoozeDurationDialog = false },
+            title = { Text(stringResource(R.string.settings_snooze_dialog_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    snoozeOptions.forEach { mins ->
+                        val isSelected = userPreferences.alarmSnoozeMinutes == mins
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    coroutineScope.launch {
+                                        preferencesRepo.setAlarmSnoozeMinutes(mins)
+                                        showSnoozeDurationDialog = false
+                                    }
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            preferencesRepo.setAlarmSnoozeMinutes(mins)
+                                            showSnoozeDurationDialog = false
+                                        }
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_snooze_val,
+                                        PersianNumberFormatter.formatDigits(mins, userPreferences.currency)
+                                    ),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSnoozeDurationDialog = false }) {
+                    Text(stringResource(R.string.common_close))
+                }
+            }
+        )
+    }
+
+    if (showRingDurationDialog) {
+        val durationOptions = listOf(30, 60, 120)
+        AlertDialog(
+            onDismissRequest = { showRingDurationDialog = false },
+            title = { Text(stringResource(R.string.settings_ring_duration_dialog_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    durationOptions.forEach { secs ->
+                        val isSelected = userPreferences.alarmRingDurationSeconds == secs
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    coroutineScope.launch {
+                                        preferencesRepo.setAlarmRingDurationSeconds(secs)
+                                        showRingDurationDialog = false
+                                    }
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            preferencesRepo.setAlarmRingDurationSeconds(secs)
+                                            showRingDurationDialog = false
+                                        }
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_ring_duration_val,
+                                        PersianNumberFormatter.formatDigits(secs, userPreferences.currency)
+                                    ),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRingDurationDialog = false }) {
+                    Text(stringResource(R.string.common_close))
+                }
+            }
+        )
+    }
+
+    if (showBatteryGuideDialog) {
+        BatteryOptimizationGuideDialog(
+            onDismiss = { showBatteryGuideDialog = false }
         )
     }
 }
@@ -712,19 +1100,19 @@ private fun TypographyCustomizationDialog(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "تنظیمات فونت فارسی و سایز متن",
+                                text = stringResource(R.string.settings_font_dialog_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "تغییر زنده فونت و مقیاس نوشته‌های کل برنامه",
+                                text = stringResource(R.string.settings_font_dialog_sub),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "بستن")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
                     }
                 }
 
@@ -756,7 +1144,7 @@ private fun TypographyCustomizationDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "پیش‌نمایش زنده فونت و سایز",
+                                text = stringResource(R.string.settings_font_preview_title),
                                 fontFamily = previewFontFamily,
                                 fontSize = (12f * currentScale).sp,
                                 fontWeight = FontWeight.Bold,
@@ -767,7 +1155,7 @@ private fun TypographyCustomizationDialog(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                             ) {
                                 Text(
-                                    text = "${currentFont.title} • ${PersianNumberFormatter.formatDigits(currentPercent, userPreferences.currency)}٪",
+                                    text = "${stringResource(currentFont.titleRes)} • ${PersianNumberFormatter.formatDigits(currentPercent, userPreferences.currency)}٪",
                                     fontFamily = previewFontFamily,
                                     fontSize = (11f * currentScale).sp,
                                     fontWeight = FontWeight.Bold,
@@ -784,7 +1172,7 @@ private fun TypographyCustomizationDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "واریز حقوق و پاداش ماهانه",
+                                    text = stringResource(R.string.settings_font_preview_sample_title),
                                     fontFamily = previewFontFamily,
                                     fontSize = (15f * currentScale).sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -792,7 +1180,14 @@ private fun TypographyCustomizationDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = PersianNumberFormatter.formatDigits("حساب بلو بانک • 25 مهر 1404", userPreferences.currency),
+                                    text = PersianNumberFormatter.formatDigits(
+                                        stringResource(
+                                            R.string.settings_font_preview_sample_sub,
+                                            PersianNumberFormatter.formatDigits(25, userPreferences.currency),
+                                            PersianNumberFormatter.formatDigits(1404, userPreferences.currency)
+                                        ),
+                                        userPreferences.currency
+                                    ),
                                     fontFamily = previewFontFamily,
                                     fontSize = (12f * currentScale).sp,
                                     color = MaterialTheme.colorScheme.outline
@@ -833,7 +1228,7 @@ private fun TypographyCustomizationDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "اندازه نوشته‌ها (سایز فونت)",
+                                    text = stringResource(R.string.settings_font_size_label),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -856,7 +1251,7 @@ private fun TypographyCustomizationDialog(
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                                             modifier = Modifier.height(28.dp)
                                         ) {
-                                            Text("بازنشانی", style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.settings_font_reset), style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
                                 }
@@ -880,7 +1275,7 @@ private fun TypographyCustomizationDialog(
                                         .size(36.dp)
                                         .testTag("font_scale_decrease_button")
                                  ) {
-                                     Icon(Icons.Default.Remove, contentDescription = "کوچک‌تر", modifier = Modifier.size(18.dp))
+                                     Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.settings_font_smaller_cd), modifier = Modifier.size(18.dp))
                                  }
 
                                  Slider(
@@ -906,7 +1301,7 @@ private fun TypographyCustomizationDialog(
                                          .size(36.dp)
                                          .testTag("font_scale_increase_button")
                                  ) {
-                                     Icon(Icons.Default.Add, contentDescription = "بزرگ‌تر", modifier = Modifier.size(18.dp))
+                                     Icon(Icons.Default.Add, contentDescription = stringResource(R.string.settings_font_larger_cd), modifier = Modifier.size(18.dp))
                                  }
                              }
 
@@ -927,7 +1322,7 @@ private fun TypographyCustomizationDialog(
                                          },
                                         label = {
                                             Text(
-                                                text = preset.title,
+                                                text = stringResource(preset.titleRes),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = if (isPresetSelected) FontWeight.Bold else FontWeight.Normal
                                             )
@@ -940,7 +1335,13 @@ private fun TypographyCustomizationDialog(
 
                     // 2. Font Family List Section
                     Text(
-                        text = PersianNumberFormatter.formatDigits("انتخاب فونت فارسی (8 فونت استاندارد و آفلاین)", userPreferences.currency),
+                        text = PersianNumberFormatter.formatDigits(
+                            stringResource(
+                                R.string.settings_font_list_header,
+                                PersianNumberFormatter.formatDigits(AppFontFamilyOption.entries.size, userPreferences.currency)
+                            ),
+                            userPreferences.currency
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary
@@ -985,7 +1386,7 @@ private fun TypographyCustomizationDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "ف",
+                                        text = stringResource(R.string.settings_font_badge_letter),
                                         fontFamily = optionFontFamily,
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -998,7 +1399,7 @@ private fun TypographyCustomizationDialog(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = fontOption.title,
+                                            text = stringResource(fontOption.titleRes),
                                             fontFamily = optionFontFamily,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold,
@@ -1010,7 +1411,7 @@ private fun TypographyCustomizationDialog(
                                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                         ) {
                                             Text(
-                                                text = fontOption.badge,
+                                                text = stringResource(fontOption.badgeRes),
                                                 fontFamily = optionFontFamily,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -1021,14 +1422,17 @@ private fun TypographyCustomizationDialog(
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = fontOption.subtitle,
+                                        text = stringResource(fontOption.subtitleRes),
                                         fontFamily = optionFontFamily,
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.outline
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "نمونه ارقام: ${PersianNumberFormatter.formatCurrency(12450000L, userPreferences.currency)} • مدیریت هوشمند مالی",
+                                        text = stringResource(
+                                            R.string.settings_font_digit_sample,
+                                            PersianNumberFormatter.formatCurrency(12450000L, userPreferences.currency)
+                                        ),
                                         fontFamily = optionFontFamily,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -1057,7 +1461,7 @@ private fun TypographyCustomizationDialog(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("تأیید و اعمال تغییرات", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_font_apply_btn), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1336,585 +1740,6 @@ fun SettingsSwitchCard(
                 onCheckedChange = onCheckedChange,
                 modifier = Modifier.testTag(if (testTag != null) "${testTag}_switch" else "settings_switch")
             )
-        }
-    }
-}
-
-@Composable
-private fun GitHubUpdateDialog(
-    userPreferences: UserPreferences,
-    onRecordCheck: (latestVersion: String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    var updateState by remember { mutableStateOf<GitHubUpdateResult>(GitHubUpdateResult.Loading) }
-    var downloadState by remember { mutableStateOf<ApkDownloadState>(ApkDownloadState.Idle) }
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
-
-    fun runUpdateCheck() {
-        updateState = GitHubUpdateResult.Loading
-        coroutineScope.launch {
-            val result = GitHubUpdateHelper.checkForUpdates(GitHubUpdateHelper.effectiveRepoSlug())
-            updateState = result
-            when (result) {
-                is GitHubUpdateResult.UpdateAvailable -> onRecordCheck(result.release.cleanVersion)
-                is GitHubUpdateResult.UpToDate -> onRecordCheck(result.release.cleanVersion)
-                is GitHubUpdateResult.TagOnlyInfo -> onRecordCheck(GitHubUpdateHelper.cleanVersionName(result.latestTag))
-                is GitHubUpdateResult.NoReleaseYet -> onRecordCheck("")
-                else -> {}
-            }
-        }
-    }
-
-    fun startApkDownload(downloadUrl: String, versionTag: String, preferredFileName: String?) {
-        val started = GitHubUpdateHelper.startDirectApkDownload(
-            context = context,
-            downloadUrl = downloadUrl,
-            versionTag = versionTag,
-            preferredFileName = preferredFileName
-        )
-        if (started == null) {
-            // Fallback to opening direct link in browser if DownloadManager unavailable
-            GitHubUpdateHelper.openUrlInBrowser(context, downloadUrl)
-            return
-        }
-        val (downloadId, fileName) = started
-        downloadJob?.cancel()
-        downloadJob = coroutineScope.launch {
-            GitHubUpdateHelper.observeDownloadProgress(context, downloadId, fileName).collect { state ->
-                downloadState = state
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        runUpdateCheck()
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        GlassCard(
-            shape = RoundedCornerShape(28.dp),
-            elevation = 10.dp,
-            isHighlighted = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .navigationBarsPadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.SystemUpdate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "بروزرسانی برنامه",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = PersianNumberFormatter.formatDigits("نسخه فعلی: ${BuildConfig.VERSION_NAME}", userPreferences.currency),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "بستن")
-                    }
-                }
-
-                // State Content
-                when (val result = updateState) {
-                    GitHubUpdateResult.Idle, GitHubUpdateResult.Loading -> {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 28.dp, horizontal = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
-                                Text(
-                                    text = "در حال بررسی آخرین نسخه در گیت‌هاب...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-
-                    is GitHubUpdateResult.UpdateAvailable -> {
-                        val rel = result.release
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = IncomeGreen.copy(alpha = 0.12f),
-                            border = BorderStroke(1.5.dp, IncomeGreen.copy(alpha = 0.5f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.NewReleases,
-                                            contentDescription = null,
-                                            tint = IncomeGreen,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            text = "نسخه جدید آماده دریافت است!",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = IncomeGreen
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = IncomeGreen
-                                    ) {
-                                        Text(
-                                            text = PersianNumberFormatter.formatDigits(rel.versionTag, userPreferences.currency),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-
-                                if (rel.publishedPersianDate.isNotBlank()) {
-                                    Text(
-                                        text = "تاریخ انتشار: ${rel.publishedPersianDate}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                if (rel.notes.isNotBlank()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = rel.notes,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(max = 140.dp)
-                                                .verticalScroll(rememberScrollState())
-                                                .padding(10.dp)
-                                        )
-                                    }
-                                }
-
-                                // Direct Download Progress & Confirmation
-                                when (val dl = downloadState) {
-                                    ApkDownloadState.Idle -> {
-                                        val sizeStr = GitHubUpdateHelper.formatFileSizeMb(rel.apkSizeBytes)
-                                        Text(
-                                            text = if (rel.apkDownloadUrl != null) {
-                                                "آیا مایل به دانلود مستقیم فایل نصب" +
-                                                    (if (sizeStr.isNotBlank()) " (${PersianNumberFormatter.formatDigits(sizeStr, userPreferences.currency)})" else "") +
-                                                    " هستید؟"
-                                            } else {
-                                                "برای دریافت نسخه جدید به صفحه انتشار هدایت خواهید شد."
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            OutlinedButton(
-                                                onClick = onDismiss,
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier.weight(0.8f)
-                                            ) {
-                                                Text("فعلاً نه")
-                                            }
-                                            Button(
-                                                onClick = {
-                                                    val apkUrl = rel.apkDownloadUrl
-                                                    if (apkUrl != null) {
-                                                        startApkDownload(apkUrl, rel.versionTag, rel.apkFileName)
-                                                    } else {
-                                                        GitHubUpdateHelper.openUrlInBrowser(context, rel.releasePageUrl)
-                                                    }
-                                                },
-                                                colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .weight(1.3f)
-                                                    .testTag("github_download_update_button")
-                                            ) {
-                                                Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("تایید و دانلود مستقیم", fontWeight = FontWeight.Bold, color = Color.White)
-                                            }
-                                        }
-                                    }
-
-                                    is ApkDownloadState.Downloading -> {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = "در حال دانلود فایل نصب...",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = IncomeGreen
-                                                    )
-                                                    Text(
-                                                        text = "${PersianNumberFormatter.formatDigits(dl.progressPercent, userPreferences.currency)}٪",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = IncomeGreen
-                                                    )
-                                                }
-                                                LinearProgressIndicator(
-                                                    progress = { (dl.progressPercent / 100f).coerceIn(0f, 1f) },
-                                                    color = IncomeGreen,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(8.dp)
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                )
-                                                if (dl.totalBytes > 0L) {
-                                                    Text(
-                                                        text = PersianNumberFormatter.formatDigits(
-                                                            "${GitHubUpdateHelper.formatFileSizeMb(dl.downloadedBytes)} از ${GitHubUpdateHelper.formatFileSizeMb(dl.totalBytes)}",
-                                                            userPreferences.currency
-                                                        ),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.outline
-                                                    )
-                                                }
-                                                TextButton(
-                                                    onClick = { GitHubUpdateHelper.openUrlInBrowser(context, rel.apkDownloadUrl ?: rel.releasePageUrl) },
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text("دریافت از مرورگر", style = MaterialTheme.typography.labelSmall)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    is ApkDownloadState.Completed -> {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                                            border = BorderStroke(1.dp, IncomeGreen.copy(alpha = 0.5f)),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Text(
-                                                    text = "دانلود با موفقیت کامل شد ✓",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = IncomeGreen
-                                                )
-                                                Text(
-                                                    text = "فایل «${dl.fileName}» ذخیره شد. برای نصب، روی اعلان دانلود در نوار بالای گوشی بزنید یا پوشه دانلودها را باز کنید.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Button(
-                                                    onClick = { GitHubUpdateHelper.openSystemDownloads(context) },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text("باز کردن دانلودها برای نصب", fontWeight = FontWeight.Bold, color = Color.White)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    is ApkDownloadState.Failed -> {
-                                        Text(
-                                            text = dl.message,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            OutlinedButton(
-                                                onClick = { GitHubUpdateHelper.openUrlInBrowser(context, rel.apkDownloadUrl ?: rel.releasePageUrl) },
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text("دانلود از مرورگر", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                            Button(
-                                                onClick = {
-                                                    val apkUrl = rel.apkDownloadUrl
-                                                    if (apkUrl != null) {
-                                                        startApkDownload(apkUrl, rel.versionTag, rel.apkFileName)
-                                                    }
-                                                },
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text("تلاش مجدد", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    is GitHubUpdateResult.UpToDate -> {
-                        val rel = result.release
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = IncomeGreen,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Text(
-                                        text = "برنامه شما به‌روز است ✓",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = IncomeGreen
-                                    )
-                                }
-                                Text(
-                                    text = PersianNumberFormatter.formatDigits(
-                                        "آخرین نسخه منتشرشده: ${rel.versionTag}" +
-                                            if (rel.publishedPersianDate.isNotBlank()) " (${rel.publishedPersianDate})" else "",
-                                        userPreferences.currency
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    is GitHubUpdateResult.TagOnlyInfo -> {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (result.isNewer) IncomeGreen.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(1.dp, (if (result.isNewer) IncomeGreen else MaterialTheme.colorScheme.outline).copy(alpha = 0.4f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = if (result.isNewer) {
-                                        "برچسب نسخه جدید (${PersianNumberFormatter.formatDigits(result.latestTag, userPreferences.currency)}) در گیت‌هاب ثبت شده است"
-                                    } else {
-                                        "برنامه با آخرین نسخه گیت‌هاب (${PersianNumberFormatter.formatDigits(result.latestTag, userPreferences.currency)}) هماهنگ است ✓"
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (result.isNewer) {
-                                    Text(
-                                        text = "برای دریافت فایل نصب از صفحه انتشارها یا بیلدهای Actions استفاده کنید.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
-                                    )
-                                    Button(
-                                        onClick = { GitHubUpdateHelper.openUrlInBrowser(context, result.releasesPageUrl) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("باز کردن صفحه دریافت نسخه", fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    is GitHubUpdateResult.NoReleaseYet -> {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "فعلاً نسخه جدیدتری منتشر نشده است ✓",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                val buildDetails = if (result.latestRunNumber != null) {
-                                    "آخرین بیلد موفق در گیت‌هاب (#${PersianNumberFormatter.formatDigits(result.latestRunNumber, userPreferences.currency)})" +
-                                        (result.latestRunDatePersian?.takeIf { it.isNotBlank() }?.let { " در تاریخ $it" } ?: "") +
-                                        " ثبت شده است، اما هنوز Release جدیدی منتشر نشده است."
-                                } else {
-                                    "هنوز نسخه رسمی (Release) جدیدی در گیت‌هاب منتشر نشده است."
-                                }
-                                Text(
-                                    text = buildDetails,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    is GitHubUpdateResult.Error -> {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.ErrorOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                                Text(
-                                    text = result.message,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Bottom Re-check & Close actions (when not showing the UpdateAvailable confirmation step)
-                if (updateState !is GitHubUpdateResult.UpdateAvailable && updateState !is GitHubUpdateResult.Loading) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("بستن")
-                        }
-                        Button(
-                            onClick = { runUpdateCheck() },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("github_check_updates_button")
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("بررسی مجدد", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
         }
     }
 }

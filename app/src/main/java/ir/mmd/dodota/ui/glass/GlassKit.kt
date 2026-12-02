@@ -522,12 +522,13 @@ fun GlassPageBar(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    backLabel: String = "بازگشت",
+    backLabel: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val c = Glass.colors
     val backdrop = LocalGlassBackdrop.current
     val tilt = LocalGlassTilt.current
+    val resolvedBackLabel = backLabel ?: androidx.compose.ui.res.stringResource(ir.mmd.dodota.R.string.common_back)
     Box(modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp)) {
         Text(
             title,
@@ -541,7 +542,7 @@ fun GlassPageBar(
         if (onBack != null) {
             GlassCircleButton(
                 icon = GlassIcons.ChevronLeft,
-                label = backLabel,
+                label = resolvedBackLabel,
                 onClick = onBack,
                 backdrop = backdrop,
                 tilt = tilt,

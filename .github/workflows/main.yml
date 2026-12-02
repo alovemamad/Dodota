@@ -1,9 +1,16 @@
-name: Build APK & Auto Release
+name: Build APK & Release
 
 on:
   push:
     branches: [ "main" ]
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'نسخه دستی (اختیاری، مثلاً 1.2.0 — در صورت خالی بودن به صورت خودکار افزایش می‌یابد)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -32,11 +39,15 @@ jobs:
       with:
         gradle-version: '9.3.1'
 
-    - name: Calculate & Bump Next Version
+    - name: Calculate & Sync Version
       id: bump
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_REF: ${{ github.ref }}
+        GITHUB_REF_NAME: ${{ github.ref_name }}
+        GITHUB_EVENT_NAME: ${{ github.event_name }}
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
         git fetch --tags --force || true
         python3 - << 'EOF'
@@ -59,22 +70,24 @@ jobs:
         gradle_code = int(code_match.group(1))
 
         def parse_semver(s):
-            m = re.match(r'^v?(\d+)\.(\d+)\.(\d+)', s.strip(), re.IGNORECASE)
+            m = re.match(r'^v?(\d+)\.(\d+)\.(\d+)', (s or "").strip(), re.IGNORECASE)
             if not m:
                 return None
             return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
 
         gradle_ver = parse_semver(gradle_ver_str) or (1, 0, 0)
-        remote_versions = []
+        github_ref = os.environ.get("GITHUB_REF", "")
+        github_ref_name = os.environ.get("GITHUB_REF_NAME", "")
+        event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+        manual_ver = parse_semver(os.environ.get("INPUT_VERSION", ""))
 
-        # 1. Read local/fetched git tags
+        remote_versions = []
         tags_out = subprocess.check_output(["git", "tag", "-l"], text=True)
         for line in tags_out.splitlines():
             v = parse_semver(line)
             if v:
                 remote_versions.append(v)
 
-        # 2. Query GitHub Releases & Tags API to ensure we never reuse or collide with an existing release
         repo = os.environ.get("GITHUB_REPOSITORY", "")
         token = os.environ.get("GITHUB_TOKEN", "")
         headers = {
@@ -102,23 +115,34 @@ jobs:
                 except Exception as exc:
                     print(f"Warning: failed to query {endpoint}: {exc}")
 
-        if remote_versions:
-            max_remote = max(remote_versions)
-            if gradle_ver > max_remote:
-                next_ver = gradle_ver
-            else:
-                next_ver = (max_remote[0], max_remote[1], max_remote[2] + 1)
+        max_remote = max(remote_versions) if remote_versions else None
+
+        if github_ref.startswith("refs/tags/v"):
+            tag_ver = parse_semver(github_ref_name)
+            if not tag_ver:
+                raise RuntimeError(f"Invalid tag version format: {github_ref_name} (expected vX.Y.Z)")
+            next_ver = tag_ver
+        elif event_name == "workflow_dispatch" and manual_ver is not None:
+            next_ver = manual_ver
         else:
-            max_remote = None
-            next_ver = (gradle_ver[0], gradle_ver[1], gradle_ver[2] + 1)
+            if max_remote is not None:
+                if gradle_ver > max_remote:
+                    next_ver = gradle_ver
+                else:
+                    next_ver = (max_remote[0], max_remote[1], max_remote[2] + 1)
+            else:
+                next_ver = gradle_ver
 
         new_version = f"{next_ver[0]}.{next_ver[1]}.{next_ver[2]}"
         computed_code = next_ver[0] * 10000 + next_ver[1] * 100 + next_ver[2]
-        new_code = max(gradle_code + 1, computed_code)
+        if github_ref.startswith("refs/tags/v"):
+            new_code = max(gradle_code, computed_code)
+        else:
+            new_code = max(gradle_code + 1, computed_code)
 
         print(f"Gradle version: {gradle_ver_str} (code {gradle_code})")
         print(f"Latest GitHub release/tag version: {max_remote}")
-        print(f"Next version for this build: v{new_version} (versionCode={new_code})")
+        print(f"Effective build version: v{new_version} (versionCode={new_code})")
 
         updated_gradle = re.sub(
             r'(versionName\s*=?\s*)"[^"]+"',
@@ -145,35 +169,84 @@ jobs:
         if summary_path:
             prev_label = f"v{max_remote[0]}.{max_remote[1]}.{max_remote[2]}" if max_remote else f"v{gradle_ver_str}"
             with open(summary_path, "a", encoding="utf-8") as sf:
-                sf.write(f"### Version Bump\n- Previous latest: `{prev_label}`\n- New build & release version: **`v{new_version}`** (`versionCode = {new_code}`)\n")
+                sf.write(f"### Version Sync\n- Previous latest: `{prev_label}`\n- Effective version: **`v{new_version}`** (`versionCode = {new_code}`)\n")
         EOF
 
-    - name: Prepare Keystores
+    - name: Check Release Signing Configuration
+      id: signing_check
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
-        if [ ! -f my-upload-key.jks ]; then
-          keytool -genkeypair -v -keystore my-upload-key.jks -storepass dodota123456 -alias upload -keypass dodota123456 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Dodota,OU=Finance,O=DodotaApp,L=Tehran,ST=Tehran,C=IR"
+        IS_RELEASE=false
+        if [[ "${{ github.ref }}" == refs/tags/v* ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          IS_RELEASE=true
         fi
-        cp my-upload-key.jks app/my-upload-key.jks || true
+
+        HAS_SECRETS=false
+        if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+          HAS_SECRETS=true
+        fi
+
+        if [ "$IS_RELEASE" = "true" ] && [ "$HAS_SECRETS" != "true" ]; then
+          echo "::error::Release signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) must be configured in GitHub Repository Secrets."
+          exit 1
+        fi
+
+        echo "is_release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
+        echo "has_secrets=$HAS_SECRETS" >> "$GITHUB_OUTPUT"
+
+    - name: Prepare Release Keystore from Secrets
+      if: steps.signing_check.outputs.has_secrets == 'true'
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      run: |
+        echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "${{ github.workspace }}/my-upload-key.jks"
+        if [ ! -s "${{ github.workspace }}/my-upload-key.jks" ]; then
+          echo "::error::Decoded keystore my-upload-key.jks is empty!"
+          exit 1
+        fi
+        ls -lh "${{ github.workspace }}/my-upload-key.jks"
+
+    - name: Prepare Debug Keystore
+      run: |
         if [ ! -f debug.keystore ]; then
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
         fi
         cp debug.keystore app/debug.keystore || true
 
-    - name: Build with Gradle (Release & Debug)
+    - name: Build Debug & Verify Tests
+      run: gradle assembleDebug testDebugUnitTest
+
+    - name: Build Signed Release APK
+      if: steps.signing_check.outputs.has_secrets == 'true'
       env:
         KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-        STORE_PASSWORD: dodota123456
-        KEY_PASSWORD: dodota123456
-      run: gradle assembleRelease assembleDebug
+        STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
+      run: gradle assembleRelease
 
-    - name: Prepare Versioned Release APK
-      if: success()
+    - name: Verify Release APK Signature
+      if: success() && steps.signing_check.outputs.has_secrets == 'true'
       run: |
         cp app/build/outputs/apk/release/app-release.apk "Dodota-v${NEW_VERSION}-release.apk"
-        ls -lh "Dodota-v${NEW_VERSION}-release.apk"
+        APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name "apksigner" | sort -V | tail -n 1)
+        if [ -z "$APKSIGNER" ]; then
+          echo "::error::apksigner not found in Android SDK build-tools!"
+          exit 1
+        fi
+        "$APKSIGNER" verify --verbose --print-certs "Dodota-v${NEW_VERSION}-release.apk" | tee apksigner_verify.log
+        {
+          echo "### Release APK Signature Verification"
+          echo '```'
+          grep -E "Verified using|Signer #1 certificate" apksigner_verify.log || true
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Upload Release APK Artifact
-      if: success()
+      if: success() && steps.signing_check.outputs.has_secrets == 'true'
       uses: actions/upload-artifact@v4
       with:
         name: app-release-v${{ env.NEW_VERSION }}
@@ -186,14 +259,42 @@ jobs:
         name: app-debug-v${{ env.NEW_VERSION }}
         path: app/build/outputs/apk/debug/app-debug.apk
 
-    - name: Create New GitHub Release (After Build Success)
-      if: success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    - name: Generate Release Update Manifest (latest.json)
+      if: success() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+      run: |
+        python3 - << 'EOF'
+        import json
+        import os
+
+        version_name = os.environ["NEW_VERSION"]
+        version_code = int(os.environ["NEW_CODE"])
+        apk_file = f"Dodota-v{version_name}-release.apk"
+        apk_size = os.path.getsize(apk_file) if os.path.exists(apk_file) else 0
+
+        manifest = {
+            "versionCode": version_code,
+            "versionName": version_name,
+            "tagName": f"v{version_name}",
+            "apkFileName": apk_file,
+            "apkSizeBytes": apk_size,
+            "releaseNotes": f"نسخه {version_name} (کد نسخه {version_code})"
+        }
+        with open("latest.json", "w", encoding="utf-8") as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=2)
+        EOF
+
+    - name: Create GitHub Release (Tag or Manual Release Only)
+      if: success() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
       uses: softprops/action-gh-release@v2
       with:
         tag_name: v${{ env.NEW_VERSION }}
         target_commitish: ${{ github.sha }}
         name: Release v${{ env.NEW_VERSION }}
-        files: Dodota-v${{ env.NEW_VERSION }}-release.apk
+        body: |
+          Build metadata: versionCode=${{ env.NEW_CODE }}
+        files: |
+          Dodota-v${{ env.NEW_VERSION }}-release.apk
+          latest.json
         fail_on_unmatched_files: true
         generate_release_notes: true
         make_latest: 'true'

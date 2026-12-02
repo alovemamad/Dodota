@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,7 +46,9 @@ import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun OnboardingScreen(
@@ -62,7 +65,7 @@ fun OnboardingScreen(
     var selectedCurrency by remember { mutableStateOf(AppCurrency.TOMAN) }
     var useEnglishDigits by remember { mutableStateOf(false) }
     var selectedTheme by remember { mutableStateOf(AppThemeMode.VIP_RED) }
-    var accountName by remember { mutableStateOf("کارت بانکی اصلی") }
+    var accountName by remember { mutableStateOf(context.getString(R.string.onboarding_default_acc_name)) }
     var selectedAccountType by remember { mutableStateOf(AccountType.BANK_CARD) }
     var initialBalanceText by remember { mutableStateOf("") }
     var enableAppLock by remember { mutableStateOf(false) }
@@ -98,10 +101,10 @@ fun OnboardingScreen(
             val balance = PersianNumberFormatter.parseAmount(initialBalanceText)
             repository.insertAccount(
                 AccountEntity(
-                    name = accountName.ifBlank { "کارت بانکی اصلی" },
+                    name = accountName.ifBlank { context.getString(R.string.onboarding_default_acc_name) },
                     type = selectedAccountType,
                     balance = balance,
-                    bankName = "بانک اصلی"
+                    bankName = context.getString(R.string.onboarding_default_bank_name)
                 )
             )
             preferencesRepo.setOnboardingCompleted(true)
@@ -133,13 +136,17 @@ fun OnboardingScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "گام ${PersianNumberFormatter.formatDigits(step, useEnglishDigits)} از ${PersianNumberFormatter.formatDigits(5, useEnglishDigits)}",
+                    text = stringResource(
+                        R.string.onboarding_step_progress,
+                        PersianNumberFormatter.formatDigits(step, useEnglishDigits),
+                        PersianNumberFormatter.formatDigits(5, useEnglishDigits)
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 TextButton(onClick = { completeFast() }) {
-                    Text("رد شدن و شروع سریع")
+                    Text(stringResource(R.string.onboarding_skip))
                 }
             }
 
@@ -191,7 +198,7 @@ fun OnboardingScreen(
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.dodota_app_icon_v2),
-                                    contentDescription = "دودوتا",
+                                    contentDescription = stringResource(R.string.app_name),
                                     modifier = Modifier
                                         .size(64.dp)
                                         .clip(CircleShape)
@@ -199,14 +206,14 @@ fun OnboardingScreen(
                             }
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = "به «دودوتا» خوش آمدید",
+                                text = stringResource(R.string.onboarding_welcome_title),
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "حساب و کتاب دخل و خرج، اقساط، چک‌ها و بودجه‌بندی با طراحی شیشه‌ای VIP Red",
+                                text = stringResource(R.string.onboarding_welcome_desc),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -225,7 +232,7 @@ fun OnboardingScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = "زبان نمایش اعداد در کل برنامه:",
+                                        text = stringResource(R.string.onboarding_digit_lang_label),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.primary
@@ -236,15 +243,15 @@ fun OnboardingScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         CurrencyOptionCard(
-                                            title = "فارسی",
-                                            subtitle = "ارقام فارسی (۱,۲۵۰,۰۰۰)",
+                                            title = stringResource(R.string.onboarding_digit_fa),
+                                            subtitle = stringResource(R.string.onboarding_digit_fa_sub),
                                             isSelected = !useEnglishDigits,
                                             onClick = { updateDigitLanguage(false) },
                                             modifier = Modifier.weight(1f)
                                         )
                                         CurrencyOptionCard(
-                                            title = "انگلیسی",
-                                            subtitle = "ارقام انگلیسی (1,250,000)",
+                                            title = stringResource(R.string.onboarding_digit_en),
+                                            subtitle = stringResource(R.string.onboarding_digit_en_sub),
                                             isSelected = useEnglishDigits,
                                             onClick = { updateDigitLanguage(true) },
                                             modifier = Modifier.weight(1f)
@@ -253,7 +260,7 @@ fun OnboardingScreen(
 
                                     Spacer(modifier = Modifier.height(16.dp))
                                     Text(
-                                        text = "واحد پول پیش‌فرض را انتخاب کنید:",
+                                        text = stringResource(R.string.onboarding_currency_prompt),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -268,15 +275,15 @@ fun OnboardingScreen(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             CurrencyOptionCard(
-                                                title = "تومان",
-                                                subtitle = "با ارقام فارسی (۱۲,۰۰۰)",
+                                                title = stringResource(R.string.onboarding_curr_toman),
+                                                subtitle = stringResource(R.string.onboarding_curr_toman_sub),
                                                 isSelected = selectedCurrency == AppCurrency.TOMAN,
                                                 onClick = { selectedCurrency = AppCurrency.TOMAN },
                                                 modifier = Modifier.weight(1f)
                                             )
                                             CurrencyOptionCard(
-                                                title = "ریال",
-                                                subtitle = "با ارقام فارسی (۱۲۰,۰۰۰)",
+                                                title = stringResource(R.string.onboarding_curr_rial),
+                                                subtitle = stringResource(R.string.onboarding_curr_rial_sub),
                                                 isSelected = selectedCurrency == AppCurrency.RIAL,
                                                 onClick = { selectedCurrency = AppCurrency.RIAL },
                                                 modifier = Modifier.weight(1f)
@@ -287,15 +294,15 @@ fun OnboardingScreen(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             CurrencyOptionCard(
-                                                title = "تومان (EN)",
-                                                subtitle = "با ارقام انگلیسی (12,000)",
+                                                title = stringResource(R.string.onboarding_curr_toman_en),
+                                                subtitle = stringResource(R.string.onboarding_curr_toman_en_sub),
                                                 isSelected = selectedCurrency == AppCurrency.TOMAN_ENGLISH,
                                                 onClick = { selectedCurrency = AppCurrency.TOMAN_ENGLISH },
                                                 modifier = Modifier.weight(1f)
                                             )
                                             CurrencyOptionCard(
-                                                title = "ریال (EN)",
-                                                subtitle = "با ارقام انگلیسی (120,000)",
+                                                title = stringResource(R.string.onboarding_curr_rial_en),
+                                                subtitle = stringResource(R.string.onboarding_curr_rial_en_sub),
                                                 isSelected = selectedCurrency == AppCurrency.RIAL_ENGLISH,
                                                 onClick = { selectedCurrency = AppCurrency.RIAL_ENGLISH },
                                                 modifier = Modifier.weight(1f)
@@ -316,13 +323,13 @@ fun OnboardingScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "ایجاد اولین حساب مالی",
+                                text = stringResource(R.string.onboarding_acc_step_title),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "نام حساب یا کارت اصلی و موجودی فعلی آن را وارد نمایید.",
+                                text = stringResource(R.string.onboarding_acc_step_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -343,8 +350,8 @@ fun OnboardingScreen(
                                     DodotaTextField(
                                         value = accountName,
                                         onValueChange = { accountName = it },
-                                        label = "نام حساب یا کارت",
-                                        placeholder = "مثلاً کارت بانکی اصلی",
+                                        label = stringResource(R.string.onboarding_acc_name_label),
+                                        placeholder = stringResource(R.string.onboarding_acc_name_placeholder),
                                         leadingIcon = Icons.Default.CreditCard,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -353,7 +360,7 @@ fun OnboardingScreen(
                                         value = initialBalanceText,
                                         onValueChange = { initialBalanceText = it },
                                         currency = selectedCurrency,
-                                        label = "موجودی اولیه (اختیاری)",
+                                        label = stringResource(R.string.onboarding_acc_balance_label),
                                         leadingIcon = Icons.Default.AccountBalanceWallet
                                     )
                                 }
@@ -370,13 +377,13 @@ fun OnboardingScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "قفل و امنیت برنامه",
+                                text = stringResource(R.string.onboarding_sec_step_title),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "آیا مایلید ورود به برنامه با رمز عبور یا اثر انگشت محافظت شود؟",
+                                text = stringResource(R.string.onboarding_sec_step_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -398,12 +405,12 @@ fun OnboardingScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "فعال‌سازی قفل ورود به دودوتا",
+                                            text = stringResource(R.string.onboarding_sec_toggle_title),
                                             fontWeight = FontWeight.Bold,
                                             style = MaterialTheme.typography.bodyLarge
                                         )
                                         Text(
-                                            text = "درخواست رمز هنگام باز شدن برنامه",
+                                            text = stringResource(R.string.onboarding_sec_toggle_desc),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
@@ -434,7 +441,11 @@ fun OnboardingScreen(
                                                 val norm = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() }
                                                 if (norm.length <= 6) pinText = norm
                                             },
-                                            label = "رمز عبور (${PersianNumberFormatter.formatDigits("4", useEnglishDigits)} تا ${PersianNumberFormatter.formatDigits("6", useEnglishDigits)} رقم)",
+                                            label = stringResource(
+                                                R.string.onboarding_pin_label,
+                                                PersianNumberFormatter.formatDigits("4", useEnglishDigits),
+                                                PersianNumberFormatter.formatDigits("6", useEnglishDigits)
+                                            ),
                                             leadingIcon = Icons.Default.Lock,
                                             visualTransformation = PasswordVisualTransformation(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -446,7 +457,7 @@ fun OnboardingScreen(
                                                 val norm = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() }
                                                 if (norm.length <= 6) confirmPinText = norm
                                             },
-                                            label = "تکرار رمز عبور",
+                                            label = stringResource(R.string.onboarding_pin_confirm_label),
                                             leadingIcon = Icons.Default.VerifiedUser,
                                             visualTransformation = PasswordVisualTransformation(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -467,13 +478,13 @@ fun OnboardingScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "کد بازیابی اضطراری",
+                                text = stringResource(R.string.onboarding_recovery_title),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "اگر رمز عبور خود را فراموش کنید، فقط با این کد می‌توانید قفل را باز کنید. لطفاً آن را در جایی امن یادداشت یا کپی کنید.",
+                                text = stringResource(R.string.onboarding_recovery_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -503,13 +514,13 @@ fun OnboardingScreen(
                                     OutlinedButton(
                                         onClick = {
                                             clipboardManager.setText(AnnotatedString(generatedRecoveryCode))
-                                            Toast.makeText(context, "کد بازیابی در حافظه کپی شد", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.onboarding_recovery_copied), Toast.LENGTH_SHORT).show()
                                         },
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text("کپی کد بازیابی")
+                                        Text(stringResource(R.string.onboarding_recovery_copy_btn))
                                     }
                                 }
                             }
@@ -518,13 +529,13 @@ fun OnboardingScreen(
                         5 -> {
                             // Step 5: Optional Features & Finish
                             Text(
-                                text = "امکانات تکمیلی و شروع",
+                                text = stringResource(R.string.onboarding_extras_title),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "می‌توانید قابلیت‌های زیر را فعال یا بعداً از تنظیمات تغییر دهید.",
+                                text = stringResource(R.string.onboarding_extras_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -533,8 +544,8 @@ fun OnboardingScreen(
 
                             FeatureToggleCard(
                                 icon = Icons.Default.Fingerprint,
-                                title = "ورود با اثر انگشت / بیومتریک",
-                                description = "بازگشایی سریع و امن با حسگر بیومتریک گوشی",
+                                title = stringResource(R.string.onboarding_bio_title),
+                                description = stringResource(R.string.onboarding_bio_desc),
                                 isChecked = enableBiometric,
                                 onCheckedChange = { enableBiometric = it }
                             )
@@ -543,8 +554,8 @@ fun OnboardingScreen(
 
                             FeatureToggleCard(
                                 icon = Icons.Default.Backup,
-                                title = "پشتیبان‌گیری هفتگی خودکار",
-                                description = "ذخیره خودکار یک نسخه پشتیبان در حافظه محلی گوشی",
+                                title = stringResource(R.string.onboarding_backup_title),
+                                description = stringResource(R.string.onboarding_backup_desc),
                                 isChecked = enableWeeklyBackup,
                                 onCheckedChange = { enableWeeklyBackup = it }
                             )
@@ -568,7 +579,7 @@ fun OnboardingScreen(
                         onClick = { step -= 1 },
                         modifier = Modifier.testTag("onboarding_prev_button")
                     ) {
-                        Text("قبلی")
+                        Text(stringResource(R.string.common_previous))
                     }
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
@@ -578,11 +589,18 @@ fun OnboardingScreen(
                     onClick = {
                         if (step == 3 && enableAppLock) {
                             if (pinText.length < 4) {
-                                Toast.makeText(context, "لطفاً رمزی حداقل ۴ رقمی وارد کنید", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.onboarding_err_pin_short,
+                                        PersianNumberFormatter.formatDigits("4", useEnglishDigits)
+                                    ),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                                 return@Button
                             }
                             if (pinText != confirmPinText) {
-                                Toast.makeText(context, "رمز عبور با تکرار آن همخوانی ندارد", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.onboarding_err_pin_mismatch), Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                         }
@@ -599,31 +617,39 @@ fun OnboardingScreen(
                                 val balance = PersianNumberFormatter.parseAmount(initialBalanceText)
                                 repository.insertAccount(
                                     AccountEntity(
-                                        name = accountName.ifBlank { "کارت بانکی اصلی" },
+                                        name = accountName.ifBlank { context.getString(R.string.onboarding_default_acc_name) },
                                         type = selectedAccountType,
                                         balance = balance,
-                                        bankName = "بانک اصلی"
+                                        bankName = context.getString(R.string.onboarding_default_bank_name)
                                     )
                                 )
 
                                 if (enableAppLock && pinText.isNotEmpty()) {
-                                    val pinHash = SecurityHelper.hashPin(pinText)
+                                    val pinHash = withContext(Dispatchers.Default) {
+                                        SecurityHelper.hashPin(pinText)
+                                    }
+                                    val recoveryHash = withContext(Dispatchers.Default) {
+                                        SecurityHelper.hashRecoveryCode(generatedRecoveryCode)
+                                    }
                                     preferencesRepo.setAppLock(
                                         enabled = true,
                                         pinHash = pinHash,
-                                        recoveryCode = generatedRecoveryCode,
+                                        recoveryCode = recoveryHash,
                                         biometric = enableBiometric
                                     )
                                 } else {
+                                    val recoveryHash = withContext(Dispatchers.Default) {
+                                        SecurityHelper.hashRecoveryCode(generatedRecoveryCode)
+                                    }
                                     preferencesRepo.setAppLock(
                                         enabled = false,
                                         pinHash = "",
-                                        recoveryCode = generatedRecoveryCode,
+                                        recoveryCode = recoveryHash,
                                         biometric = false
                                     )
                                 }
 
-                                preferencesRepo.setWeeklyBackup(enableWeeklyBackup)
+                                preferencesRepo.setAutoBackupEnabled(enableWeeklyBackup)
                                 preferencesRepo.setOnboardingCompleted(true)
                                 onFinished()
                             }
@@ -632,7 +658,7 @@ fun OnboardingScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("onboarding_next_button")
                 ) {
-                    Text(if (step == 5) "شروع و ورود به برنامه" else "مرحله بعد")
+                    Text(if (step == 5) stringResource(R.string.onboarding_finish_btn) else stringResource(R.string.common_next))
                 }
             }
         }

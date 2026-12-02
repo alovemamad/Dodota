@@ -284,6 +284,18 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders")
     suspend fun getAllRemindersSync(): List<ReminderEntity>
 
+    @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
+    suspend fun getReminderById(id: Long): ReminderEntity?
+
+    @Query("SELECT id FROM reminders WHERE targetType = :targetType AND targetId = :targetId")
+    suspend fun getReminderIdsForTarget(targetType: ReminderTargetType, targetId: Long): List<Long>
+
+    @Query("SELECT id FROM reminders")
+    suspend fun getAllReminderIdsSync(): List<Long>
+
+    @Query("UPDATE reminders SET snoozedUntilMillis = :snoozedUntilMillis WHERE id = :reminderId")
+    suspend fun updateSnoozeTime(reminderId: Long, snoozedUntilMillis: Long?)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReminder(reminder: ReminderEntity): Long
 

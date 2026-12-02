@@ -9,6 +9,7 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.util.Base64
+import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -47,13 +48,13 @@ data class PrintSectionBlock(
     val headers: List<String>,
     val rows: List<List<PrintCell>>,
     val footerSummary: String = "",
-    val emptyMessage: String = "موردی برای نمایش در این بخش وجود ندارد."
+    val emptyMessage: String = ""
 )
 
 data class PrintableReportDocument(
     val documentTitle: String,
     val subtitle: String = "",
-    val dateRangeLabel: String = "همه تاریخ‌ها",
+    val dateRangeLabel: String = "",
     val currency: AppCurrency = AppCurrency.TOMAN,
     val fontFamily: AppFontFamilyOption = AppFontFamilyOption.VAZIRMATN,
     val showFrame: Boolean = true,
@@ -65,6 +66,7 @@ data class PrintableReportDocument(
 
 object DodotaPrintHelper {
 
+    private const val TAG = "DodotaPrintHelper"
     private val cachedFontBase64 = ConcurrentHashMap<AppFontFamilyOption, String>()
     private val activePrintWebViews = mutableSetOf<WebView>()
 
@@ -72,7 +74,7 @@ object DodotaPrintHelper {
         try {
             val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
             if (printManager == null) {
-                Toast.makeText(context, "سرویس چاپ روی این دستگاه در دسترس نیست.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.print_err_no_manager), Toast.LENGTH_LONG).show()
                 return
             }
 
@@ -85,7 +87,7 @@ object DodotaPrintHelper {
             }
             activePrintWebViews.add(webView)
 
-            val jobName = "دودوتا - ${document.documentTitle}"
+            val jobName = context.getString(R.string.print_job_name, document.documentTitle)
             webView.webViewClient = object : WebViewClient() {
                 private var printDispatched = false
 
@@ -99,7 +101,8 @@ object DodotaPrintHelper {
                                 activePrintWebViews.remove(view)
                                 try {
                                     view.destroy()
-                                } catch (_: Exception) {
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Error destroying print WebView on finish", e)
                                 }
                             }
                         }
@@ -108,20 +111,27 @@ object DodotaPrintHelper {
                             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                             .build()
                         printManager.print(jobName, lifecycleAdapter, attributes)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed preparing print adapter for '$jobName'", e)
                         activePrintWebViews.remove(view)
                         try {
                             view.destroy()
-                        } catch (_: Exception) {
+                        } catch (destroyEx: Exception) {
+                            Log.w(TAG, "Error destroying print WebView on failure", destroyEx)
                         }
-                        Toast.makeText(context, "خطا در آماده‌سازی فایل چاپ.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.print_err_failed, e.localizedMessage ?: context.getString(R.string.common_unknown)),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
 
             webView.loadDataWithBaseURL(null, html, "text/html; charset=UTF-8", "UTF-8", null)
-        } catch (_: Exception) {
-            Toast.makeText(context, "امکان باز کردن صفحه چاپ وجود ندارد.", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed launching print job for '${document.documentTitle}'", e)
+            Toast.makeText(context, context.getString(R.string.print_err_no_activity), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -179,7 +189,8 @@ object DodotaPrintHelper {
             val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
             cachedFontBase64[option] = encoded
             encoded
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed loading font Base64 for $option", e)
             ""
         }
     }
@@ -258,7 +269,8 @@ object DodotaPrintHelper {
             } else ""
 
             val tableOrEmpty = if (sec.rows.isEmpty()) {
-                """<div class="empty-box">${escapeHtml(sec.emptyMessage)}</div>"""
+                val resolvedEmpty = sec.emptyMessage.ifBlank { context.getString(R.string.print_default_empty_message) }
+                """<div class="empty-box">${escapeHtml(resolvedEmpty)}</div>"""
             } else {
                 val thHtml = sec.headers.joinToString("") { h ->
                     "<th>${escapeHtml(h)}</th>"
@@ -607,8 +619,8 @@ object DodotaPrintHelper {
                         <tr>
                             <td>
                                 <div class="frame-bottom-bar">
-                                    <span>گزارش رسمی اپلیکیشن مدیریت مالی دودوتا</span>
-                                    <span>تاریخ چاپ: $printedDate • ساعت $printedTime</span>
+                                    <span>${escapeHtml(context.getString(R.string.print_footer_tagline))}</span>
+                                    <span>${escapeHtml(context.getString(R.string.print_footer_datetime, printedDate, printedTime))}</span>
                                 </div>
                             </td>
                         </tr>
@@ -619,23 +631,31 @@ object DodotaPrintHelper {
                                 <header class="doc-header">
                                     <div class="doc-header-right">
                                         <div class="brand-row">
-                                            <span class="brand-pill">دودوتا</span>
+                                            <span class="brand-pill">${escapeHtml(context.getString(R.string.app_name))}</span>
                                             <h1 class="doc-title">${escapeHtml(doc.documentTitle)}</h1>
                                         </div>
                                         ${if (doc.subtitle.isNotBlank()) "<div class=\"doc-subtitle\">${escapeHtml(doc.subtitle)}</div>" else ""}
                                     </div>
                                     <div class="doc-meta-box">
                                         <div class="meta-line">
-                                            <span class="meta-label">بازه گزارش:</span>
-                                            <span class="meta-val">${escapeHtml(doc.dateRangeLabel)}</span>
+                                            <span class="meta-label">${escapeHtml(context.getString(R.string.print_meta_period))}</span>
+                                            <span class="meta-val">${escapeHtml(doc.dateRangeLabel.ifBlank { context.getString(R.string.print_preset_all) })}</span>
                                         </div>
                                         <div class="meta-line">
-                                            <span class="meta-label">تاریخ چاپ:</span>
+                                            <span class="meta-label">${escapeHtml(context.getString(R.string.print_meta_created))}</span>
                                             <span class="meta-val">$printedDate</span>
                                         </div>
                                         <div class="meta-line">
-                                            <span class="meta-label">واحد مالی:</span>
-                                            <span class="meta-val">${escapeHtml(doc.currency.unitName)}</span>
+                                            <span class="meta-label">${escapeHtml(context.getString(R.string.print_meta_currency))}</span>
+                                            <span class="meta-val">${
+                                                escapeHtml(
+                                                    if (doc.currency == AppCurrency.RIAL || doc.currency == AppCurrency.RIAL_ENGLISH) {
+                                                        context.getString(R.string.onboarding_curr_rial)
+                                                    } else {
+                                                        context.getString(R.string.onboarding_curr_toman)
+                                                    }
+                                                )
+                                            }</span>
                                         </div>
                                     </div>
                                 </header>

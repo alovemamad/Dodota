@@ -174,7 +174,8 @@ data class ReminderBackupItem(
     val dueDateTimeMillis: Long = System.currentTimeMillis(),
     val reminderOffsetDays: Int = 0,
     val isCompleted: Boolean = false,
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val snoozedUntilMillis: Long? = null
 )
 
 @Keep

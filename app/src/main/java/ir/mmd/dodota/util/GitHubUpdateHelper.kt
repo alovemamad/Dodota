@@ -6,11 +6,17 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
+import androidx.annotation.Keep
+import androidx.core.content.FileProvider
 import com.squareup.moshi.Json
+import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import ir.mmd.dodota.BuildConfig
+import ir.mmd.dodota.R
+import ir.mmd.dodota.data.preferences.UserPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,12 +30,16 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Url
+import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
+@Keep
+@JsonClass(generateAdapter = true)
 data class GitHubAssetDto(
     val name: String = "",
     val size: Long = 0L,
@@ -39,6 +49,8 @@ data class GitHubAssetDto(
     val contentType: String = ""
 )
 
+@Keep
+@JsonClass(generateAdapter = true)
 data class GitHubReleaseDto(
     @Json(name = "tag_name")
     val tagName: String = "",
@@ -53,10 +65,14 @@ data class GitHubReleaseDto(
     val assets: List<GitHubAssetDto> = emptyList()
 )
 
+@Keep
+@JsonClass(generateAdapter = true)
 data class GitHubTagDto(
     val name: String = ""
 )
 
+@Keep
+@JsonClass(generateAdapter = true)
 data class GitHubRepoDto(
     @Json(name = "full_name")
     val fullName: String = "",
@@ -66,6 +82,8 @@ data class GitHubRepoDto(
     val defaultBranch: String = "main"
 )
 
+@Keep
+@JsonClass(generateAdapter = true)
 data class GitHubWorkflowRunDto(
     val id: Long = 0L,
     val name: String? = null,
@@ -77,9 +95,22 @@ data class GitHubWorkflowRunDto(
     val createdAt: String? = null
 )
 
+@Keep
+@JsonClass(generateAdapter = true)
 data class GitHubWorkflowRunsDto(
     @Json(name = "workflow_runs")
     val workflowRuns: List<GitHubWorkflowRunDto> = emptyList()
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class LatestUpdateManifestDto(
+    val versionCode: Int = 0,
+    val versionName: String = "",
+    val tagName: String = "",
+    val apkFileName: String = "",
+    val apkSizeBytes: Long = 0L,
+    val releaseNotes: String = ""
 )
 
 interface GitHubApiService {
@@ -116,12 +147,16 @@ interface GitHubApiService {
         @Query("status") status: String = "success",
         @Query("per_page") perPage: Int = 1
     ): Response<GitHubWorkflowRunsDto>
+
+    @GET
+    suspend fun downloadLatestManifest(@Url url: String): Response<LatestUpdateManifestDto>
 }
 
 data class GitHubReleaseInfo(
     val repoSlug: String,
     val versionTag: String,
     val cleanVersion: String,
+    val versionCode: Int = 0,
     val title: String,
     val notes: String,
     val publishedPersianDate: String,
@@ -130,6 +165,13 @@ data class GitHubReleaseInfo(
     val apkFileName: String?,
     val apkSizeBytes: Long
 )
+
+sealed interface ApkInstallResult {
+    data object Launched : ApkInstallResult
+    data object NeedsUnknownSourcesPermission : ApkInstallResult
+    data object FileNotReady : ApkInstallResult
+    data class Error(val message: String) : ApkInstallResult
+}
 
 sealed interface GitHubUpdateResult {
     data object Idle : GitHubUpdateResult
@@ -151,7 +193,11 @@ sealed interface GitHubUpdateResult {
         val releasesPageUrl: String,
         val actionsUrl: String
     ) : GitHubUpdateResult
-    data class Error(val message: String) : GitHubUpdateResult
+    data class Error(
+        val message: String,
+        val isRateLimit: Boolean = false,
+        val isNetworkError: Boolean = false
+    ) : GitHubUpdateResult
 }
 
 sealed interface ApkDownloadState {
@@ -168,12 +214,12 @@ sealed interface ApkDownloadState {
 
 object GitHubUpdateHelper {
 
+    private const val TAG = "GitHubUpdateHelper"
     const val PROJECT_GITHUB_REPO = "alovemamad/Dodota"
+    val UPDATE_INTERVAL_MILLIS: Long = TimeUnit.DAYS.toMillis(4)
 
     private val moshi: Moshi by lazy {
-        Moshi.Builder()
-            .addLast(KotlinJsonAdapterFactory())
-            .build()
+        Moshi.Builder().build()
     }
 
     private val okHttpClient: OkHttpClient by lazy {
@@ -256,6 +302,61 @@ object GitHubUpdateHelper {
         }
     }
 
+    fun extractVersionCodeFromBody(body: String?): Int {
+        if (body.isNullOrBlank()) return 0
+        val regex = Regex("""(?:versionCode|کد\s*نسخه)\s*[:=]\s*(\d+)""", RegexOption.IGNORE_CASE)
+        val match = regex.find(body) ?: return 0
+        return match.groupValues.getOrNull(1)?.toIntOrNull() ?: 0
+    }
+
+    fun isRemoteUpdateNewer(
+        remoteVersionName: String,
+        remoteVersionCode: Int,
+        currentVersionName: String = BuildConfig.VERSION_NAME,
+        currentVersionCode: Int = BuildConfig.VERSION_CODE
+    ): Boolean {
+        if (remoteVersionCode > 0) {
+            if (remoteVersionCode > currentVersionCode) return true
+            if (remoteVersionCode < currentVersionCode) return false
+        }
+        return compareSemanticVersions(remoteVersionName, currentVersionName) > 0
+    }
+
+    fun shouldAutoCheckOnLaunch(lastCheckMillis: Long, nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (lastCheckMillis <= 0L) return true
+        return (nowMillis - lastCheckMillis) >= UPDATE_INTERVAL_MILLIS
+    }
+
+    fun shouldShowAutoUpdatePrompt(prefs: UserPreferences, nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (prefs.pendingUpdateVersionName.isBlank()) return false
+        if (!isRemoteUpdateNewer(prefs.pendingUpdateVersionName, prefs.pendingUpdateVersionCode)) {
+            return false
+        }
+        val dismissedVersion = prefs.dismissedUpdateVersion
+        if (dismissedVersion.isBlank()) return true
+        if (compareSemanticVersions(prefs.pendingUpdateVersionName, dismissedVersion) > 0) {
+            return true
+        }
+        return (nowMillis - prefs.dismissedUpdateAtMillis) >= UPDATE_INTERVAL_MILLIS
+    }
+
+    fun UserPreferences.toPendingReleaseInfo(): GitHubReleaseInfo? {
+        if (pendingUpdateVersionName.isBlank()) return null
+        return GitHubReleaseInfo(
+            repoSlug = effectiveRepoSlug(githubRepoSlug),
+            versionTag = pendingUpdateVersionTag.ifBlank { "v$pendingUpdateVersionName" },
+            cleanVersion = pendingUpdateVersionName,
+            versionCode = pendingUpdateVersionCode,
+            title = pendingUpdateTitle.ifBlank { pendingUpdateVersionTag.ifBlank { pendingUpdateVersionName } },
+            notes = pendingUpdateNotes,
+            publishedPersianDate = pendingUpdatePublishedDate,
+            releasePageUrl = pendingUpdateReleaseUrl.ifBlank { "https://github.com/${effectiveRepoSlug(githubRepoSlug)}/releases" },
+            apkDownloadUrl = pendingUpdateApkUrl.takeIf { it.isNotBlank() },
+            apkFileName = pendingUpdateApkFileName.takeIf { it.isNotBlank() },
+            apkSizeBytes = pendingUpdateApkSizeBytes
+        )
+    }
+
     fun formatIsoDateToPersian(isoTimestamp: String?): String {
         if (isoTimestamp.isNullOrBlank()) return ""
         return try {
@@ -264,18 +365,23 @@ object GitHubUpdateHelper {
             }
             val date = parser.parse(isoTimestamp) ?: return ""
             PersianDateHelper.formatToPersianDate(date.time)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed parsing ISO date '$isoTimestamp'", e)
             ""
         }
     }
 
-    fun formatFileSizeMb(bytes: Long): String {
+    fun formatFileSizeMb(context: Context, bytes: Long): String {
         if (bytes <= 0L) return ""
         val mb = bytes.toDouble() / (1024.0 * 1024.0)
-        return String.format(Locale.US, "%.1f مگابایت", mb)
+        return context.getString(R.string.update_size_mb, String.format(Locale.US, "%.1f", mb))
     }
 
-    suspend fun checkForUpdates(rawSlug: String = effectiveRepoSlug()): GitHubUpdateResult = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdates(
+        context: Context,
+        rawSlug: String = effectiveRepoSlug()
+    ): GitHubUpdateResult = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
         val normalized = normalizeRepoSlug(rawSlug) ?: PROJECT_GITHUB_REPO
         val parts = normalized.split("/")
         val owner = parts[0]
@@ -301,18 +407,29 @@ object GitHubUpdateHelper {
                     }
                 }
                 releasesResponse.code() == 403 || releasesResponse.code() == 429 -> {
-                    return@withContext GitHubUpdateResult.Error("محدودیت درخواست گیت‌هاب موقتاً فعال شده است. لطفاً چند دقیقه دیگر دوباره تلاش کنید.")
+                    return@withContext GitHubUpdateResult.Error(
+                        message = appContext.getString(R.string.update_err_rate_limit),
+                        isRateLimit = true
+                    )
                 }
                 else -> {
                     val latestResponse = apiService.getLatestRelease(owner, repo)
                     when {
                         latestResponse.isSuccessful -> latestResponse.body()
                         latestResponse.code() == 403 || latestResponse.code() == 429 -> {
-                            return@withContext GitHubUpdateResult.Error("محدودیت درخواست گیت‌هاب موقتاً فعال شده است. لطفاً چند دقیقه دیگر دوباره تلاش کنید.")
+                            return@withContext GitHubUpdateResult.Error(
+                                message = appContext.getString(R.string.update_err_rate_limit),
+                                isRateLimit = true
+                            )
                         }
                         latestResponse.code() == 404 -> null
                         else -> {
-                            return@withContext GitHubUpdateResult.Error("خطا در ارتباط با گیت‌هاب (کد ${PersianNumberFormatter.formatDigits(latestResponse.code())})")
+                            return@withContext GitHubUpdateResult.Error(
+                                message = appContext.getString(
+                                    R.string.update_err_github_code,
+                                    PersianNumberFormatter.formatDigits(latestResponse.code())
+                                )
+                            )
                         }
                     }
                 }
@@ -325,21 +442,51 @@ object GitHubUpdateHelper {
                     it.name.endsWith(".apk", ignoreCase = true)
                 }
 
-                val cleanRemote = cleanVersionName(releaseDto.tagName)
+                // Try fetching latest.json manifest attached to the release for authoritative versionCode & metadata
+                val manifestAsset = releaseDto.assets.firstOrNull {
+                    it.name.equals("latest.json", ignoreCase = true)
+                }
+                val manifestDto: LatestUpdateManifestDto? = if (manifestAsset?.browserDownloadUrl?.isNotBlank() == true) {
+                    try {
+                        val resp = apiService.downloadLatestManifest(manifestAsset.browserDownloadUrl)
+                        if (resp.isSuccessful) resp.body() else null
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed fetching latest.json manifest; falling back to release metadata", e)
+                        null
+                    }
+                } else null
+
+                val remoteVersionCode = manifestDto?.versionCode?.takeIf { it > 0 }
+                    ?: extractVersionCodeFromBody(releaseDto.body)
+                val cleanRemote = cleanVersionName(
+                    manifestDto?.versionName?.takeIf { it.isNotBlank() } ?: releaseDto.tagName
+                )
+                val resolvedTag = manifestDto?.tagName?.takeIf { it.isNotBlank() } ?: releaseDto.tagName
+                val rawBody = releaseDto.body?.trim().orEmpty()
+                    .lines()
+                    .filterNot { it.trim().startsWith("Build metadata: versionCode=", ignoreCase = true) }
+                    .joinToString("\n")
+                    .trim()
+                val effectiveNotes = rawBody.ifBlank { manifestDto?.releaseNotes?.trim().orEmpty() }
+
                 val info = GitHubReleaseInfo(
                     repoSlug = normalized,
-                    versionTag = releaseDto.tagName,
+                    versionTag = resolvedTag,
                     cleanVersion = cleanRemote,
-                    title = releaseDto.name?.takeIf { it.isNotBlank() } ?: releaseDto.tagName,
-                    notes = releaseDto.body?.trim().orEmpty(),
+                    versionCode = remoteVersionCode,
+                    title = releaseDto.name?.takeIf { it.isNotBlank() } ?: resolvedTag,
+                    notes = effectiveNotes,
                     publishedPersianDate = formatIsoDateToPersian(releaseDto.publishedAt),
                     releasePageUrl = releaseDto.htmlUrl.ifBlank { releasesUrl },
                     apkDownloadUrl = apkAsset?.browserDownloadUrl?.takeIf { it.isNotBlank() },
-                    apkFileName = apkAsset?.name?.takeIf { it.isNotBlank() },
-                    apkSizeBytes = apkAsset?.size ?: 0L
+                    apkFileName = apkAsset?.name?.takeIf { it.isNotBlank() } ?: manifestDto?.apkFileName?.takeIf { it.isNotBlank() },
+                    apkSizeBytes = (apkAsset?.size ?: 0L).takeIf { it > 0L } ?: (manifestDto?.apkSizeBytes ?: 0L)
                 )
 
-                val isNewer = compareSemanticVersions(cleanRemote, BuildConfig.VERSION_NAME) > 0
+                val isNewer = isRemoteUpdateNewer(
+                    remoteVersionName = cleanRemote,
+                    remoteVersionCode = remoteVersionCode
+                )
                 return@withContext if (isNewer) {
                     GitHubUpdateResult.UpdateAvailable(info)
                 } else {
@@ -348,11 +495,24 @@ object GitHubUpdateHelper {
             }
 
             val repoResp = apiService.getRepoInfo(owner, repo)
+            if (repoResp.code() == 403 || repoResp.code() == 429) {
+                return@withContext GitHubUpdateResult.Error(
+                    message = appContext.getString(R.string.update_err_rate_limit),
+                    isRateLimit = true
+                )
+            }
             if (repoResp.code() == 404) {
-                return@withContext GitHubUpdateResult.Error("مخزن «$normalized» در گیت‌هاب در دسترس نیست یا خصوصی (Private) است.")
+                return@withContext GitHubUpdateResult.Error(
+                    appContext.getString(R.string.update_err_repo_unavailable, normalized)
+                )
             }
             if (!repoResp.isSuccessful) {
-                return@withContext GitHubUpdateResult.Error("خطا در بررسی مخزن گیت‌هاب (کد ${PersianNumberFormatter.formatDigits(repoResp.code())})")
+                return@withContext GitHubUpdateResult.Error(
+                    appContext.getString(
+                        R.string.update_err_repo_code,
+                        PersianNumberFormatter.formatDigits(repoResp.code())
+                    )
+                )
             }
 
             val tagsResp = apiService.getTags(owner, repo)
@@ -378,10 +538,20 @@ object GitHubUpdateHelper {
                 releasesPageUrl = releasesUrl,
                 actionsUrl = actionsUrl
             )
-        } catch (_: IOException) {
-            GitHubUpdateResult.Error("اتصال اینترنت برقرار نیست یا دسترسی به گیت‌هاب با خطا مواجه شد.")
+        } catch (e: IOException) {
+            Log.w(TAG, "Network I/O error checking GitHub updates for $normalized", e)
+            GitHubUpdateResult.Error(
+                message = appContext.getString(R.string.err_no_internet),
+                isNetworkError = true
+            )
         } catch (e: Exception) {
-            GitHubUpdateResult.Error("خطای غیرمنتظره در بررسی بروزرسانی: ${e.localizedMessage ?: "نامشخص"}")
+            Log.e(TAG, "Unexpected error checking GitHub updates for $normalized", e)
+            GitHubUpdateResult.Error(
+                appContext.getString(
+                    R.string.err_unexpected_try_again,
+                    e.localizedMessage ?: appContext.getString(R.string.update_err_unknown)
+                )
+            )
         }
     }
 
@@ -397,25 +567,144 @@ object GitHubUpdateHelper {
             val fileName = preferredFileName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
                 ?: "Dodota-v$safeVersion.apk"
 
+            val externalDownloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            if (externalDownloadDir != null) {
+                if (!externalDownloadDir.exists()) externalDownloadDir.mkdirs()
+                val existingTarget = File(externalDownloadDir, fileName)
+                if (existingTarget.exists()) {
+                    existingTarget.delete()
+                }
+            }
+
             val request = DownloadManager.Request(Uri.parse(downloadUrl)).apply {
-                setTitle("بروزرسانی دودوتا ($versionTag)")
-                setDescription("در حال دانلود نسخه جدید برنامه...")
+                setTitle(context.getString(R.string.update_download_title, versionTag))
+                setDescription(context.getString(R.string.update_download_desc))
                 addRequestHeader("User-Agent", "Dodota-Android/${BuildConfig.VERSION_NAME}")
                 addRequestHeader("Accept", "application/vnd.android.package-archive, application/octet-stream, */*")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setMimeType("application/vnd.android.package-archive")
                 setAllowedOverMetered(true)
                 setAllowedOverRoaming(true)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                } else {
+                if (externalDownloadDir != null) {
                     setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+                } else {
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                 }
             }
             val downloadId = dm.enqueue(request)
             downloadId to fileName
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed enqueueing APK download from $downloadUrl", e)
             null
+        }
+    }
+
+    fun canRequestPackageInstalls(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                context.packageManager.canRequestPackageInstalls()
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to query canRequestPackageInstalls", e)
+                false
+            }
+        } else {
+            true
+        }
+    }
+
+    fun openUnknownAppSourcesSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed opening unknown app sources settings", e)
+            }
+        }
+        AlarmHelper.openAppDetailsSettings(context)
+    }
+
+    fun resolveDownloadedApkUri(context: Context, downloadId: Long, fileName: String?): Uri? {
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+
+        if (!fileName.isNullOrBlank()) {
+            val externalFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
+            if (externalFile.exists() && externalFile.isFile && externalFile.length() > 0L) {
+                return try {
+                    FileProvider.getUriForFile(context, "${context.packageName}.provider", externalFile)
+                } catch (e: Exception) {
+                    Log.w(TAG, "FileProvider failed for external files APK ${externalFile.absolutePath}", e)
+                    null
+                }
+            }
+        }
+
+        if (dm != null && downloadId > 0L) {
+            try {
+                dm.query(DownloadManager.Query().setFilterById(downloadId))?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                            val localUriIdx = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                            val localUriStr = if (localUriIdx >= 0) cursor.getString(localUriIdx) else null
+                            if (!localUriStr.isNullOrBlank()) {
+                                val parsed = Uri.parse(localUriStr)
+                                if (parsed.scheme == "file" && !parsed.path.isNullOrBlank()) {
+                                    val file = File(parsed.path!!)
+                                    if (file.exists() && file.length() > 0L) {
+                                        try {
+                                            return FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.provider",
+                                                file
+                                            )
+                                        } catch (e: Exception) {
+                                            Log.w(TAG, "FileProvider failed for localUri ${file.absolutePath}; falling back to DownloadManager URI", e)
+                                        }
+                                    }
+                                }
+                            }
+                            return dm.getUriForDownloadedFile(downloadId)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed querying DownloadManager for downloadId=$downloadId", e)
+            }
+        }
+        return null
+    }
+
+    fun buildInstallApkIntent(context: Context, downloadId: Long, fileName: String?): Intent? {
+        val uri = resolveDownloadedApkUri(context, downloadId, fileName) ?: return null
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    fun installDownloadedApk(
+        context: Context,
+        downloadId: Long,
+        fileName: String?
+    ): ApkInstallResult {
+        if (!canRequestPackageInstalls(context)) {
+            return ApkInstallResult.NeedsUnknownSourcesPermission
+        }
+        val installIntent = buildInstallApkIntent(context, downloadId, fileName)
+            ?: return ApkInstallResult.FileNotReady
+        return try {
+            context.startActivity(installIntent)
+            ApkInstallResult.Launched
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed starting APK package installer", e)
+            ApkInstallResult.Error(
+                e.localizedMessage ?: context.getString(R.string.update_err_installer_launch)
+            )
         }
     }
 
@@ -426,7 +715,7 @@ object GitHubUpdateHelper {
     ): Flow<ApkDownloadState> = flow {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
         if (dm == null) {
-            emit(ApkDownloadState.Failed("سرویس مدیریت دانلود سیستم در دسترس نیست."))
+            emit(ApkDownloadState.Failed(context.getString(R.string.update_err_download_manager)))
             return@flow
         }
 
@@ -435,7 +724,7 @@ object GitHubUpdateHelper {
             val cursor = dm.query(query)
             if (cursor == null || !cursor.moveToFirst()) {
                 cursor?.close()
-                emit(ApkDownloadState.Failed("دانلود لغو شد یا پیدا نشد."))
+                emit(ApkDownloadState.Failed(context.getString(R.string.update_err_download_cancelled)))
                 return@flow
             }
 
@@ -450,7 +739,7 @@ object GitHubUpdateHelper {
                     return@flow
                 }
                 DownloadManager.STATUS_FAILED -> {
-                    emit(ApkDownloadState.Failed("دانلود فایل با خطا مواجه شد. لطفاً اینترنت خود را بررسی کنید."))
+                    emit(ApkDownloadState.Failed(context.getString(R.string.update_err_download_failed)))
                     return@flow
                 }
                 else -> {
@@ -468,8 +757,13 @@ object GitHubUpdateHelper {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-        } catch (_: Exception) {
-            Toast.makeText(context, "پوشه دانلودها از نوار اعلان قابل دسترسی است.", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed opening system Downloads screen", e)
+            Toast.makeText(
+                context,
+                context.getString(R.string.update_open_downloads_hint),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -479,8 +773,13 @@ object GitHubUpdateHelper {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-        } catch (_: Exception) {
-            Toast.makeText(context, "مرورگر برای باز کردن لینک یافت نشد.", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed opening browser for $url", e)
+            Toast.makeText(
+                context,
+                context.getString(R.string.update_no_browser_found),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 }

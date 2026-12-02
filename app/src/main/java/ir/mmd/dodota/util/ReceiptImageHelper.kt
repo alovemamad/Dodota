@@ -5,11 +5,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
 object ReceiptImageHelper {
+
+    private const val TAG = "ReceiptImageHelper"
 
     private fun getReceiptsDir(context: Context): File {
         val dir = File(context.filesDir, "receipts")
@@ -48,7 +51,7 @@ object ReceiptImageHelper {
             scaledBitmap.recycle()
             destFile.absolutePath
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed saving gallery receipt image to internal storage", e)
             null
         }
     }
@@ -80,6 +83,7 @@ object ReceiptImageHelper {
                 }
             }
         } catch (e: Exception) {
+            Log.w(TAG, "Failed loading receipt bitmap from $pathOrUri", e)
             null
         }
     }
@@ -101,6 +105,7 @@ object ReceiptImageHelper {
             }
             Base64.encodeToString(bytes, Base64.NO_WRAP)
         } catch (e: Exception) {
+            Log.w(TAG, "Failed encoding receipt image to Base64", e)
             null
         }
     }
@@ -117,6 +122,7 @@ object ReceiptImageHelper {
             destFile.writeBytes(bytes)
             destFile.absolutePath
         } catch (e: Exception) {
+            Log.w(TAG, "Failed restoring receipt Base64 image to file", e)
             null
         }
     }
@@ -157,7 +163,8 @@ object ReceiptImageHelper {
             if (file.exists()) {
                 file.delete()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed deleting receipt image at $pathOrUri", e)
         }
     }
 }

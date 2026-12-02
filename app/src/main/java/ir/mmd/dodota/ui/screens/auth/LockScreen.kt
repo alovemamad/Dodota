@@ -1,8 +1,8 @@
 package ir.mmd.dodota.ui.screens.auth
 
+import android.util.Log
 import android.widget.Toast
 import androidx.biometric.BiometricPrompt
-import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,32 +16,62 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
+import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun LockScreen(
     userPreferences: UserPreferences,
+    preferencesRepo: UserPreferencesRepository,
     onUnlocked: () -> Unit,
     onNavigateToRecovery: () -> Unit
 ) {
     var enteredPin by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
     var isUnlocked by remember { mutableStateOf(false) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val remainingLockoutMs = (userPreferences.pinLockoutUntilMillis - nowMillis).coerceIn(0L, 900_000L)
+    val isLockedOut = remainingLockoutMs > 0L
+    val remainingLockoutSeconds = ((remainingLockoutMs + 999L) / 1000L).toInt()
+
+    LaunchedEffect(userPreferences.pinLockoutUntilMillis) {
+        while (System.currentTimeMillis() < userPreferences.pinLockoutUntilMillis) {
+            nowMillis = System.currentTimeMillis()
+            delay(500L)
+        }
+        nowMillis = System.currentTimeMillis()
+    }
+
+    fun handleSuccessfulBiometric() {
+        if (isUnlocked) return
+        isUnlocked = true
+        coroutineScope.launch {
+            preferencesRepo.resetFailedPinAttempts()
+            onUnlocked()
+        }
+    }
 
     // Trigger biometric prompt on launch if enabled
     LaunchedEffect(userPreferences.isBiometricEnabled) {
@@ -54,50 +84,80 @@ fun LockScreen(
                     object : BiometricPrompt.AuthenticationCallback() {
                         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                             super.onAuthenticationSucceeded(result)
-                            if (!isUnlocked) {
-                                isUnlocked = true
-                                onUnlocked()
-                            }
+                            handleSuccessfulBiometric()
                         }
+
                         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                             super.onAuthenticationError(errorCode, errString)
+                            Log.d("LockScreen", "Biometric auth dismissed/error ($errorCode): $errString")
                         }
                     }
                 )
 
                 val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                    .setTitle("ورود به دودوتا")
-                    .setSubtitle("احراز هویت بیومتریک")
-                    .setNegativeButtonText("ورود با رمز")
+                    .setTitle(context.getString(R.string.lock_bio_title))
+                    .setSubtitle(context.getString(R.string.lock_bio_subtitle))
+                    .setNegativeButtonText(context.getString(R.string.lock_bio_negative))
                     .setConfirmationRequired(false)
                     .build()
 
                 biometricPrompt.authenticate(promptInfo)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("LockScreen", "Biometric prompt failed on startup", e)
             }
         }
     }
 
     fun handleDigitPress(digit: String) {
-        if (isUnlocked) return
+        if (isUnlocked || isLockedOut) return
         if (enteredPin.length < 6) {
             val newPin = enteredPin + digit
             enteredPin = newPin
             isError = false
 
             if (newPin.length >= 4) {
-                if (SecurityHelper.verifyPin(newPin, userPreferences.pinHash)) {
-                    isUnlocked = true
-                    onUnlocked()
-                } else if (newPin.length == 6) {
-                    isError = true
-                    Toast.makeText(context, "رمز عبور نادرست است", Toast.LENGTH_SHORT).show()
+                coroutineScope.launch {
+                    val verified = withContext(Dispatchers.Default) {
+                        SecurityHelper.verifyPin(newPin, userPreferences.pinHash)
+                    }
+                    if (verified) {
+                        if (!isUnlocked) {
+                            isUnlocked = true
+                            if (SecurityHelper.needsPinRehash(userPreferences.pinHash)) {
+                                val upgradedHash = withContext(Dispatchers.Default) {
+                                    SecurityHelper.hashPin(newPin)
+                                }
+                                preferencesRepo.updatePin(upgradedHash)
+                            }
+                            preferencesRepo.resetFailedPinAttempts()
+                            onUnlocked()
+                        }
+                    } else if (newPin.length == 6 && !isUnlocked && enteredPin == newPin) {
+                        isError = true
+                        enteredPin = ""
+                        val lockoutUntil = preferencesRepo.recordFailedPinAttempt()
+                        nowMillis = System.currentTimeMillis()
+                        if (lockoutUntil > nowMillis) {
+                            val secs = ((lockoutUntil - nowMillis + 999L) / 1000L).toInt()
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    R.string.lock_too_many_attempts_toast,
+                                    PersianNumberFormatter.formatDigits(secs, userPreferences.currency)
+                                ),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            Toast.makeText(context, context.getString(R.string.lock_wrong_pin_toast), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             }
         }
     }
 
     fun handleBackspace() {
+        if (isLockedOut || isUnlocked) return
         if (enteredPin.isNotEmpty()) {
             enteredPin = enteredPin.dropLast(1)
             isError = false
@@ -135,15 +195,23 @@ fun LockScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "رمز عبور را وارد کنید",
+                    text = stringResource(R.string.lock_enter_pin_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (isError) "رمز وارد شده نادرست است" else "ورود امن به حساب‌های مالی",
+                    text = when {
+                        isLockedOut -> stringResource(
+                            R.string.lock_lockout_banner,
+                            PersianNumberFormatter.formatDigits(remainingLockoutSeconds, userPreferences.currency)
+                        )
+                        isError -> stringResource(R.string.lock_pin_wrong_inline)
+                        else -> stringResource(R.string.lock_subtitle_safe)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                    color = if (isLockedOut || isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.testTag(if (isLockedOut) "lock_lockout_banner" else "lock_pin_error_text")
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -162,7 +230,7 @@ fun LockScreen(
                                 .clip(CircleShape)
                                 .background(
                                     when {
-                                        isError -> MaterialTheme.colorScheme.error
+                                        isError || isLockedOut -> MaterialTheme.colorScheme.error
                                         isFilled -> MaterialTheme.colorScheme.primary
                                         else -> MaterialTheme.colorScheme.surfaceVariant
                                     }
@@ -196,11 +264,14 @@ fun LockScreen(
                                     "DEL" -> {
                                         IconButton(
                                             onClick = { handleBackspace() },
-                                            modifier = Modifier.size(68.dp)
+                                            enabled = !isLockedOut,
+                                            modifier = Modifier
+                                                .size(68.dp)
+                                                .testTag("lock_backspace_button")
                                         ) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Filled.Backspace,
-                                                contentDescription = "پاک کردن",
+                                                contentDescription = stringResource(R.string.lock_backspace_cd),
                                                 tint = MaterialTheme.colorScheme.onSurface
                                             )
                                         }
@@ -210,32 +281,35 @@ fun LockScreen(
                                             IconButton(
                                                 onClick = {
                                                     if (!isUnlocked && context is FragmentActivity) {
-                                                        val executor = ContextCompat.getMainExecutor(context)
-                                                        val biometricPrompt = BiometricPrompt(
-                                                            context,
-                                                            executor,
-                                                            object : BiometricPrompt.AuthenticationCallback() {
-                                                                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                                                                    super.onAuthenticationSucceeded(result)
-                                                                    if (!isUnlocked) {
-                                                                        isUnlocked = true
-                                                                        onUnlocked()
+                                                        try {
+                                                            val executor = ContextCompat.getMainExecutor(context)
+                                                            val biometricPrompt = BiometricPrompt(
+                                                                context,
+                                                                executor,
+                                                                object : BiometricPrompt.AuthenticationCallback() {
+                                                                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                                                        super.onAuthenticationSucceeded(result)
+                                                                        handleSuccessfulBiometric()
                                                                     }
                                                                 }
-                                                            }
-                                                        )
-                                                        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                                                            .setTitle("ورود به دودوتا")
-                                                            .setNegativeButtonText("ورود با رمز")
-                                                            .build()
-                                                        biometricPrompt.authenticate(promptInfo)
+                                                            )
+                                                            val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                                                                .setTitle(context.getString(R.string.lock_bio_title))
+                                                                .setNegativeButtonText(context.getString(R.string.lock_bio_negative))
+                                                                .build()
+                                                            biometricPrompt.authenticate(promptInfo)
+                                                        } catch (e: Exception) {
+                                                            Log.w("LockScreen", "Manual biometric trigger failed", e)
+                                                        }
                                                     }
                                                 },
-                                                modifier = Modifier.size(68.dp)
+                                                modifier = Modifier
+                                                    .size(68.dp)
+                                                    .testTag("lock_biometric_button")
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Fingerprint,
-                                                    contentDescription = "اثر انگشت",
+                                                    contentDescription = stringResource(R.string.lock_biometric_cd),
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
@@ -246,6 +320,7 @@ fun LockScreen(
                                     else -> {
                                         KeypadButton(
                                             text = key,
+                                            enabled = !isLockedOut,
                                             onClick = { handleDigitPress(key) }
                                         )
                                     }
@@ -259,10 +334,12 @@ fun LockScreen(
             // Forgot PIN / Recovery Button
             TextButton(
                 onClick = onNavigateToRecovery,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier
+                    .padding(bottom = 12.dp)
+                    .testTag("lock_recovery_button")
             ) {
                 Text(
-                    text = "رمز عبور را فراموش کرده‌اید؟ (ورود با کد بازیابی)",
+                    text = stringResource(R.string.lock_forgot_pin),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -274,6 +351,7 @@ fun LockScreen(
 @Composable
 private fun KeypadButton(
     text: String,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Surface(
@@ -281,7 +359,9 @@ private fun KeypadButton(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
         modifier = Modifier
             .size(68.dp)
-            .clickable { onClick() }
+            .alpha(if (enabled) 1f else 0.4f)
+            .clickable(enabled = enabled) { onClick() }
+            .testTag("lock_keypad_button_$text")
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(

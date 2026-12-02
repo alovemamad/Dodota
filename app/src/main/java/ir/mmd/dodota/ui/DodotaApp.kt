@@ -1,6 +1,8 @@
 package ir.mmd.dodota.ui
 
 import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -49,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.data.repository.BackupRepository
@@ -100,11 +104,17 @@ import ir.mmd.dodota.ui.screens.transactions.TransactionsScreen
 import ir.mmd.dodota.ui.screens.trash.TrashScreen
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.mmd.dodota.ui.components.BatteryOptimizationGuideDialog
+import ir.mmd.dodota.ui.components.UpdateDialog
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
 import ir.mmd.dodota.util.AlarmHelper
 import ir.mmd.dodota.util.AlarmSoundManager
+import ir.mmd.dodota.util.GitHubUpdateHelper
+import ir.mmd.dodota.util.GitHubUpdateHelper.toPendingReleaseInfo
+import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.ReminderAlarmReceiver
+import ir.mmd.dodota.worker.UpdateCheckCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,7 +134,9 @@ fun DodotaApp(
     preferencesRepo: UserPreferencesRepository,
     backupRepository: BackupRepository,
     navController: NavHostController = rememberNavController(),
-    userPreferences: UserPreferences = preferencesRepo.userPreferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences()).value
+    userPreferences: UserPreferences = preferencesRepo.userPreferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences()).value,
+    openUpdateFromNotification: Boolean = false,
+    onConsumeUpdateNotificationPrompt: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val accounts by repository.allAccounts.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -151,11 +163,14 @@ fun DodotaApp(
     // 1. AUTOMATIC STARTUP PERMISSIONS REQUEST (Notifications, Reminders & Backup)
     // ---------------------------------------------------------
     var hasRequestedStartupPermissions by remember { mutableStateOf(false) }
+    var hasRunStartupUpdateCheck by remember { mutableStateOf(false) }
+    var sessionDismissedAutoUpdate by remember { mutableStateOf(false) }
     var showPermissionsGuideDialog by remember { mutableStateOf(false) }
+    var showBatteryGuideDialog by remember { mutableStateOf(false) }
 
     val multiplePermissionsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
+    ) { _ ->
         val notifGranted = AlarmHelper.isNotificationPermissionGranted(context)
         val exactAlarmGranted = AlarmHelper.canScheduleExactAlarms(context)
         if (!notifGranted || !exactAlarmGranted) {
@@ -173,43 +188,59 @@ fun DodotaApp(
             if (missingPerms.isNotEmpty()) {
                 try {
                     multiplePermissionsLauncher.launch(missingPerms.toTypedArray())
-                } catch (_: Exception) {}
-            } else if (!AlarmHelper.canScheduleExactAlarms(context)) {
+                } catch (e: Exception) {
+                    Log.w("DodotaApp", "Failed launching startup permission request", e)
+                    showPermissionsGuideDialog = true
+                }
+            } else if (!AlarmHelper.canScheduleExactAlarms(context) || !AlarmHelper.canUseFullScreenIntent(context)) {
                 showPermissionsGuideDialog = true
+            }
+        }
+    }
+
+    // Clear stale pending update once app has been upgraded, and run silent launch check if >= 4 days passed
+    LaunchedEffect(currentRoute, userPreferences.pendingUpdateVersionName, userPreferences.pendingUpdateVersionCode) {
+        if (userPreferences.pendingUpdateVersionName.isNotBlank() &&
+            !GitHubUpdateHelper.isRemoteUpdateNewer(
+                userPreferences.pendingUpdateVersionName,
+                userPreferences.pendingUpdateVersionCode
+            )
+        ) {
+            withContext(Dispatchers.IO) {
+                preferencesRepo.clearPendingUpdate()
+            }
+        }
+    }
+
+    LaunchedEffect(currentRoute) {
+        if (!hasRunStartupUpdateCheck && currentRoute == Screen.Home.route) {
+            hasRunStartupUpdateCheck = true
+            if (GitHubUpdateHelper.shouldAutoCheckOnLaunch(userPreferences.lastUpdateCheckMillis)) {
+                withContext(Dispatchers.IO) {
+                    UpdateCheckCoordinator.runSilentBackgroundCheck(context, notifyUser = false)
+                }
             }
         }
     }
 
     // ---------------------------------------------------------
     // 2. SCHEDULE ALL ACTIVE REMINDERS WITH ALARM MANAGER
-    // Ensures all scheduled reminders ring & notify reliably on time
+    // Single shared rescheduling implementation including snoozed alarms
     // ---------------------------------------------------------
     val reminderScheduleSignature = remember(activeReminders) {
-        activeReminders.map { "${it.id}:${it.dueDateTimeMillis}:${it.isEnabled}:${it.isCompleted}:${it.title}" }
+        activeReminders.map { "${it.id}:${it.dueDateTimeMillis}:${it.snoozedUntilMillis}:${it.isEnabled}:${it.isCompleted}:${it.title}" }
     }
     LaunchedEffect(reminderScheduleSignature) {
         if (activeReminders.isEmpty()) return@LaunchedEffect
-        val snapshot = activeReminders.toList()
         withContext(Dispatchers.IO) {
-            val nowInit = System.currentTimeMillis()
-            snapshot.forEach { rem ->
-                if (rem.isEnabled && !rem.isCompleted && rem.dueDateTimeMillis > nowInit) {
-                    AlarmHelper.scheduleExactAlarm(
-                        context = context,
-                        reminderId = rem.id,
-                        title = rem.title,
-                        description = rem.description.ifEmpty { "موعد ${rem.targetType.title} فرا رسیده است." },
-                        triggerAtMillis = rem.dueDateTimeMillis,
-                        isFromBoot = true
-                    )
-                }
-            }
+            AlarmHelper.rescheduleAllActiveRemindersSuspend(context)
         }
     }
 
     if (showPermissionsGuideDialog) {
         val notifGranted = AlarmHelper.isNotificationPermissionGranted(context)
         val exactAlarmGranted = AlarmHelper.canScheduleExactAlarms(context)
+        val fullScreenGranted = AlarmHelper.canUseFullScreenIntent(context)
         val backupGranted = AlarmHelper.isBackupPermissionGranted(context)
 
         AlertDialog(
@@ -222,13 +253,13 @@ fun DodotaApp(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("مجوزهای ضروری یادآور و پشتیبان‌گیری", fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(R.string.perm_dialog_title), fontWeight = FontWeight.ExtraBold)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "برای ارسال به‌موقع یادآورهای چک، قسط و بدهی و همچنین ذخیره خودکار فایل‌های بک‌آپ، مجوزهای زیر مورد نیاز است:",
+                        text = stringResource(R.string.perm_dialog_intro),
                         style = MaterialTheme.typography.bodySmall
                     )
 
@@ -248,12 +279,12 @@ fun DodotaApp(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("ارسال اعلان و یادآورها", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                Text("نمایش هشدار سررسید چک، قسط و بدهی", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.perm_notif_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.perm_notif_desc), style = MaterialTheme.typography.labelSmall)
                             }
                             if (!notifGranted) {
                                 TextButton(onClick = { AlarmHelper.openAppNotificationSettings(context) }) {
-                                    Text("فعال‌سازی")
+                                    Text(stringResource(R.string.common_enable_now))
                                 }
                             }
                         }
@@ -275,12 +306,41 @@ fun DodotaApp(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("زنگ هشدار و آلارم دقیق", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                Text("پخش آلارم سر ساعت حتی در حالت بسته بودن برنامه", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.perm_exact_alarm_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.perm_exact_alarm_desc), style = MaterialTheme.typography.labelSmall)
                             }
                             if (!exactAlarmGranted) {
                                 TextButton(onClick = { AlarmHelper.openExactAlarmSettings(context) }) {
-                                    Text("فعال‌سازی")
+                                    Text(stringResource(R.string.common_enable_now))
+                                }
+                            }
+                        }
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (fullScreenGranted) Icons.Default.CheckCircle else Icons.Default.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = if (fullScreenGranted) IncomeGreen else MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.perm_fullscreen_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                    Text(stringResource(R.string.perm_fullscreen_desc), style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (!fullScreenGranted) {
+                                    TextButton(onClick = { AlarmHelper.openFullScreenIntentSettings(context) }) {
+                                        Text(stringResource(R.string.common_enable_now))
+                                    }
                                 }
                             }
                         }
@@ -302,10 +362,22 @@ fun DodotaApp(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("دسترسی پوشه پشتیبان‌گیری", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                Text("ذخیره فایل‌های JSON در پوشه MyFinanceBackup", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.perm_backup_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.perm_backup_desc), style = MaterialTheme.typography.labelSmall)
                             }
                         }
+                    }
+
+                    TextButton(
+                        onClick = {
+                            showPermissionsGuideDialog = false
+                            showBatteryGuideDialog = true
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("open_battery_guide_from_permissions")
+                    ) {
+                        Text(stringResource(R.string.perm_battery_guide_btn))
                     }
                 }
             },
@@ -317,23 +389,60 @@ fun DodotaApp(
                             if (perms.isNotEmpty()) {
                                 try {
                                     multiplePermissionsLauncher.launch(perms.toTypedArray())
-                                } catch (_: Exception) {
+                                } catch (e: Exception) {
+                                    Log.w("DodotaApp", "Permission launcher failed; opening app notification settings", e)
                                     AlarmHelper.openAppNotificationSettings(context)
                                 }
                             }
                         } else if (!exactAlarmGranted) {
                             AlarmHelper.openExactAlarmSettings(context)
+                        } else if (!fullScreenGranted) {
+                            AlarmHelper.openFullScreenIntentSettings(context)
                         }
                         showPermissionsGuideDialog = false
-                    }
+                    },
+                    modifier = Modifier.testTag("permissions_guide_confirm_button")
                 ) {
-                    Text("تأیید و اعطای مجوز")
+                    Text(stringResource(R.string.perm_grant_btn))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPermissionsGuideDialog = false }) {
-                    Text("متوجه شدم")
+                    Text(stringResource(R.string.common_got_it))
                 }
+            }
+        )
+    }
+
+    if (showBatteryGuideDialog) {
+        BatteryOptimizationGuideDialog(
+            onDismiss = { showBatteryGuideDialog = false }
+        )
+    }
+
+    val canShowAutoUpdateDialog = currentRoute == Screen.Home.route &&
+        activeAlarm == null &&
+        !showPermissionsGuideDialog &&
+        !showBatteryGuideDialog &&
+        (openUpdateFromNotification ||
+            (!sessionDismissedAutoUpdate && GitHubUpdateHelper.shouldShowAutoUpdatePrompt(userPreferences)))
+
+    if (canShowAutoUpdateDialog) {
+        val pendingRelease = userPreferences.toPendingReleaseInfo()
+        UpdateDialog(
+            userPreferences = userPreferences,
+            preferencesRepo = preferencesRepo,
+            initialRelease = pendingRelease,
+            onDismissLater = { version ->
+                sessionDismissedAutoUpdate = true
+                onConsumeUpdateNotificationPrompt()
+                coroutineScope.launch {
+                    preferencesRepo.dismissUpdateForCooldown(version)
+                }
+            },
+            onDismiss = {
+                sessionDismissedAutoUpdate = true
+                onConsumeUpdateNotificationPrompt()
             }
         )
     }
@@ -353,7 +462,7 @@ fun DodotaApp(
             },
             title = {
                 Text(
-                    text = "🔔 سررسید موعد یادآور",
+                    text = stringResource(R.string.alarm_dialog_title),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge
                 )
@@ -393,7 +502,7 @@ fun DodotaApp(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "صدای زنگ و آلارم در حال پخش است.",
+                                stringResource(R.string.alarm_dialog_ringing_status),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -416,10 +525,11 @@ fun DodotaApp(
                 ) {
                     Icon(Icons.Default.AlarmOff, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("قطع زنگ و بستن", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.alarm_action_stop), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
+                val snoozeMin = userPreferences.alarmSnoozeMinutes.coerceIn(1, 60)
                 OutlinedButton(
                     onClick = {
                         AlarmSoundManager.snoozeAlarm(
@@ -428,7 +538,7 @@ fun DodotaApp(
                             title = currentAlarm.title,
                             desc = currentAlarm.desc,
                             notifId = currentAlarm.notifId,
-                            minutes = 10
+                            minutes = snoozeMin
                         )
                     },
                     modifier = Modifier
@@ -437,7 +547,12 @@ fun DodotaApp(
                 ) {
                     Icon(Icons.Default.Snooze, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("۱۰ دقیقه بعد یادآوری کن (تعویق)")
+                    Text(
+                        stringResource(
+                            R.string.alarm_dialog_snooze_btn,
+                            PersianNumberFormatter.formatDigits(snoozeMin, userPreferences.currency)
+                        )
+                    )
                 }
             }
         )
@@ -546,7 +661,7 @@ fun DodotaApp(
                                             icon = {
                                                 Icon(
                                                     imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                                    contentDescription = item.title,
+                                                    contentDescription = stringResource(item.titleRes),
                                                     modifier = Modifier.graphicsLayer {
                                                         scaleX = iconScale
                                                         scaleY = iconScale
@@ -555,7 +670,7 @@ fun DodotaApp(
                                             },
                                             label = {
                                                 Text(
-                                                    text = item.title,
+                                                    text = stringResource(item.titleRes),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                                                     maxLines = 1
@@ -654,6 +769,7 @@ fun DodotaApp(
             composable(Screen.Lock.route) {
                 LockScreen(
                     userPreferences = userPreferences,
+                    preferencesRepo = preferencesRepo,
                     onUnlocked = {
                         navController.navigate(Screen.Home.route) {
                             popUpTo(Screen.Lock.route) { inclusive = true }

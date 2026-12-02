@@ -57,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppDesignMode
 import ir.mmd.dodota.data.model.GlassAppearanceMode
 import ir.mmd.dodota.data.model.GlassMaterial
@@ -66,9 +68,11 @@ import ir.mmd.dodota.data.model.GlassWallpaper
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.theme.VipRedPrimary
 
-fun glassWallpaperName(kind: GlassWallpaper): String = kind.title
+@Composable
+fun glassWallpaperName(kind: GlassWallpaper): String = stringResource(kind.titleRes)
 
-private fun tintName(tint: GlassTint): String = tint.title
+@Composable
+private fun tintName(tint: GlassTint): String = stringResource(tint.titleRes)
 
 @Composable
 fun DodotaDesignPicker(
@@ -77,9 +81,9 @@ fun DodotaDesignPicker(
     modifier: Modifier = Modifier,
 ) {
     if (Glass.active) {
-        GlassSectionHeader("سبک رابط کاربری", modifier = modifier)
+        GlassSectionHeader(stringResource(R.string.glass_picker_header_glass), modifier = modifier)
         GlassDesignPickerContent(selected, onSelect)
-        GlassFooter("تغییر بین طراحی کلاسیک دودوتا و رابط شیشه‌ای پویا (Liquid Glass) بدون تغییر اطلاعات حساب‌ها")
+        GlassFooter(stringResource(R.string.glass_picker_footer))
         return
     }
     GlassCard(
@@ -89,14 +93,14 @@ fun DodotaDesignPicker(
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                text = "سبک رابط کاربری برنامه",
+                text = stringResource(R.string.glass_picker_header_classic),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                text = "انتخاب بین ظاهر کلاسیک فعلی و طراحی شیشه‌ای زنده (لیکوئید گلس)",
+                text = stringResource(R.string.glass_picker_sub_classic),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -106,8 +110,8 @@ fun DodotaDesignPicker(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ClassicDesignCard(
-                    name = AppDesignMode.CLASSIC.title,
-                    subtitle = "تم‌های فعلی و کارت‌های نئونی",
+                    name = stringResource(AppDesignMode.CLASSIC.titleRes),
+                    subtitle = stringResource(R.string.glass_picker_classic_sub),
                     selected = selected == AppDesignMode.CLASSIC,
                     modifier = Modifier
                         .weight(1f)
@@ -115,8 +119,8 @@ fun DodotaDesignPicker(
                     onClick = { onSelect(AppDesignMode.CLASSIC) },
                 ) { ClassicDodotaPreview() }
                 ClassicDesignCard(
-                    name = AppDesignMode.LIQUID_GLASS.title,
-                    subtitle = "شیشه بازتاب‌دار و نوار شناور",
+                    name = stringResource(AppDesignMode.LIQUID_GLASS.titleRes),
+                    subtitle = stringResource(R.string.glass_picker_glass_sub),
                     selected = selected == AppDesignMode.LIQUID_GLASS,
                     modifier = Modifier
                         .weight(1f)
@@ -143,8 +147,8 @@ private fun GlassDesignPickerContent(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             val items = listOf(
-                Triple(AppDesignMode.CLASSIC, AppDesignMode.CLASSIC.title, "design_mode_classic"),
-                Triple(AppDesignMode.LIQUID_GLASS, AppDesignMode.LIQUID_GLASS.title, "design_mode_liquid_glass"),
+                Triple(AppDesignMode.CLASSIC, stringResource(AppDesignMode.CLASSIC.titleRes), "design_mode_classic"),
+                Triple(AppDesignMode.LIQUID_GLASS, stringResource(AppDesignMode.LIQUID_GLASS.titleRes), "design_mode_liquid_glass"),
             )
             items.forEach { (mode, label, tag) ->
                 val on = selected == mode
@@ -346,7 +350,7 @@ fun GlassAppearanceSection(
         GlassAppearanceMode.Light -> false
         GlassAppearanceMode.Dark -> true
     }
-    GlassSectionHeader("حالت نمایش")
+    GlassSectionHeader(stringResource(R.string.glass_appearance_header))
     GlassGroup {
         Row(
             Modifier
@@ -355,15 +359,15 @@ fun GlassAppearanceSection(
                 .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(42.dp, Alignment.CenterHorizontally),
         ) {
-            LookChoice("روشن", selected = !dark, darkPreview = false) {
+            LookChoice(stringResource(R.string.glass_appearance_light), selected = !dark, darkPreview = false) {
                 onUpdatePrefs { it.copy(appearance = GlassAppearanceMode.Light) }
             }
-            LookChoice("تاریک", selected = dark, darkPreview = true) {
+            LookChoice(stringResource(R.string.glass_appearance_dark), selected = dark, darkPreview = true) {
                 onUpdatePrefs { it.copy(appearance = GlassAppearanceMode.Dark) }
             }
         }
         GlassSwitchRow(
-            title = "خودکار (مطابق سیستم)",
+            title = stringResource(R.string.glass_appearance_auto),
             checked = prefs.appearance == GlassAppearanceMode.Automatic,
             onCheckedChange = { on ->
                 onUpdatePrefs {
@@ -450,7 +454,7 @@ fun GlassLookSection(
 ) {
     val c = Glass.colors
 
-    GlassSectionHeader("جنس شیشه (Liquid Glass)")
+    GlassSectionHeader(stringResource(R.string.glass_material_header))
     GlassGroup {
         Row(
             Modifier
@@ -459,20 +463,20 @@ fun GlassLookSection(
                 .padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
         ) {
-            MaterialChoice(GlassMaterial.Clear, "شفاف (Clear)", prefs.material == GlassMaterial.Clear) {
+            MaterialChoice(GlassMaterial.Clear, stringResource(R.string.glass_material_clear), prefs.material == GlassMaterial.Clear) {
                 onUpdatePrefs { it.copy(material = GlassMaterial.Clear) }
             }
-            MaterialChoice(GlassMaterial.Tinted, "مات رنگی (Tinted)", prefs.material == GlassMaterial.Tinted) {
+            MaterialChoice(GlassMaterial.Tinted, stringResource(R.string.glass_material_tinted), prefs.material == GlassMaterial.Tinted) {
                 onUpdatePrefs { it.copy(material = GlassMaterial.Tinted) }
             }
         }
     }
-    GlassFooter("حالت شفاف عبور نور و پس‌زمینه را برجسته‌تر نشان می‌دهد و حالت مات کنتراست خوانایی بالاتری دارد.")
+    GlassFooter(stringResource(R.string.glass_material_footer))
 
     Spacer(Modifier.height(16.dp))
     GlassGroup {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
-            Text("رنگ تاکیدی (Accent)", style = GlassType.body(), color = c.label)
+            Text(stringResource(R.string.glass_accent_label), style = GlassType.body(), color = c.label)
             Spacer(Modifier.height(12.dp))
             FlowRow(
                 Modifier.fillMaxWidth().selectableGroup(),
@@ -500,7 +504,7 @@ fun GlassLookSection(
             }
         }
         GlassListRow(
-            title = "پس‌زمینه پویا",
+            title = stringResource(R.string.glass_wallpaper_label),
             options = GlassWallpaper.entries.map { it to glassWallpaperName(it) },
             selected = prefs.wallpaper,
             enabled = true,
@@ -512,50 +516,50 @@ fun GlassLookSection(
     Spacer(Modifier.height(16.dp))
     GlassGroup {
         GlassSwitchRow(
-            title = "کارت‌ها و لیست‌های شیشه‌ای",
+            title = stringResource(R.string.glass_switch_lists),
             checked = prefs.glassLists,
             enabled = !prefs.reduceTransparency,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(glassLists = v) } },
         )
         GlassSwitchRow(
-            title = "جمع شدن نوار پایین هنگام اسکرول",
+            title = stringResource(R.string.glass_switch_shrink_bar),
             checked = prefs.shrinkTabBar,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(shrinkTabBar = v) } },
         )
         GlassSwitchRow(
-            title = "بازتاب نوری حرکت گوشی",
-            subtitle = "تغییر زاویه انعکاس نور شیشه بر اساس شیب دستگاه",
+            title = stringResource(R.string.glass_switch_motion),
+            subtitle = stringResource(R.string.glass_switch_motion_sub),
             checked = prefs.motionHighlights,
             enabled = !prefs.reduceTransparency,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(motionHighlights = v) } },
         )
         GlassSwitchRow(
-            title = "کاهش شفافیت (خوانایی بالا)",
+            title = stringResource(R.string.glass_switch_reduce_transparency),
             checked = prefs.reduceTransparency,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(reduceTransparency = v) } },
         )
     }
-    GlassFooter("کاهش شفافیت، افکت بلور و انکسار نور را برای مصرف باتری کمتر و کنتراست بیشتر غیرفعال می‌کند.")
+    GlassFooter(stringResource(R.string.glass_transparency_footer))
 
-    GlassSectionHeader("اجزای صفحه ویترین (Home)")
+    GlassSectionHeader(stringResource(R.string.glass_home_components_header))
     GlassGroup {
         GlassSwitchRow(
-            title = "شاخص تراز درآمد و هزینه ماهانه",
+            title = stringResource(R.string.glass_home_gauges),
             checked = prefs.homeGauges,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(homeGauges = v) } },
         )
         GlassSwitchRow(
-            title = "نمودار روند روزانه ماه جاری",
+            title = stringResource(R.string.glass_home_sparklines),
             checked = prefs.homeSparklines,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(homeSparklines = v) } },
         )
         GlassSwitchRow(
-            title = "نوار افقی حساب‌ها و کارت‌ها",
+            title = stringResource(R.string.glass_home_accounts_strip),
             checked = prefs.homeAccountsStrip,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(homeAccountsStrip = v) } },
         )
         GlassSwitchRow(
-            title = "شبکه ابزارهای مالی پیشرفته",
+            title = stringResource(R.string.glass_home_tools_grid),
             checked = prefs.homeToolsGrid,
             onCheckedChange = { v -> onUpdatePrefs { it.copy(homeToolsGrid = v) } },
         )

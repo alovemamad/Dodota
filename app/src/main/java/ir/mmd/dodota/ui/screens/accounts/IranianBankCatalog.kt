@@ -1,5 +1,6 @@
 package ir.mmd.dodota.ui.screens.accounts
 
+import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,14 +53,16 @@ data class IranianBankInfo(
     val primaryColor: Color
         get() = try {
             Color(android.graphics.Color.parseColor(primaryColorHex))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("IranianBankInfo", "Invalid primaryColorHex '$primaryColorHex' for bank $id", e)
             Color(0xFF1E3A8A)
         }
 
     val accentColor: Color
         get() = try {
             Color(android.graphics.Color.parseColor(accentColorHex))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("IranianBankInfo", "Invalid accentColorHex '$accentColorHex' for bank $id", e)
             Color(0xFFF59E0B)
         }
 }
@@ -527,7 +531,7 @@ fun IranianBankLogoBadge(
         ) {
             Image(
                 painter = painterResource(id = logoRes),
-                contentDescription = bankInfo?.persianName ?: "لوگوی بانک",
+                contentDescription = bankInfo?.persianName ?: stringResource(R.string.bank_logo_cd),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
@@ -590,7 +594,7 @@ fun DebitCardShetabBadge(
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = "کارت نقدی",
+            text = stringResource(R.string.bank_debit_card_fa),
             fontSize = 8.5.sp,
             fontWeight = FontWeight.ExtraBold,
             color = textColor.copy(alpha = 0.92f),
@@ -624,17 +628,17 @@ fun IranianBankPickerDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "انتخاب بانک یا موسسه مالی",
+        title = stringResource(R.string.bank_picker_title),
         icon = Icons.Default.AccountBalance,
         accentColor = MaterialTheme.colorScheme.primary,
-        confirmText = "بستن",
-        dismissText = "انصراف",
+        confirmText = stringResource(R.string.common_close),
+        dismissText = stringResource(R.string.common_cancel),
         onConfirm = onDismiss
     ) {
         DodotaTextField(
             value = query,
             onValueChange = { query = it },
-            label = "جستجوی نام بانک (مثال: سپه، ملت، ملی، بلو...)",
+            label = stringResource(R.string.bank_picker_search_placeholder),
             leadingIcon = Icons.Default.Search,
             modifier = Modifier.fillMaxWidth()
         )

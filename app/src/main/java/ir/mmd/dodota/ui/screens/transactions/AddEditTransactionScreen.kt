@@ -31,9 +31,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
@@ -123,9 +125,9 @@ fun AddEditTransactionScreen(
                 }
                 if (savedPath != null) {
                     receiptUriString = savedPath
-                    Toast.makeText(context, "تصویر سند ثبت و ذخیره شد ✅", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.tx_receipt_saved_toast), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "خطا در ذخیره‌سازی تصویر سند", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.tx_receipt_save_err_toast), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -214,11 +216,11 @@ fun AddEditTransactionScreen(
 
     // Item 27: Header strictly shows only the active section's own title
     val screenHeaderTitle = when {
-        existingTransaction?.type == TransactionType.TRANSFER -> "ویرایش انتقال"
-        existingTransaction != null && selectedType == TransactionType.INCOME -> "ویرایش درآمد"
-        existingTransaction != null -> "ویرایش هزینه"
-        selectedType == TransactionType.INCOME -> "ثبت درآمد"
-        else -> "ثبت هزینه‌ها"
+        existingTransaction?.type == TransactionType.TRANSFER -> stringResource(R.string.tx_edit_transfer)
+        existingTransaction != null && selectedType == TransactionType.INCOME -> stringResource(R.string.tx_edit_income)
+        existingTransaction != null -> stringResource(R.string.tx_edit_expense)
+        selectedType == TransactionType.INCOME -> stringResource(R.string.tx_add_income)
+        else -> stringResource(R.string.tx_add_expense)
     }
 
     Scaffold(
@@ -233,7 +235,7 @@ fun AddEditTransactionScreen(
                         IconButton(onClick = { showDeleteConfirmDialog = true }) {
                             Icon(
                                 Icons.Outlined.Delete,
-                                contentDescription = "حذف به سطل زباله",
+                                contentDescription = stringResource(R.string.tx_trash_cd),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -255,9 +257,9 @@ fun AddEditTransactionScreen(
         ) {
             // 1. Category Selection FIRST (Item 23: ابتدا دسته‌بندی انتخاب شود، بعد مبلغ وارد شود)
             DodotaExpandableSelector(
-                label = "دسته‌بندی",
-                selectedTitle = selectedCatObj?.name ?: "انتخاب دسته‌بندی",
-                selectedSubtitle = if (selectedType == TransactionType.EXPENSE) "دسته‌بندی هزینه" else "منبع درآمد",
+                label = stringResource(R.string.tx_category_label),
+                selectedTitle = selectedCatObj?.name ?: stringResource(R.string.tx_category_pick),
+                selectedSubtitle = if (selectedType == TransactionType.EXPENSE) stringResource(R.string.tx_category_sub_expense) else stringResource(R.string.tx_category_sub_income),
                 leadingIcon = {
                     CategoryIconView(
                         iconName = selectedCatObj?.iconName ?: "category",
@@ -312,9 +314,9 @@ fun AddEditTransactionScreen(
             // Item 24: In "سایر درآمدها" or "سایر هزینه‌ها" (or "انتقال به شخص دیگر"), open a description field
             AnimatedVisibility(visible = isOtherOrTransferCategory) {
                 val fieldLabel = when {
-                    selectedCatObj?.name?.contains("انتقال به شخص دیگر") == true -> "توضیحات انتقال (نام شخص یا شماره کارت مقصد)"
-                    selectedType == TransactionType.INCOME -> "توضیحات سایر درآمدها (بنویسید این درآمد چیست)"
-                    else -> "توضیحات سایر هزینه‌ها (بنویسید این هزینه چیست)"
+                    selectedCatObj?.name?.contains("انتقال به شخص دیگر") == true -> stringResource(R.string.tx_other_transfer_desc)
+                    selectedType == TransactionType.INCOME -> stringResource(R.string.tx_other_income_desc)
+                    else -> stringResource(R.string.tx_other_expense_desc)
                 }
                 DodotaTextField(
                     value = otherCategoryDescription,
@@ -333,13 +335,13 @@ fun AddEditTransactionScreen(
                 value = amountText,
                 onValueChange = { amountText = it },
                 currency = userPreferences.currency,
-                label = "مبلغ"
+                label = stringResource(R.string.tx_amount_label)
             )
 
             // Live Graphical Remaining Budget Card when recording an Expense in a Category with a Budget
             AnimatedVisibility(visible = categoryBudget != null) {
                 categoryBudget?.let { budget ->
-                    val catName = selectedCatObj?.name ?: "این دسته‌بندی"
+                    val catName = selectedCatObj?.name ?: stringResource(R.string.tx_budget_fallback_cat)
                     val totalProjected = spentInCategoryBeforeThis + enteredAmount
                     val remaining = budget.monthlyAmount - totalProjected
                     val rawPercent = if (budget.monthlyAmount > 0) {
@@ -378,7 +380,7 @@ fun AddEditTransactionScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "وضعیت بودجه «$catName» در ${PersianDateHelper.PERSIAN_MONTHS[txPersianDate.month - 1]}",
+                                        text = stringResource(R.string.tx_budget_card_title, catName, PersianDateHelper.PERSIAN_MONTHS[txPersianDate.month - 1]),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -389,7 +391,7 @@ fun AddEditTransactionScreen(
                                     color = statusColor.copy(alpha = 0.16f)
                                 ) {
                                     Text(
-                                        text = "${PersianNumberFormatter.formatDigits(rawPercent, userPreferences.currency)}٪ مصرف",
+                                        text = stringResource(R.string.tx_budget_percent_used, PersianNumberFormatter.formatDigits(rawPercent, userPreferences.currency)),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = statusColor,
@@ -420,7 +422,7 @@ fun AddEditTransactionScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = if (remaining >= 0) "باقی‌مانده بودجه (پس از ثبت):" else "میزان عبور از سقف بودجه:",
+                                        text = if (remaining >= 0) stringResource(R.string.tx_budget_remaining_after) else stringResource(R.string.tx_budget_exceeded_by),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -433,7 +435,7 @@ fun AddEditTransactionScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = "سقف تعیین‌شده ماهانه:",
+                                        text = stringResource(R.string.tx_budget_monthly_limit),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -454,10 +456,10 @@ fun AddEditTransactionScreen(
             val selectedAccountObj = activeAccounts.firstOrNull { it.id == selectedAccountId }
                 ?: accounts.firstOrNull { it.id == selectedAccountId }
             DodotaExpandableSelector(
-                label = "حساب یا کارت بانکی",
-                selectedTitle = selectedAccountObj?.name ?: "انتخاب حساب",
+                label = stringResource(R.string.tx_account_label),
+                selectedTitle = selectedAccountObj?.name ?: stringResource(R.string.tx_account_pick),
                 selectedSubtitle = selectedAccountObj?.let {
-                    "موجودی: ${PersianNumberFormatter.formatCurrency(it.balance, userPreferences.currency)}"
+                    stringResource(R.string.debt_account_balance_sub, PersianNumberFormatter.formatCurrency(it.balance, userPreferences.currency))
                 },
                 leadingIcon = {
                     CategoryIconView(
@@ -495,7 +497,7 @@ fun AddEditTransactionScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "موجودی: ${PersianNumberFormatter.formatCurrency(acc.balance, userPreferences.currency)}",
+                                    text = stringResource(R.string.debt_account_balance_sub, PersianNumberFormatter.formatCurrency(acc.balance, userPreferences.currency)),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -544,7 +546,7 @@ fun AddEditTransactionScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "تاریخ ثبت",
+                                text = stringResource(R.string.tx_date_label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -557,7 +559,7 @@ fun AddEditTransactionScreen(
                         }
                     }
                     TextButton(onClick = { showDatePicker = true }) {
-                        Text("تغییر تاریخ")
+                        Text(stringResource(R.string.tx_date_change))
                     }
                 }
             }
@@ -567,8 +569,8 @@ fun AddEditTransactionScreen(
                 DodotaTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = "عنوان یا شرح کوتاه",
-                    placeholder = "مثلاً خرید از فروشگاه، کافه و...",
+                    label = stringResource(R.string.tx_title_label),
+                    placeholder = stringResource(R.string.tx_title_placeholder),
                     leadingIcon = Icons.Default.Subtitles,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -576,8 +578,8 @@ fun AddEditTransactionScreen(
 
             // 6. Item 25 & 26: "ثبت سند" section (renamed from "جزئیات تکمیلی") with persistent receipt image preview
             DodotaExpandableSection(
-                title = "ثبت سند",
-                subtitle = if (!receiptUriString.isNullOrBlank()) "تصویر سند پیوست شده است ✅" else null,
+                title = stringResource(R.string.tx_receipt_section_title),
+                subtitle = if (!receiptUriString.isNullOrBlank()) stringResource(R.string.tx_receipt_attached_sub) else null,
                 icon = Icons.Default.Receipt,
                 initiallyExpanded = !receiptUriString.isNullOrBlank() || note.isNotBlank() || tags.isNotBlank()
             ) {
@@ -612,7 +614,7 @@ fun AddEditTransactionScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = if (receiptBitmap != null) "تصویر سند / رسید ثبت شده" else "انتخاب عکس رسید یا سند از گالری",
+                                        text = if (receiptBitmap != null) stringResource(R.string.tx_receipt_has_img) else stringResource(R.string.tx_receipt_pick_prompt),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -628,7 +630,7 @@ fun AddEditTransactionScreen(
                                     ) {
                                         Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (receiptBitmap != null) "تغییر عکس" else "انتخاب عکس")
+                                        Text(if (receiptBitmap != null) stringResource(R.string.tx_receipt_change_btn) else stringResource(R.string.tx_receipt_pick_btn))
                                     }
                                     if (!receiptUriString.isNullOrBlank()) {
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -640,7 +642,7 @@ fun AddEditTransactionScreen(
                                         ) {
                                             Icon(
                                                 Icons.Default.DeleteOutline,
-                                                contentDescription = "حذف عکس رسید",
+                                                contentDescription = stringResource(R.string.tx_receipt_delete_cd),
                                                 tint = MaterialTheme.colorScheme.error
                                             )
                                         }
@@ -660,7 +662,7 @@ fun AddEditTransactionScreen(
                                 ) {
                                     Image(
                                         bitmap = bmp.asImageBitmap(),
-                                        contentDescription = "تصویر رسید",
+                                        contentDescription = stringResource(R.string.tx_receipt_img_cd),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -681,7 +683,7 @@ fun AddEditTransactionScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "بزرگ‌نمایی سند",
+                                                text = stringResource(R.string.tx_receipt_zoom),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color.White,
                                                 fontWeight = FontWeight.Bold
@@ -696,7 +698,7 @@ fun AddEditTransactionScreen(
                     DodotaTextField(
                         value = note,
                         onValueChange = { note = it },
-                        label = "یادداشت و توضیحات سند",
+                        label = stringResource(R.string.tx_note_label),
                         leadingIcon = Icons.Default.Notes,
                         singleLine = false,
                         minLines = 2,
@@ -707,7 +709,7 @@ fun AddEditTransactionScreen(
                     DodotaTextField(
                         value = tags,
                         onValueChange = { tags = it },
-                        label = "برچسب‌ها (با ویرگول جدا کنید)",
+                        label = stringResource(R.string.tx_tags_label),
                         leadingIcon = Icons.Default.Label,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -721,7 +723,7 @@ fun AddEditTransactionScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "سنجاق کردن (پین) در بالای فهرست",
+                            text = stringResource(R.string.tx_pin_top_label),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -740,18 +742,18 @@ fun AddEditTransactionScreen(
                 onClick = {
                     val amount = PersianNumberFormatter.parseAmount(amountText)
                     if (amount <= 0) {
-                        Toast.makeText(context, "لطفاً مبلغ معتبر وارد کنید", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     val accId = selectedAccountId
                     if (accId == null) {
-                        Toast.makeText(context, "لطفاً حساب مورد نظر را انتخاب کنید", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.tx_err_pick_account), Toast.LENGTH_SHORT).show()
                         return@Button
                     }
 
                     coroutineScope.launch {
                         val finalCategory = categories.firstOrNull { it.id == selectedCategoryId }
-                        val defaultTitle = finalCategory?.name ?: "تراکنش"
+                        val defaultTitle = finalCategory?.name ?: context.getString(R.string.tx_default_title)
                         val resolvedTitle = if (isOtherOrTransferCategory) {
                             otherCategoryDescription.trim().ifBlank { defaultTitle }
                         } else {
@@ -804,17 +806,27 @@ fun AddEditTransactionScreen(
                             } else 0
 
                             if (newPercent >= categoryBudget.warningThresholdPercent) {
-                                val catTitle = finalCategory?.name ?: "دسته‌بندی"
+                                val catTitle = finalCategory?.name ?: context.getString(R.string.tx_budget_fallback_cat)
                                 val remainingAfter = categoryBudget.monthlyAmount - totalSpentNow
                                 val alertTitle = if (totalSpentNow > categoryBudget.monthlyAmount) {
-                                    "⚠️ عبور از سقف بودجه «$catTitle»!"
+                                    context.getString(R.string.tx_budget_alert_over_title, catTitle)
                                 } else {
-                                    "⚠️ هشدار مصرف بودجه «$catTitle» (${PersianNumberFormatter.formatDigits(newPercent, userPreferences.currency)}٪)"
+                                    context.getString(R.string.tx_budget_alert_warn_title, catTitle, PersianNumberFormatter.formatDigits(newPercent, userPreferences.currency))
                                 }
                                 val alertBody = if (remainingAfter >= 0) {
-                                    "مصرف شما در دسته «$catTitle» به ${PersianNumberFormatter.formatDigits(newPercent, userPreferences.currency)}٪ رسید. باقی‌مانده بودجه: ${PersianNumberFormatter.formatCurrency(remainingAfter, userPreferences.currency)}"
+                                    context.getString(
+                                        R.string.tx_budget_alert_warn_body,
+                                        catTitle,
+                                        PersianNumberFormatter.formatDigits(newPercent, userPreferences.currency),
+                                        PersianNumberFormatter.formatCurrency(remainingAfter, userPreferences.currency)
+                                    )
                                 } else {
-                                    "مصرف شما در دسته «$catTitle» به ${PersianNumberFormatter.formatDigits(newPercent, userPreferences.currency)}٪ رسید و به مبلغ ${PersianNumberFormatter.formatCurrency(kotlin.math.abs(remainingAfter), userPreferences.currency)} از سقف بودجه رد شد!"
+                                    context.getString(
+                                        R.string.tx_budget_alert_over_body,
+                                        catTitle,
+                                        PersianNumberFormatter.formatDigits(newPercent, userPreferences.currency),
+                                        PersianNumberFormatter.formatCurrency(kotlin.math.abs(remainingAfter), userPreferences.currency)
+                                    )
                                 }
 
                                 NotificationHelper.showFinancialNotification(
@@ -825,10 +837,10 @@ fun AddEditTransactionScreen(
                                 )
                                 Toast.makeText(context, "$alertTitle\n$alertBody", Toast.LENGTH_LONG).show()
                             } else {
-                                Toast.makeText(context, "با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.tx_saved_toast), Toast.LENGTH_SHORT).show()
                             }
                         } else {
-                            Toast.makeText(context, "با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.tx_saved_toast), Toast.LENGTH_SHORT).show()
                         }
 
                         onBack()
@@ -841,7 +853,7 @@ fun AddEditTransactionScreen(
                     .testTag("save_transaction_button")
             ) {
                 Text(
-                    text = if (existingTransaction != null) "ذخیره تغییرات" else screenHeaderTitle,
+                    text = if (existingTransaction != null) stringResource(R.string.common_save_changes) else screenHeaderTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(vertical = 6.dp)
@@ -864,14 +876,14 @@ fun AddEditTransactionScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "پیش‌نمایش تصویر سند",
+                        text = stringResource(R.string.tx_receipt_preview_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Image(
                         bitmap = receiptBitmap!!.asImageBitmap(),
-                        contentDescription = "تصویر کامل سند",
+                        contentDescription = stringResource(R.string.tx_receipt_preview_cd),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -884,7 +896,7 @@ fun AddEditTransactionScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("بستن")
+                        Text(stringResource(R.string.common_close))
                     }
                 }
             }
@@ -905,25 +917,25 @@ fun AddEditTransactionScreen(
     if (showDeleteConfirmDialog && existingTransaction != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
-            title = { Text("انتقال به سطل زباله") },
-            text = { Text("آیا مایلید این مورد به سطل زباله منتقل شود؟ (اثر آن از موجودی حساب برگردانده می‌شود)") },
+            title = { Text(stringResource(R.string.tx_trash_dialog_title)) },
+            text = { Text(stringResource(R.string.tx_trash_dialog_desc)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         coroutineScope.launch {
                             repository.moveToTrash(existingTransaction!!)
-                            Toast.makeText(context, "به سطل زباله منتقل شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.tx_trash_moved_toast), Toast.LENGTH_SHORT).show()
                             showDeleteConfirmDialog = false
                             onBack()
                         }
                     }
                 ) {
-                    Text("انتقال به زباله‌دان", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.tx_trash_confirm_btn), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )

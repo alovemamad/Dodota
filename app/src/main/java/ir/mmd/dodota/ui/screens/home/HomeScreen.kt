@@ -26,9 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.CategoryIconView
@@ -187,7 +189,7 @@ fun HomeScreen(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "دودوتا",
+                                text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.primary
@@ -234,7 +236,7 @@ fun HomeScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Default.CalendarMonth,
-                                    contentDescription = "تقویم مالی",
+                                    contentDescription = stringResource(R.string.home_calendar_cd),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -333,7 +335,7 @@ fun HomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "موجودی کل حساب‌ها",
+                                        text = stringResource(R.string.home_total_balance_label),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = Color.White.copy(alpha = 0.9f)
                                     )
@@ -348,7 +350,10 @@ fun HomeScreen(
                                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
                                     ) {
                                         Text(
-                                            text = "${PersianNumberFormatter.formatDigits(activeAccounts.size)} حساب فعال",
+                                            text = stringResource(
+                                                R.string.home_active_accounts_count,
+                                                PersianNumberFormatter.formatDigits(activeAccounts.size, userPreferences.currency)
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
@@ -364,7 +369,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             imageVector = if (isBalanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                            contentDescription = "نمایش/مخفی‌سازی موجودی",
+                                            contentDescription = stringResource(R.string.home_toggle_balance_cd),
                                             tint = Color.White,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -387,8 +392,11 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = if (isBalanceVisible) {
-                                        "خالص دارایی و ثروت کل: ${PersianNumberFormatter.formatCurrency(netWorth, userPreferences.currency)}"
-                                    } else "خالص دارایی و ثروت کل: ••••••••",
+                                        stringResource(
+                                            R.string.home_net_worth_value,
+                                            PersianNumberFormatter.formatCurrency(netWorth, userPreferences.currency)
+                                        )
+                                    } else stringResource(R.string.home_net_worth_hidden),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White.copy(alpha = 0.78f)
                                 )
@@ -430,7 +438,7 @@ fun HomeScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Column {
                                             Text(
-                                                text = "درآمد این ماه",
+                                                text = stringResource(R.string.home_month_income),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color.White.copy(alpha = 0.78f)
                                             )
@@ -475,7 +483,7 @@ fun HomeScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Column {
                                             Text(
-                                                text = "هزینه این ماه",
+                                                text = stringResource(R.string.home_month_expense),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color.White.copy(alpha = 0.78f)
                                             )
@@ -521,28 +529,28 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Quick Action Glass Buttons (3 balanced cards: ثبت درآمد، ثبت هزینه، کارت‌ها)
+            // 3. Quick Action Glass Buttons
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickActionButton(
-                        title = "ثبت درآمد",
+                        title = stringResource(R.string.home_quick_income),
                         icon = Icons.Default.AddCard,
                         color = IncomeGreen,
                         onClick = { onNavigateToAddTransaction("INCOME") },
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionButton(
-                        title = "ثبت هزینه",
+                        title = stringResource(R.string.home_quick_expense),
                         icon = Icons.Default.LocalMall,
                         color = ExpenseRed,
                         onClick = { onNavigateToAddTransaction("EXPENSE") },
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionButton(
-                        title = "کارت‌ها",
+                        title = stringResource(R.string.home_quick_cards),
                         icon = Icons.Default.CreditCard,
                         color = MaterialTheme.colorScheme.primary,
                         onClick = onNavigateToCardsManager,
@@ -559,12 +567,12 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "حساب‌ها و کارت‌های من",
+                        text = stringResource(R.string.home_my_accounts),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
                     TextButton(onClick = onNavigateToAccounts) {
-                        Text("مدیریت حساب‌ها", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.home_manage_accounts), fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -579,7 +587,7 @@ fun HomeScreen(
                         ) {
                             Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text("افزودن حساب جدید")
+                            Text(stringResource(R.string.home_add_account))
                         }
                     }
                 } else {
@@ -624,7 +632,7 @@ fun HomeScreen(
                                             )
                                         }
                                         Text(
-                                            text = account.type.title,
+                                            text = stringResource(account.type.titleRes),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
@@ -666,7 +674,7 @@ fun HomeScreen(
                 val primaryTone = MaterialTheme.colorScheme.primary
                 val secondaryTone = MaterialTheme.colorScheme.secondary
                 DodotaExpandableSection(
-                    title = "ابزارهای پیشرفته مالی",
+                    title = stringResource(R.string.home_tools_section),
                     subtitle = null,
                     icon = Icons.Default.DashboardCustomize,
                     initiallyExpanded = true
@@ -680,14 +688,14 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             ToolChip(
-                                title = "اقساط",
+                                title = stringResource(R.string.tool_installments_short),
                                 icon = Icons.Default.EventRepeat,
                                 color = primaryTone,
                                 onClick = onNavigateToInstallments,
                                 modifier = Modifier.weight(1f)
                             )
                             ToolChip(
-                                title = "چک‌ها",
+                                title = stringResource(R.string.tool_checks_short),
                                 icon = Icons.Default.FactCheck,
                                 color = secondaryTone,
                                 onClick = onNavigateToChecks,
@@ -699,14 +707,14 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             ToolChip(
-                                title = "اهداف",
+                                title = stringResource(R.string.tool_goals_short),
                                 icon = Icons.Default.Savings,
                                 color = primaryTone,
                                 onClick = onNavigateToGoals,
                                 modifier = Modifier.weight(1f)
                             )
                             ToolChip(
-                                title = "چک‌لیست",
+                                title = stringResource(R.string.tool_checklists_short),
                                 icon = Icons.Default.Checklist,
                                 color = secondaryTone,
                                 onClick = onNavigateToChecklists,
@@ -718,14 +726,14 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             ToolChip(
-                                title = "بودجه‌بندی",
+                                title = stringResource(R.string.tool_budgets_short),
                                 icon = Icons.Default.PieChart,
                                 color = primaryTone,
                                 onClick = onNavigateToBudgets,
                                 modifier = Modifier.weight(1f)
                             )
                             ToolChip(
-                                title = "دارایی و ثروت",
+                                title = stringResource(R.string.tool_assets_short),
                                 icon = Icons.Default.Diamond,
                                 color = secondaryTone,
                                 onClick = onNavigateToAssets,
@@ -737,14 +745,14 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             ToolChip(
-                                title = "یادآورها",
+                                title = stringResource(R.string.tool_reminders_short),
                                 icon = Icons.Default.NotificationsActive,
                                 color = primaryTone,
                                 onClick = onNavigateToReminders,
                                 modifier = Modifier.weight(1f)
                             )
                             ToolChip(
-                                title = "باحساب",
+                                title = stringResource(R.string.tool_bahesab_short),
                                 icon = Icons.Default.Calculate,
                                 color = secondaryTone,
                                 onClick = onNavigateToBahesab,
@@ -757,7 +765,7 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 ToolChip(
-                                    title = "چندروز؟",
+                                    title = stringResource(R.string.tool_chandrooz_short),
                                     icon = Icons.Default.DateRange,
                                     color = primaryTone,
                                     onClick = onNavigateToChandRooz,
@@ -773,21 +781,21 @@ fun HomeScreen(
     }
 
     if (showPrintDialog) {
-        val homeSubSections = remember {
+        val homeSubSections = remember(context) {
             listOf(
-                PrintableSubSection("accounts", "حساب‌ها و موجودی‌ها", "لیست حساب‌ها، شماره کارت و مانده"),
-                PrintableSubSection("transactions", "تراکنش‌ها", "درآمد، هزینه و انتقال‌های بازه انتخابی"),
-                PrintableSubSection("debts", "بدهی‌ها و طلب‌ها", "وضعیت تسویه و سررسید", defaultSelected = false),
-                PrintableSubSection("checks", "چک‌ها", "چک‌های دریافتی و پرداختی", defaultSelected = false),
-                PrintableSubSection("installments", "اقساط و وام‌ها", "اقساط بازه و وضعیت طرح‌ها", defaultSelected = false),
-                PrintableSubSection("budgets", "بودجه‌بندی ماه جاری", "مقایسه سقف بودجه و مصرف", defaultSelected = false),
-                PrintableSubSection("goals", "اهداف مالی", "پیشرفت پس‌انداز اهداف", defaultSelected = false),
-                PrintableSubSection("assets", "دارایی‌ها و ارزش خالص", "اموال و سرمایه‌ها", defaultSelected = false),
-                PrintableSubSection("chandrooz", "چندروز؟ (رویدادها)", "ماموریت، مرخصی، استعلاجی، بانک", defaultSelected = false)
+                PrintableSubSection("accounts", context.getString(R.string.home_print_sec_accounts), context.getString(R.string.home_print_sec_accounts_sub)),
+                PrintableSubSection("transactions", context.getString(R.string.home_print_sec_transactions), context.getString(R.string.home_print_sec_transactions_sub)),
+                PrintableSubSection("debts", context.getString(R.string.home_print_sec_debts), context.getString(R.string.home_print_sec_debts_sub), defaultSelected = false),
+                PrintableSubSection("checks", context.getString(R.string.home_print_sec_checks), context.getString(R.string.home_print_sec_checks_sub), defaultSelected = false),
+                PrintableSubSection("installments", context.getString(R.string.home_print_sec_installments), context.getString(R.string.home_print_sec_installments_sub), defaultSelected = false),
+                PrintableSubSection("budgets", context.getString(R.string.home_print_sec_budgets), context.getString(R.string.home_print_sec_budgets_sub), defaultSelected = false),
+                PrintableSubSection("goals", context.getString(R.string.home_print_sec_goals), context.getString(R.string.home_print_sec_goals_sub), defaultSelected = false),
+                PrintableSubSection("assets", context.getString(R.string.home_print_sec_assets), context.getString(R.string.home_print_sec_assets_sub), defaultSelected = false),
+                PrintableSubSection("chandrooz", context.getString(R.string.home_print_sec_chandrooz), context.getString(R.string.home_print_sec_chandrooz_sub), defaultSelected = false)
             )
         }
         DodotaPrintDialog(
-            sectionTitle = "گزارش جامع مالی",
+            sectionTitle = stringResource(R.string.home_print_title),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = PrintDatePreset.THIS_MONTH,
@@ -810,6 +818,7 @@ fun HomeScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildHomeMasterDocument(
+                    context = context,
                     payload = payload,
                     accounts = accounts,
                     transactions = allTransactions,

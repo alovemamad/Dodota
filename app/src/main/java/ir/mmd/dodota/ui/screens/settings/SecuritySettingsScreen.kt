@@ -15,10 +15,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.components.DodotaTextField
@@ -27,7 +30,9 @@ import ir.mmd.dodota.ui.components.FeatureToggleCard
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SecuritySettingsScreen(
@@ -46,7 +51,7 @@ fun SecuritySettingsScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = "امنیت و قفل برنامه",
+                title = stringResource(R.string.sec_title),
                 onBackClick = onBack
             )
         }
@@ -63,8 +68,16 @@ fun SecuritySettingsScreen(
             item {
                 FeatureToggleCard(
                     icon = Icons.Default.Lock,
-                    title = "فعال‌سازی قفل ورود (PIN)",
-                    description = if (userPreferences.isPinEnabled) PersianNumberFormatter.formatDigits("رمز 4 تا 6 رقمی فعال است", userPreferences.currency) else "برای ورود به برنامه نیاز به رمز است",
+                    title = stringResource(R.string.sec_enable_pin_title),
+                    description = if (userPreferences.isPinEnabled) {
+                        stringResource(
+                            R.string.sec_pin_active_desc,
+                            PersianNumberFormatter.formatDigits(4, userPreferences.currency),
+                            PersianNumberFormatter.formatDigits(6, userPreferences.currency)
+                        )
+                    } else {
+                        stringResource(R.string.sec_pin_inactive_desc)
+                    },
                     isChecked = userPreferences.isPinEnabled,
                     onCheckedChange = { enabled ->
                         if (enabled) {
@@ -72,7 +85,7 @@ fun SecuritySettingsScreen(
                         } else {
                             coroutineScope.launch {
                                 preferencesRepo.disablePin()
-                                Toast.makeText(context, "قفل برنامه غیرفعال شد", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.sec_pin_disabled_toast), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -83,8 +96,8 @@ fun SecuritySettingsScreen(
                 item {
                     FeatureToggleCard(
                         icon = Icons.Default.Fingerprint,
-                        title = "ورود با اثر انگشت / بیومتریک",
-                        description = "باز کردن سریع برنامه بدون نیاز به تایپ پین",
+                        title = stringResource(R.string.sec_bio_title),
+                        description = stringResource(R.string.sec_bio_desc),
                         isChecked = userPreferences.isBiometricEnabled,
                         onCheckedChange = { enabled ->
                             coroutineScope.launch {
@@ -103,13 +116,13 @@ fun SecuritySettingsScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "مدیریت رمز و کد بازیابی",
+                                text = stringResource(R.string.sec_manage_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "می‌توانید پین ورود جدید تنظیم کرده یا کد بازیابی اضطراری را ذخیره و کپی کنید.",
+                                text = stringResource(R.string.sec_manage_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
@@ -121,24 +134,30 @@ fun SecuritySettingsScreen(
                                 Button(
                                     onClick = { showSetPinDialog = true },
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("security_change_pin_button")
                                 ) {
-                                    Text("تغییر PIN")
+                                    Text(stringResource(R.string.sec_change_pin_btn))
                                 }
 
-                                if (userPreferences.recoveryCode.isNotEmpty()) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                            val clip = android.content.ClipData.newPlainText("Recovery Code", userPreferences.recoveryCode)
-                                            clipboard.setPrimaryClip(clip)
-                                            Toast.makeText(context, "کد بازیابی کپی شد: ${userPreferences.recoveryCode}", Toast.LENGTH_SHORT).show()
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("کپی کد بازیابی")
-                                    }
+                                OutlinedButton(
+                                    onClick = {
+                                        val newCode = SecurityHelper.generateRecoveryCode()
+                                        coroutineScope.launch {
+                                            val hashed = withContext(Dispatchers.Default) {
+                                                SecurityHelper.hashRecoveryCode(newCode)
+                                            }
+                                            preferencesRepo.updateRecoveryCode(hashed)
+                                            generatedRecoveryCode = newCode
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("security_regenerate_recovery_button")
+                                ) {
+                                    Text(stringResource(R.string.sec_new_recovery_btn))
                                 }
                             }
                         }
@@ -151,10 +170,20 @@ fun SecuritySettingsScreen(
     if (showSetPinDialog) {
         var pinInput by remember { mutableStateOf("") }
         var confirmPinInput by remember { mutableStateOf("") }
+        var isSaving by remember { mutableStateOf(false) }
 
         AlertDialog(
-            onDismissRequest = { showSetPinDialog = false },
-            title = { Text(PersianNumberFormatter.formatDigits("تعیین رمز 4 تا 6 رقمی", userPreferences.currency), fontWeight = FontWeight.Bold) },
+            onDismissRequest = { if (!isSaving) showSetPinDialog = false },
+            title = {
+                Text(
+                    stringResource(
+                        R.string.sec_dialog_set_pin_title,
+                        PersianNumberFormatter.formatDigits(4, userPreferences.currency),
+                        PersianNumberFormatter.formatDigits(6, userPreferences.currency)
+                    ),
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -163,7 +192,7 @@ fun SecuritySettingsScreen(
                     DodotaTextField(
                         value = pinInput,
                         onValueChange = { if (it.length <= 6) pinInput = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() } },
-                        label = "رمز عبور جدید",
+                        label = stringResource(R.string.sec_pin_new_label),
                         leadingIcon = Icons.Default.Lock,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
@@ -172,7 +201,7 @@ fun SecuritySettingsScreen(
                     DodotaTextField(
                         value = confirmPinInput,
                         onValueChange = { if (it.length <= 6) confirmPinInput = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() } },
-                        label = "تکرار رمز عبور",
+                        label = stringResource(R.string.sec_pin_confirm_label),
                         leadingIcon = Icons.Default.VpnKey,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
@@ -182,30 +211,42 @@ fun SecuritySettingsScreen(
             },
             confirmButton = {
                 Button(
+                    enabled = !isSaving,
                     onClick = {
                         if (pinInput.length < 4) {
-                            Toast.makeText(context, PersianNumberFormatter.formatDigits("رمز باید حداقل 4 رقم باشد", userPreferences.currency), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    R.string.sec_err_pin_short,
+                                    PersianNumberFormatter.formatDigits(4, userPreferences.currency)
+                                ),
+                                Toast.LENGTH_SHORT
+                            ).show()
                             return@Button
                         }
                         if (pinInput != confirmPinInput) {
-                            Toast.makeText(context, "رمز و تکرار آن یکسان نیستند", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.sec_err_pin_mismatch), Toast.LENGTH_SHORT).show()
                             return@Button
                         }
 
                         val recoveryCode = SecurityHelper.generateRecoveryCode()
+                        isSaving = true
                         coroutineScope.launch {
-                            preferencesRepo.setPin(pinInput, recoveryCode)
+                            withContext(Dispatchers.Default) {
+                                preferencesRepo.setPin(pinInput, recoveryCode)
+                            }
                             generatedRecoveryCode = recoveryCode
+                            isSaving = false
                             showSetPinDialog = false
                         }
                     }
                 ) {
-                    Text("تأیید و فعال‌سازی")
+                    Text(stringResource(R.string.sec_confirm_pin_btn))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSetPinDialog = false }) {
-                    Text("انصراف")
+                TextButton(enabled = !isSaving, onClick = { showSetPinDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -214,11 +255,11 @@ fun SecuritySettingsScreen(
     if (generatedRecoveryCode != null) {
         AlertDialog(
             onDismissRequest = { generatedRecoveryCode = null },
-            title = { Text("کد بازیابی اضطراری شما") },
+            title = { Text(stringResource(R.string.sec_recovery_dialog_title)) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "این کد را در جای امنی یادداشت کنید. در صورت فراموشی پین، تنها راه ورود استفاده از این کد خواهد بود:",
+                        text = stringResource(R.string.sec_recovery_dialog_desc),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -242,18 +283,18 @@ fun SecuritySettingsScreen(
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             val clip = android.content.ClipData.newPlainText("Recovery Code", generatedRecoveryCode)
                             clipboard.setPrimaryClip(clip)
-                            Toast.makeText(context, "کد بازیابی با موفقیت کپی شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.sec_recovery_copied_toast), Toast.LENGTH_SHORT).show()
                         },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("کپی کردن کد بازیابی")
+                        Text(stringResource(R.string.sec_recovery_copy_btn))
                     }
                 }
             },
             confirmButton = {
                 Button(onClick = { generatedRecoveryCode = null }) {
-                    Text("کد را یادداشت کردم")
+                    Text(stringResource(R.string.sec_recovery_done_btn))
                 }
             }
         )

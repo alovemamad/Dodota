@@ -3,6 +3,7 @@ package ir.mmd.dodota.ui.screens.reminders
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,7 +35,10 @@ import ir.mmd.dodota.ui.components.*
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.util.AlarmHelper
+import ir.mmd.dodota.util.AlarmScheduleResult
 import ir.mmd.dodota.util.AlarmSoundManager
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
@@ -57,6 +61,7 @@ fun RemindersScreen(
     var reminderToEdit by remember { mutableStateOf<ReminderEntity?>(null) }
     var reminderToDelete by remember { mutableStateOf<ReminderEntity?>(null) }
     var showPrintDialog by remember { mutableStateOf(false) }
+    var showExactAlarmDialog by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -69,7 +74,7 @@ fun RemindersScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (!granted) {
-            Toast.makeText(context, "برای پخش آلارم و هشدارها، لطفاً مجوز اعلان را در تنظیمات فعال نمایید", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.reminders_notif_perm_toast), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -78,7 +83,9 @@ fun RemindersScreen(
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 try {
                     notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w("RemindersScreen", "Failed launching POST_NOTIFICATIONS permission prompt", e)
+                }
             }
         }
     }
@@ -88,7 +95,7 @@ fun RemindersScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "مرکز یادآورها و آلارم سررسید",
+                title = stringResource(R.string.reminders_screen_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -105,7 +112,7 @@ fun RemindersScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "افزودن یادآور")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.reminders_add_cd))
             }
         }
     ) { paddingValues ->
@@ -143,7 +150,7 @@ fun RemindersScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "در حال پخش زنگ هشدار!",
+                                    stringResource(R.string.reminders_ringing_title),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
@@ -165,7 +172,7 @@ fun RemindersScreen(
                             ) {
                                 Icon(Icons.Default.AlarmOff, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("قطع زنگ")
+                                Text(stringResource(R.string.reminders_stop_alarm))
                             }
                         }
                     }
@@ -175,9 +182,12 @@ fun RemindersScreen(
             // Collapsible Category Filter for Reminders
             item {
                 DodotaExpandableSelector(
-                    label = "فیلتر دسته‌بندی یادآورها",
-                    selectedTitle = selectedTypeFilter?.title ?: "همه یادآورها (چک، قسط و بدهی)",
-                    selectedSubtitle = "${PersianNumberFormatter.formatDigits(filteredReminders.size, userPreferences.currency)} یادآور ثبت‌شده",
+                    label = stringResource(R.string.reminders_filter_label),
+                    selectedTitle = selectedTypeFilter?.let { stringResource(it.titleRes) } ?: stringResource(R.string.reminders_filter_all_long),
+                    selectedSubtitle = stringResource(
+                        R.string.reminders_count,
+                        PersianNumberFormatter.formatDigits(filteredReminders.size, userPreferences.currency)
+                    ),
                     leadingIcon = {
                         Icon(
                             Icons.Default.FilterList,
@@ -196,7 +206,7 @@ fun RemindersScreen(
                                 closeSelector()
                             }
                     ) {
-                        Text("همه یادآورها", modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.reminders_filter_all), modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
                     }
                     ReminderTargetType.values().filter { it != ReminderTargetType.RECURRING }.forEach { type ->
                         Surface(
@@ -209,7 +219,7 @@ fun RemindersScreen(
                                     closeSelector()
                                 }
                         ) {
-                            Text(type.title, modifier = Modifier.padding(10.dp))
+                            Text(stringResource(type.titleRes), modifier = Modifier.padding(10.dp))
                         }
                     }
                 }
@@ -218,7 +228,7 @@ fun RemindersScreen(
             if (filteredReminders.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "یادآوری در این بخش وجود ندارد",
+                        title = stringResource(R.string.reminders_empty_title),
                         description = "",
                         icon = Icons.Outlined.Notifications
                     )
@@ -245,7 +255,7 @@ fun RemindersScreen(
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
                                     ) {
                                         Text(
-                                            text = reminder.targetType.title,
+                                            text = stringResource(reminder.targetType.titleRes),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
@@ -258,8 +268,11 @@ fun RemindersScreen(
                                         color = IncomeGreen.copy(alpha = 0.15f)
                                     ) {
                                         Text(
-                                            text = if (reminder.reminderOffsetDays == 0) "همان روز سررسید"
-                                            else "${PersianNumberFormatter.formatDigits(reminder.reminderOffsetDays, userPreferences.currency)} روز قبل از سررسید",
+                                            text = if (reminder.reminderOffsetDays == 0) stringResource(R.string.reminders_same_day)
+                                            else stringResource(
+                                                R.string.reminders_days_before,
+                                                PersianNumberFormatter.formatDigits(reminder.reminderOffsetDays, userPreferences.currency)
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = IncomeGreen,
@@ -288,7 +301,11 @@ fun RemindersScreen(
                                     userPreferences.currency
                                 )
                                 Text(
-                                    text = "زمان زنگ هشدار: ${PersianDateHelper.formatToPersianDate(reminder.dueDateTimeMillis)} • ساعت $timeStr",
+                                    text = stringResource(
+                                        R.string.reminders_alarm_time,
+                                        PersianDateHelper.formatToPersianDate(reminder.dueDateTimeMillis),
+                                        timeStr
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
@@ -302,12 +319,12 @@ fun RemindersScreen(
                                             coroutineScope.launch {
                                                 repository.updateReminder(reminder.copy(isCompleted = true))
                                                 AlarmHelper.cancelAlarm(context, reminder.id)
-                                                Toast.makeText(context, "یادآور انجام شد", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.reminders_completed_toast), Toast.LENGTH_SHORT).show()
                                             }
                                         },
                                         modifier = Modifier.size(36.dp)
                                     ) {
-                                        Icon(Icons.Default.Check, contentDescription = "تکمیل", tint = IncomeGreen, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Check, contentDescription = stringResource(R.string.common_complete), tint = IncomeGreen, modifier = Modifier.size(18.dp))
                                     }
                                     Spacer(modifier = Modifier.width(4.dp))
                                 }
@@ -316,14 +333,14 @@ fun RemindersScreen(
                                     onClick = { reminderToEdit = reminder },
                                     modifier = Modifier.size(36.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "ویرایش", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.common_edit), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
 
                                 IconButton(
                                     onClick = { reminderToDelete = reminder },
                                     modifier = Modifier.size(36.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.common_delete), tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -348,14 +365,26 @@ fun RemindersScreen(
                             isEnabled = true
                         )
                     )
-                    AlarmHelper.scheduleExactAlarm(
+                    val scheduleResult = AlarmHelper.scheduleExactAlarm(
                         context = context,
                         reminderId = id,
                         title = title,
-                        description = desc.ifEmpty { "موعد ${targetType.title} فرا رسیده است." },
+                        description = desc.ifEmpty { context.getString(R.string.reminders_due_fallback_desc, context.getString(targetType.titleRes)) },
                         triggerAtMillis = triggerDateMillis
                     )
-                    Toast.makeText(context, "یادآور و آلارم با موفقیت تنظیم شد", Toast.LENGTH_SHORT).show()
+                    when (scheduleResult) {
+                        is AlarmScheduleResult.Success -> {
+                            Toast.makeText(context, context.getString(R.string.reminders_saved_toast), Toast.LENGTH_SHORT).show()
+                        }
+                        is AlarmScheduleResult.ExactAlarmPermissionMissing -> {
+                            showExactAlarmDialog = true
+                            Toast.makeText(context, context.getString(R.string.reminders_saved_exact_missing_toast), Toast.LENGTH_LONG).show()
+                        }
+                        is AlarmScheduleResult.Error -> {
+                            Log.e("RemindersScreen", "Alarm schedule failed: ${scheduleResult.reason}", scheduleResult.throwable)
+                            Toast.makeText(context, context.getString(R.string.reminders_saved_alarm_err_toast), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     showAddDialog = false
                 }
             }
@@ -373,47 +402,66 @@ fun RemindersScreen(
                         description = desc,
                         targetType = targetType,
                         dueDateTimeMillis = triggerDateMillis,
-                        reminderOffsetDays = offsetDays
+                        reminderOffsetDays = offsetDays,
+                        snoozedUntilMillis = null
                     )
                     repository.updateReminder(updated)
                     AlarmHelper.cancelAlarm(context, rem.id)
-                    AlarmHelper.scheduleExactAlarm(
+                    val scheduleResult = AlarmHelper.scheduleExactAlarm(
                         context = context,
                         reminderId = rem.id,
                         title = title,
-                        description = desc.ifEmpty { "موعد ${targetType.title} فرا رسیده است." },
+                        description = desc.ifEmpty { context.getString(R.string.reminders_due_fallback_desc, context.getString(targetType.titleRes)) },
                         triggerAtMillis = triggerDateMillis
                     )
-                    Toast.makeText(context, "یادآور بروزرسانی شد", Toast.LENGTH_SHORT).show()
+                    when (scheduleResult) {
+                        is AlarmScheduleResult.Success -> {
+                            Toast.makeText(context, context.getString(R.string.reminders_updated_toast), Toast.LENGTH_SHORT).show()
+                        }
+                        is AlarmScheduleResult.ExactAlarmPermissionMissing -> {
+                            showExactAlarmDialog = true
+                        }
+                        is AlarmScheduleResult.Error -> {
+                            Log.e("RemindersScreen", "Alarm reschedule failed: ${scheduleResult.reason}", scheduleResult.throwable)
+                            Toast.makeText(context, context.getString(R.string.reminders_reschedule_err_toast), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     reminderToEdit = null
                 }
             }
         )
     }
 
+    if (showExactAlarmDialog) {
+        ExactAlarmPermissionDialog(
+            onOpenSettings = { AlarmHelper.openExactAlarmSettings(context) },
+            onDismiss = { showExactAlarmDialog = false }
+        )
+    }
+
     reminderToDelete?.let { rem ->
         AlertDialog(
             onDismissRequest = { reminderToDelete = null },
-            title = { Text("حذف یادآور") },
-            text = { Text("آیا از حذف یادآور «${rem.title}» اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.reminders_delete_title)) },
+            text = { Text(stringResource(R.string.reminders_delete_confirm, rem.title)) },
             confirmButton = {
                 Button(
                     onClick = {
                         coroutineScope.launch {
                             AlarmHelper.cancelAlarm(context, rem.id)
                             repository.deleteReminder(rem)
-                            Toast.makeText(context, "یادآور حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.reminders_deleted_toast), Toast.LENGTH_SHORT).show()
                             reminderToDelete = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { reminderToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -421,13 +469,14 @@ fun RemindersScreen(
 
     if (showPrintDialog) {
         DodotaPrintDialog(
-            sectionTitle = selectedTypeFilter?.let { "یادآورها (${it.title})" } ?: "مرکز یادآورها و سررسیدها",
+            sectionTitle = selectedTypeFilter?.let { stringResource(R.string.reminders_print_title_filtered, stringResource(it.titleRes)) }
+                ?: stringResource(R.string.reminders_print_title_all),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = PrintDatePreset.ALL,
             subSections = listOf(
-                PrintableSubSection("active_reminders", "یادآورهای فعال و پیش‌رو"),
-                PrintableSubSection("completed_reminders", "یادآورهای تکمیل‌شده")
+                PrintableSubSection("active_reminders", stringResource(R.string.reminders_print_active)),
+                PrintableSubSection("completed_reminders", stringResource(R.string.reminders_print_completed))
             ),
             countProvider = { key, startMillis, endMillis ->
                 val inDate = filteredReminders.filter { r ->
@@ -444,6 +493,7 @@ fun RemindersScreen(
             onConfirmPrint = { payload ->
                 showPrintDialog = false
                 val doc = DodotaPrintBuilders.buildRemindersDocument(
+                    context = context,
                     payload = payload,
                     reminders = filteredReminders,
                     userPreferences = userPreferences
@@ -469,29 +519,45 @@ fun AddReminderDialog(
     var selectedHour by remember { mutableIntStateOf(defaultCal.get(Calendar.HOUR_OF_DAY)) }
     var selectedMinute by remember { mutableIntStateOf(defaultCal.get(Calendar.MINUTE)) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showPastTimeConfirm by remember { mutableStateOf(false) }
+
+    if (showPastTimeConfirm) {
+        PastReminderTimeDialog(
+            onConfirmImmediate = {
+                showPastTimeConfirm = false
+                onSave(title.trim(), desc, selectedType, System.currentTimeMillis() + 3_000L, offsetDays)
+            },
+            onChooseAnotherTime = { showPastTimeConfirm = false },
+            onDismiss = { showPastTimeConfirm = false }
+        )
+    }
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "تنظیم یادآور جدید",
+        title = stringResource(R.string.reminders_add_dialog_title),
         icon = Icons.Default.AlarmAdd,
-        confirmText = "ثبت و فعال‌سازی",
+        confirmText = stringResource(R.string.reminders_add_confirm),
         onConfirm = {
             if (title.isNotBlank()) {
-                val triggerMillis = AlarmHelper.computeSmartTriggerMillis(
+                val evaluation = AlarmHelper.evaluateTriggerTime(
                     dueDateMillis = dueDateMillis,
                     offsetDays = offsetDays,
                     hour = selectedHour,
                     minute = selectedMinute
                 )
-                onSave(title.trim(), desc, selectedType, triggerMillis, offsetDays)
+                if (evaluation.isInPast) {
+                    showPastTimeConfirm = true
+                } else {
+                    onSave(title.trim(), desc, selectedType, evaluation.triggerMillis, offsetDays)
+                }
             } else {
-                Toast.makeText(context, "لطفاً عنوان یادآور را وارد کنید", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.reminders_err_empty_title), Toast.LENGTH_SHORT).show()
             }
         }
     ) {
         DodotaExpandableSelector(
-            label = "نوع یادآور",
-            selectedTitle = selectedType.title
+            label = stringResource(R.string.reminders_type_label),
+            selectedTitle = stringResource(selectedType.titleRes)
         ) { closeSelector ->
             ReminderTargetType.values().filter { it != ReminderTargetType.RECURRING }.forEach { type ->
                 Surface(
@@ -504,7 +570,7 @@ fun AddReminderDialog(
                             closeSelector()
                         }
                 ) {
-                    Text(type.title, modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
+                    Text(stringResource(type.titleRes), modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -512,7 +578,7 @@ fun AddReminderDialog(
         DodotaTextField(
             value = title,
             onValueChange = { title = it },
-            label = "عنوان یادآور",
+            label = stringResource(R.string.reminders_title_label),
             leadingIcon = Icons.Outlined.Notifications,
             modifier = Modifier.fillMaxWidth()
         )
@@ -520,7 +586,7 @@ fun AddReminderDialog(
         DodotaTextField(
             value = desc,
             onValueChange = { desc = it },
-            label = "توضیحات",
+            label = stringResource(R.string.common_notes),
             leadingIcon = Icons.Default.Notes,
             singleLine = false,
             minLines = 2,
@@ -535,7 +601,7 @@ fun AddReminderDialog(
         ) {
             Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("تاریخ سررسید: ${PersianDateHelper.formatToPersianDate(dueDateMillis)}")
+            Text(stringResource(R.string.reminders_due_date_btn, PersianDateHelper.formatToPersianDate(dueDateMillis)))
         }
 
         ReminderConfigSection(
@@ -547,7 +613,7 @@ fun AddReminderDialog(
             onHourChange = { selectedHour = it },
             selectedMinute = selectedMinute,
             onMinuteChange = { selectedMinute = it },
-            title = "زمان و ساعت پخش آلارم",
+            title = stringResource(R.string.reminders_alarm_config_title),
             dueDateMillis = dueDateMillis,
             onDueDateChange = { dueDateMillis = it }
         )
@@ -588,29 +654,45 @@ fun EditReminderDialog(
     var selectedHour by remember { mutableIntStateOf(initialCal.get(Calendar.HOUR_OF_DAY)) }
     var selectedMinute by remember { mutableIntStateOf(initialCal.get(Calendar.MINUTE)) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showPastTimeConfirm by remember { mutableStateOf(false) }
+
+    if (showPastTimeConfirm) {
+        PastReminderTimeDialog(
+            onConfirmImmediate = {
+                showPastTimeConfirm = false
+                onSave(title.trim(), desc, selectedType, System.currentTimeMillis() + 3_000L, offsetDays)
+            },
+            onChooseAnotherTime = { showPastTimeConfirm = false },
+            onDismiss = { showPastTimeConfirm = false }
+        )
+    }
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "ویرایش یادآور",
+        title = stringResource(R.string.reminders_edit_dialog_title),
         icon = Icons.Default.EditNotifications,
-        confirmText = "ذخیره تغییرات",
+        confirmText = stringResource(R.string.common_save_changes),
         onConfirm = {
             if (title.isNotBlank()) {
-                val triggerMillis = AlarmHelper.computeSmartTriggerMillis(
+                val evaluation = AlarmHelper.evaluateTriggerTime(
                     dueDateMillis = dueDateMillis,
                     offsetDays = offsetDays,
                     hour = selectedHour,
                     minute = selectedMinute
                 )
-                onSave(title.trim(), desc, selectedType, triggerMillis, offsetDays)
+                if (evaluation.isInPast) {
+                    showPastTimeConfirm = true
+                } else {
+                    onSave(title.trim(), desc, selectedType, evaluation.triggerMillis, offsetDays)
+                }
             } else {
-                Toast.makeText(context, "لطفاً عنوان یادآور را وارد کنید", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.reminders_err_empty_title), Toast.LENGTH_SHORT).show()
             }
         }
     ) {
         DodotaExpandableSelector(
-            label = "نوع یادآور",
-            selectedTitle = selectedType.title
+            label = stringResource(R.string.reminders_type_label),
+            selectedTitle = stringResource(selectedType.titleRes)
         ) { closeSelector ->
             ReminderTargetType.values().filter { it != ReminderTargetType.RECURRING }.forEach { type ->
                 Surface(
@@ -623,7 +705,7 @@ fun EditReminderDialog(
                             closeSelector()
                         }
                 ) {
-                    Text(type.title, modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
+                    Text(stringResource(type.titleRes), modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -631,7 +713,7 @@ fun EditReminderDialog(
         DodotaTextField(
             value = title,
             onValueChange = { title = it },
-            label = "عنوان یادآور",
+            label = stringResource(R.string.reminders_title_label),
             leadingIcon = Icons.Outlined.Notifications,
             modifier = Modifier.fillMaxWidth()
         )
@@ -639,7 +721,7 @@ fun EditReminderDialog(
         DodotaTextField(
             value = desc,
             onValueChange = { desc = it },
-            label = "توضیحات",
+            label = stringResource(R.string.common_notes),
             leadingIcon = Icons.Default.Notes,
             singleLine = false,
             minLines = 2,
@@ -654,7 +736,7 @@ fun EditReminderDialog(
         ) {
             Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("تاریخ سررسید: ${PersianDateHelper.formatToPersianDate(dueDateMillis)}")
+            Text(stringResource(R.string.reminders_due_date_btn, PersianDateHelper.formatToPersianDate(dueDateMillis)))
         }
 
         ReminderConfigSection(
@@ -666,7 +748,7 @@ fun EditReminderDialog(
             onHourChange = { selectedHour = it },
             selectedMinute = selectedMinute,
             onMinuteChange = { selectedMinute = it },
-            title = "زمان و ساعت پخش آلارم",
+            title = stringResource(R.string.reminders_alarm_config_title),
             dueDateMillis = dueDateMillis,
             onDueDateChange = { dueDateMillis = it }
         )

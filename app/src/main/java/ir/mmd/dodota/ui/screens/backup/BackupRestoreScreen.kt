@@ -2,6 +2,7 @@ package ir.mmd.dodota.ui.screens.backup
 
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +25,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.data.repository.BackupRepository
@@ -74,10 +77,12 @@ fun BackupRestoreScreen(
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                         refreshFileList()
                     }.onFailure { err ->
-                        Toast.makeText(context, "خطا در بازیابی: ${err.message}", Toast.LENGTH_LONG).show()
+                        Log.e("BackupRestoreScreen", "JSON restore failed", err)
+                        Toast.makeText(context, context.getString(R.string.backup_restore_err_toast, err.message ?: ""), Toast.LENGTH_LONG).show()
                     }
                 } catch (e: Exception) {
-                    Toast.makeText(context, "خطا در خواندن فایل: ${e.message}", Toast.LENGTH_LONG).show()
+                    Log.e("BackupRestoreScreen", "Failed reading backup file URI", e)
+                    Toast.makeText(context, context.getString(R.string.backup_read_err_toast, e.message ?: ""), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -88,7 +93,7 @@ fun BackupRestoreScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = "پشتیبان‌گیری فایل JSON",
+                title = stringResource(R.string.backup_title),
                 onBackClick = onBack
             )
         }
@@ -123,13 +128,13 @@ fun BackupRestoreScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "حفظ کامل حریم خصوصی و امنیت",
+                                text = stringResource(R.string.backup_privacy_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "کلیه اطلاعات در فایل‌های JSON در پوشه اختصاصی MyFinanceBackup ذخیره می‌شوند و داده‌ها کاملاً آفلاین هستند.",
+                                text = stringResource(R.string.backup_privacy_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
@@ -142,20 +147,23 @@ fun BackupRestoreScreen(
             item {
                 FeatureToggleCard(
                     icon = Icons.Default.Backup,
-                    title = "پشتیبان‌گیری خودکار شبانه (WorkManager)",
+                    title = stringResource(R.string.backup_auto_title),
                     description = if (userPreferences.lastBackupMillis > 0)
-                        "آخرین ذخیره خودکار: ${PersianDateHelper.formatToPersianDate(userPreferences.lastBackupMillis)}"
-                    else PersianNumberFormatter.formatDigits("پشتیبان‌گیری منظم هر شب ساعت 3 بامداد در پوشه MyFinanceBackup", userPreferences.currency),
-                    isChecked = userPreferences.isWeeklyBackupEnabled,
+                        stringResource(R.string.backup_auto_last, PersianDateHelper.formatToPersianDate(userPreferences.lastBackupMillis))
+                    else stringResource(
+                        R.string.backup_auto_default,
+                        PersianNumberFormatter.formatDigits(3, userPreferences.currency)
+                    ),
+                    isChecked = userPreferences.isAutoBackupEnabled,
                     onCheckedChange = { enabled ->
                         coroutineScope.launch {
-                            preferencesRepo.setWeeklyBackup(enabled)
+                            preferencesRepo.setAutoBackupEnabled(enabled)
                             if (enabled) {
                                 NightlyBackupWorker.schedule(context)
-                                Toast.makeText(context, "پشتیبان‌گیری خودکار شبانه فعال شد", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.backup_auto_enabled_toast), Toast.LENGTH_SHORT).show()
                             } else {
                                 NightlyBackupWorker.cancel(context)
-                                Toast.makeText(context, "پشتیبان‌گیری خودکار غیرفعال شد", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.backup_auto_disabled_toast), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -174,14 +182,14 @@ fun BackupRestoreScreen(
                             Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "ذخیره فایل پشتیبان JSON در MyFinanceBackup",
+                                text = stringResource(R.string.backup_export_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "مسیر ذخیره: Documents/MyFinanceBackup\nفایل‌ها با فرمت استاندارد JSON ذخیره شده و به راحتی قابل انتقال و نگهداری هستند.",
+                            text = stringResource(R.string.backup_export_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -190,11 +198,20 @@ fun BackupRestoreScreen(
                         Button(
                             onClick = {
                                 coroutineScope.launch {
-                                    val file = backupRepository.saveBackupToFile()
-                                    lastSavedFile = file
-                                    refreshFileList()
-                                    preferencesRepo.updateLastBackupTime(System.currentTimeMillis())
-                                    Toast.makeText(context, "فایل با موفقیت در MyFinanceBackup ذخیره شد:\n${file.name}", Toast.LENGTH_LONG).show()
+                                    try {
+                                        val file = backupRepository.saveBackupToFile()
+                                        lastSavedFile = file
+                                        refreshFileList()
+                                        preferencesRepo.updateLastBackupTime(System.currentTimeMillis())
+                                        Toast.makeText(context, context.getString(R.string.backup_saved_toast, file.name), Toast.LENGTH_LONG).show()
+                                    } catch (e: Exception) {
+                                        Log.e("BackupRestoreScreen", "Manual backup creation failed", e)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.backup_create_err_toast, e.localizedMessage ?: context.getString(R.string.common_unknown)),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -202,7 +219,7 @@ fun BackupRestoreScreen(
                         ) {
                             Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("ایجاد و ذخیره فایل پشتیبان جدید")
+                            Text(stringResource(R.string.backup_create_btn))
                         }
 
                         if (lastSavedFile != null) {
@@ -218,7 +235,7 @@ fun BackupRestoreScreen(
                             ) {
                                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("اشتراک‌گذاری آخرین فایل ساخته‌شده")
+                                Text(stringResource(R.string.backup_share_last_btn))
                             }
                         }
                     }
@@ -234,13 +251,13 @@ fun BackupRestoreScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "بازیابی اطلاعات از فایل پشتیبان",
+                            text = stringResource(R.string.backup_restore_card_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "می‌توانید هر فایل پشتیبان JSON قبلی یا جدید را از حافظه گوشی یا پیام‌رسان‌ها انتخاب کرده و بازگردانید.",
+                            text = stringResource(R.string.backup_restore_card_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -256,7 +273,7 @@ fun BackupRestoreScreen(
                             ) {
                                 Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("انتخاب فایل JSON")
+                                Text(stringResource(R.string.backup_pick_file_btn))
                             }
 
                             OutlinedButton(
@@ -266,7 +283,7 @@ fun BackupRestoreScreen(
                             ) {
                                 Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("جای‌گذاری متن")
+                                Text(stringResource(R.string.backup_paste_text_btn))
                             }
                         }
                     }
@@ -276,7 +293,10 @@ fun BackupRestoreScreen(
             // Existing Backup Files in MyFinanceBackup folder
             item {
                 Text(
-                    text = "فایل‌های موجود در پوشه MyFinanceBackup (${PersianNumberFormatter.formatDigits(backupFiles.size, userPreferences.currency)})",
+                    text = stringResource(
+                        R.string.backup_files_header,
+                        PersianNumberFormatter.formatDigits(backupFiles.size, userPreferences.currency)
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp)
@@ -291,7 +311,7 @@ fun BackupRestoreScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "هنوز فایل پشتیبانی در پوشه MyFinanceBackup ذخیره نشده است.",
+                            text = stringResource(R.string.backup_files_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline,
                             modifier = Modifier.padding(16.dp)
@@ -319,12 +339,17 @@ fun BackupRestoreScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
-                                val sizeKb = PersianNumberFormatter.formatDigits(
-                                    (file.length() / 1024.0).let { String.format(java.util.Locale.US, "%.1f کیلوبایت", it) },
+                                val sizeKbNum = PersianNumberFormatter.formatDigits(
+                                    (file.length() / 1024.0).let { String.format(java.util.Locale.US, "%.1f", it) },
                                     userPreferences.currency
                                 )
+                                val sizeKb = stringResource(R.string.backup_file_size_kb, sizeKbNum)
                                 Text(
-                                    text = "تاریخ: ${PersianDateHelper.formatToPersianDate(file.lastModified())} | حجم: $sizeKb",
+                                    text = stringResource(
+                                        R.string.backup_file_meta,
+                                        PersianDateHelper.formatToPersianDate(file.lastModified()),
+                                        sizeKb
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -334,19 +359,19 @@ fun BackupRestoreScreen(
                                 IconButton(
                                     onClick = { shareBackupFileSafely(context, file) }
                                 ) {
-                                    Icon(Icons.Default.Share, contentDescription = "اشتراک‌گذاری", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.common_share), tint = MaterialTheme.colorScheme.primary)
                                 }
 
                                 IconButton(
                                     onClick = { showRestoreConfirmDialog = file }
                                 ) {
-                                    Icon(Icons.Default.Restore, contentDescription = "بازیابی", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Default.Restore, contentDescription = stringResource(R.string.common_restore), tint = MaterialTheme.colorScheme.primary)
                                 }
 
                                 IconButton(
                                     onClick = { showDeleteConfirmDialog = file }
                                 ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.common_delete), tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -360,9 +385,9 @@ fun BackupRestoreScreen(
     showRestoreConfirmDialog?.let { file ->
         AlertDialog(
             onDismissRequest = { showRestoreConfirmDialog = null },
-            title = { Text("تأیید بازیابی فایل") },
+            title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
             text = {
-                Text("آیا از بازیابی اطلاعات از فایل ${file.name} اطمینان دارید؟ اطلاعات فعلی جایگزین خواهند شد.")
+                Text(stringResource(R.string.backup_restore_confirm_desc, file.name))
             },
             confirmButton = {
                 Button(
@@ -374,17 +399,17 @@ fun BackupRestoreScreen(
                                 showRestoreConfirmDialog = null
                                 refreshFileList()
                             }.onFailure { err ->
-                                Toast.makeText(context, "خطا در بازیابی: ${err.message}", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.backup_restore_err_toast, err.message ?: ""), Toast.LENGTH_LONG).show()
                             }
                         }
                     }
                 ) {
-                    Text("بازیابی اطلاعات")
+                    Text(stringResource(R.string.backup_restore_confirm_btn))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRestoreConfirmDialog = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -394,9 +419,9 @@ fun BackupRestoreScreen(
     showDeleteConfirmDialog?.let { file ->
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = null },
-            title = { Text("حذف فایل پشتیبان") },
+            title = { Text(stringResource(R.string.backup_delete_confirm_title)) },
             text = {
-                Text("آیا از حذف فایل ${file.name} مطمئن هستید؟")
+                Text(stringResource(R.string.backup_delete_confirm_desc, file.name))
             },
             confirmButton = {
                 Button(
@@ -405,17 +430,17 @@ fun BackupRestoreScreen(
                             backupRepository.deleteBackupFile(file)
                             showDeleteConfirmDialog = null
                             refreshFileList()
-                            Toast.makeText(context, "فایل حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.backup_file_deleted_toast), Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -425,18 +450,18 @@ fun BackupRestoreScreen(
     if (showRestoreDialog) {
         AlertDialog(
             onDismissRequest = { showRestoreDialog = false },
-            title = { Text("بازیابی از متن JSON") },
+            title = { Text(stringResource(R.string.backup_paste_dialog_title)) },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "متن JSON فایل پشتیبان را در کادر زیر جای‌گذاری کنید:",
+                        text = stringResource(R.string.backup_paste_dialog_prompt),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     DodotaTextField(
                         value = restoreJsonText,
                         onValueChange = { restoreJsonText = it },
-                        label = "متن JSON پشتیبان",
+                        label = stringResource(R.string.backup_paste_field_label),
                         leadingIcon = Icons.Default.ContentPaste,
                         singleLine = false,
                         minLines = 4,
@@ -456,17 +481,17 @@ fun BackupRestoreScreen(
                                 restoreJsonText = ""
                                 refreshFileList()
                             }.onFailure { err ->
-                                Toast.makeText(context, "خطا در بازیابی: ${err.message}", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.backup_restore_err_toast, err.message ?: ""), Toast.LENGTH_LONG).show()
                             }
                         }
                     }
                 ) {
-                    Text("شروع بازیابی")
+                    Text(stringResource(R.string.backup_paste_start_btn))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRestoreDialog = false }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -483,16 +508,17 @@ private fun shareBackupFileSafely(context: android.content.Context, file: File) 
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/json"
             putExtra(Intent.EXTRA_STREAM, contentUri)
-            putExtra(Intent.EXTRA_SUBJECT, "پشتیبان مالی دودوتا")
-            putExtra(Intent.EXTRA_TEXT, "فایل پشتیبان اطلاعات مالی اپلیکیشن دودوتا (${file.name})")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.backup_share_subject))
+            putExtra(Intent.EXTRA_TEXT, context.getString(R.string.backup_share_text, file.name))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(shareIntent, "اشتراک‌گذاری فایل پشتیبان").apply {
+        val chooser = Intent.createChooser(shareIntent, context.getString(R.string.backup_share_chooser)).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(chooser)
     } catch (e: Exception) {
-        Toast.makeText(context, "خطا در اشتراک‌گذاری: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+        Log.e("BackupRestoreScreen", "Failed sharing backup file ${file.absolutePath}", e)
+        Toast.makeText(context, context.getString(R.string.backup_share_err_toast, e.localizedMessage ?: ""), Toast.LENGTH_SHORT).show()
     }
 }
 

@@ -19,11 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.CategoryIconView
@@ -48,11 +51,11 @@ import ir.mmd.dodota.util.NaturalLanguageQueryParser
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
 
-enum class TransactionSortOrder(val title: String) {
-    NEWEST("جدیدترین تاریخ"),
-    OLDEST("قدیمی‌ترین تاریخ"),
-    HIGHEST_AMOUNT("بیشترین مبلغ"),
-    LOWEST_AMOUNT("کمترین مبلغ")
+enum class TransactionSortOrder(@StringRes val titleRes: Int) {
+    NEWEST(R.string.tx_sort_newest),
+    OLDEST(R.string.tx_sort_oldest),
+    HIGHEST_AMOUNT(R.string.tx_sort_highest),
+    LOWEST_AMOUNT(R.string.tx_sort_lowest)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -148,7 +151,7 @@ fun TransactionsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "تراکنش‌ها",
+                title = stringResource(R.string.nav_transactions),
                 actions = {
                     DodotaPrintIconButton(
                         onClick = { showPrintDialog = true },
@@ -167,7 +170,7 @@ fun TransactionsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = "مرتب‌سازی و فیلتر",
+                                contentDescription = stringResource(R.string.tx_sort_filter_cd),
                                 tint = if (hasActiveFilterOrSort) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -185,7 +188,7 @@ fun TransactionsScreen(
                     .padding(bottom = effectiveBottomInset)
                     .testTag("add_transaction_fab")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "افزودن تراکنش")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.tx_add_cd))
             }
         }
     ) { paddingValues ->
@@ -202,12 +205,12 @@ fun TransactionsScreen(
                 DodotaTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = "جستجو (مثلاً: خریدهای بالای ۵۰۰ هزار، خوراک...)",
+                    label = stringResource(R.string.tx_search_label),
                     leadingIcon = Icons.Outlined.Search,
                     trailingContent = if (searchQuery.isNotEmpty()) {
                         {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "پاک کردن")
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.tx_clear_cd))
                             }
                         }
                     } else null,
@@ -239,17 +242,25 @@ fun TransactionsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         val filterDesc = buildString {
-                            append("فیلتر هوشمند مبلغ: ")
+                            append(context.getString(R.string.tx_smart_filter_prefix))
+                            append(" ")
                             if (parsedNlpQuery.minAmount != null && parsedNlpQuery.maxAmount != null) {
-                                append("بین ${PersianNumberFormatter.formatNumberWithCommas(parsedNlpQuery.minAmount, userPreferences.currency)} تا ${PersianNumberFormatter.formatNumberWithCommas(parsedNlpQuery.maxAmount, userPreferences.currency)}")
+                                append(
+                                    context.getString(
+                                        R.string.tx_smart_between,
+                                        PersianNumberFormatter.formatNumberWithCommas(parsedNlpQuery.minAmount, userPreferences.currency),
+                                        PersianNumberFormatter.formatNumberWithCommas(parsedNlpQuery.maxAmount, userPreferences.currency)
+                                    )
+                                )
                             } else if (parsedNlpQuery.minAmount != null) {
-                                append("بالای ${PersianNumberFormatter.formatCurrency(parsedNlpQuery.minAmount, userPreferences.currency)}")
+                                append(context.getString(R.string.tx_smart_above, PersianNumberFormatter.formatCurrency(parsedNlpQuery.minAmount, userPreferences.currency)))
                             } else if (parsedNlpQuery.maxAmount != null) {
-                                append("زیر ${PersianNumberFormatter.formatCurrency(parsedNlpQuery.maxAmount, userPreferences.currency)}")
+                                append(context.getString(R.string.tx_smart_below, PersianNumberFormatter.formatCurrency(parsedNlpQuery.maxAmount, userPreferences.currency)))
                             } else if (parsedNlpQuery.exactAmount != null) {
-                                append("معادل ${PersianNumberFormatter.formatCurrency(parsedNlpQuery.exactAmount, userPreferences.currency)}")
+                                append(context.getString(R.string.tx_smart_exact, PersianNumberFormatter.formatCurrency(parsedNlpQuery.exactAmount, userPreferences.currency)))
                             }
-                            append(" (${PersianNumberFormatter.formatDigits(filteredTransactions.size, userPreferences.currency)} مورد)")
+                            append(" ")
+                            append(context.getString(R.string.tx_smart_count, PersianNumberFormatter.formatDigits(filteredTransactions.size, userPreferences.currency)))
                         }
                         Text(
                             text = filterDesc,
@@ -271,14 +282,14 @@ fun TransactionsScreen(
                     FilterChip(
                         selected = selectedTypeFilter == null,
                         onClick = { selectedTypeFilter = null },
-                        label = { Text("همه") }
+                        label = { Text(stringResource(R.string.tx_chip_all)) }
                     )
                 }
                 item {
                     FilterChip(
                         selected = selectedTypeFilter == TransactionType.EXPENSE,
                         onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.EXPENSE) null else TransactionType.EXPENSE },
-                        label = { Text("هزینه‌ها") },
+                        label = { Text(stringResource(R.string.tx_chip_expenses)) },
                         leadingIcon = {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(ExpenseRed))
                         }
@@ -288,7 +299,7 @@ fun TransactionsScreen(
                     FilterChip(
                         selected = selectedTypeFilter == TransactionType.INCOME,
                         onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.INCOME) null else TransactionType.INCOME },
-                        label = { Text("درآمدها") },
+                        label = { Text(stringResource(R.string.tx_chip_incomes)) },
                         leadingIcon = {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(IncomeGreen))
                         }
@@ -299,8 +310,8 @@ fun TransactionsScreen(
             // Transaction List
             if (filteredTransactions.isEmpty()) {
                 EmptyStateCard(
-                    title = "تراکنشی یافت نشد",
-                    description = "تراکنشی مطابق با عبارت جستجو یا فیلترهای انتخابی وجود ندارد. می‌توانید عباراتی مثل «خرید های بالای ۱۰۰ هزار» را امتحان کنید.",
+                    title = stringResource(R.string.tx_empty_title),
+                    description = stringResource(R.string.tx_empty_desc),
                     modifier = Modifier.padding(16.dp)
                 )
             } else {
@@ -349,14 +360,14 @@ fun TransactionsScreen(
                                         if (tx.isPinned) {
                                             Icon(
                                                 Icons.Default.PushPin,
-                                                contentDescription = "پین شده",
+                                                contentDescription = stringResource(R.string.tx_pinned_cd),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                         }
                                         Text(
-                                            text = tx.title.ifBlank { category?.name ?: "تراکنش" },
+                                            text = tx.title.ifBlank { category?.name ?: stringResource(R.string.tx_default_title) },
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -366,7 +377,7 @@ fun TransactionsScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Icon(
                                                 Icons.Default.Receipt,
-                                                contentDescription = "دارای تصویر سند",
+                                                contentDescription = stringResource(R.string.tx_receipt_cd),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -375,14 +386,17 @@ fun TransactionsScreen(
 
                                     Spacer(modifier = Modifier.height(2.dp))
 
+                                    val destFallback = stringResource(R.string.tx_dest_fallback)
+                                    val srcFallback = stringResource(R.string.tx_src_fallback)
+                                    val accFallback = stringResource(R.string.tx_acc_fallback)
                                     val destDisplay = targetAccount?.name
-                                        ?: tx.externalDestinationInfo.ifBlank { "مقصد" }
+                                        ?: tx.externalDestinationInfo.ifBlank { destFallback }
                                     val isEnglishDigits = userPreferences.currency.isEnglishDigits
-                                    val subtitle = remember(tx.type, tx.dateMillis, account?.name, destDisplay, isEnglishDigits) {
+                                    val subtitle = remember(tx.type, tx.dateMillis, account?.name, destDisplay, isEnglishDigits, srcFallback, accFallback) {
                                         val formattedDate = PersianDateHelper.formatToPersianDate(tx.dateMillis, isEnglishDigits)
                                         when (tx.type) {
-                                            TransactionType.TRANSFER -> "${account?.name ?: "مبدأ"} ➔ $destDisplay • $formattedDate"
-                                            else -> "${account?.name ?: "حساب"} • $formattedDate"
+                                            TransactionType.TRANSFER -> "${account?.name ?: srcFallback} ➔ $destDisplay • $formattedDate"
+                                            else -> "${account?.name ?: accFallback} • $formattedDate"
                                         }
                                     }
 
@@ -423,7 +437,7 @@ fun TransactionsScreen(
                                 ) {
                                     Icon(
                                         Icons.Outlined.Edit,
-                                        contentDescription = "ویرایش تراکنش",
+                                        contentDescription = stringResource(R.string.tx_edit_cd),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -439,14 +453,14 @@ fun TransactionsScreen(
     if (showSortAndFilterDialog) {
         AlertDialog(
             onDismissRequest = { showSortAndFilterDialog = false },
-            title = { Text("مرتب‌سازی و فیلتر پیشرفته", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.tx_filter_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "مرتب‌سازی بر اساس:",
+                        text = stringResource(R.string.tx_filter_sort_label),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -472,7 +486,7 @@ fun TransactionsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = order.title,
+                                    text = stringResource(order.titleRes),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -485,8 +499,8 @@ fun TransactionsScreen(
                     // Collapsible Account Filter
                     val selectedAccObj = accounts.firstOrNull { it.id == selectedAccountId }
                     DodotaExpandableSelector(
-                        label = "فیلتر بر اساس حساب",
-                        selectedTitle = selectedAccObj?.name ?: "همه حساب‌ها"
+                        label = stringResource(R.string.tx_filter_acc_label),
+                        selectedTitle = selectedAccObj?.name ?: stringResource(R.string.tx_filter_all_accounts)
                     ) { closeSelector ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -498,7 +512,7 @@ fun TransactionsScreen(
                                     closeSelector()
                                 }
                         ) {
-                            Text("همه حساب‌ها", modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.tx_filter_all_accounts), modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
                         }
                         accounts.forEach { acc ->
                             Surface(
@@ -526,8 +540,8 @@ fun TransactionsScreen(
                     }
                     val selectedCatObj = availableCategoriesForFilter.firstOrNull { it.id == selectedCategoryId }
                     DodotaExpandableSelector(
-                        label = "فیلتر بر اساس دسته‌بندی",
-                        selectedTitle = selectedCatObj?.name ?: "همه دسته‌بندی‌ها"
+                        label = stringResource(R.string.tx_filter_cat_label),
+                        selectedTitle = selectedCatObj?.name ?: stringResource(R.string.tx_filter_all_categories)
                     ) { closeSelector ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -539,7 +553,7 @@ fun TransactionsScreen(
                                     closeSelector()
                                 }
                         ) {
-                            Text("همه دسته‌بندی‌ها", modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.tx_filter_all_categories), modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
                         }
                         availableCategoriesForFilter.forEach { cat ->
                             Surface(
@@ -560,7 +574,7 @@ fun TransactionsScreen(
             },
             confirmButton = {
                 Button(onClick = { showSortAndFilterDialog = false }) {
-                    Text("اعمال")
+                    Text(stringResource(R.string.tx_filter_apply))
                 }
             },
             dismissButton = {
@@ -573,7 +587,7 @@ fun TransactionsScreen(
                         showSortAndFilterDialog = false
                     }
                 ) {
-                    Text("حذف فیلترها")
+                    Text(stringResource(R.string.tx_filter_clear))
                 }
             }
         )
@@ -582,19 +596,19 @@ fun TransactionsScreen(
     if (showPrintDialog) {
         val txSubSections = remember(hasActiveFilterOrSort, searchQuery) {
             listOf(
-                PrintableSubSection("income", "درآمدها", "تراکنش‌های واریزی و درآمد"),
-                PrintableSubSection("expense", "هزینه‌ها", "خریدها و پرداخت‌های ثبت‌شده"),
-                PrintableSubSection("transfer", "انتقال‌ها", "جابجایی بین حساب‌ها و کارت به کارت"),
+                PrintableSubSection("income", context.getString(R.string.tx_chip_incomes), context.getString(R.string.tx_print_income_sub)),
+                PrintableSubSection("expense", context.getString(R.string.tx_chip_expenses), context.getString(R.string.tx_print_expense_sub)),
+                PrintableSubSection("transfer", context.getString(R.string.tx_print_transfer_title), context.getString(R.string.tx_print_transfer_sub)),
                 PrintableSubSection(
                     "respect_filters",
-                    "اعمال فیلتر و جستجوی فعلی صفحه",
-                    "در صورت تیک زدن، فقط ردیف‌های فیلترشده چاپ می‌شوند",
+                    context.getString(R.string.tx_print_respect_filter),
+                    context.getString(R.string.tx_print_respect_filter_sub),
                     defaultSelected = hasActiveFilterOrSort || searchQuery.isNotBlank()
                 )
             )
         }
         DodotaPrintDialog(
-            sectionTitle = "تراکنش‌ها",
+            sectionTitle = stringResource(R.string.nav_transactions),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = PrintDatePreset.THIS_MONTH,
@@ -613,6 +627,7 @@ fun TransactionsScreen(
             onConfirmPrint = { payload ->
                 val sourceList = if ("respect_filters" in payload.selectedSections) filteredTransactions else transactions
                 val doc = DodotaPrintBuilders.buildTransactionsDocument(
+                    context = context,
                     payload = payload,
                     transactions = sourceList,
                     accounts = accounts,

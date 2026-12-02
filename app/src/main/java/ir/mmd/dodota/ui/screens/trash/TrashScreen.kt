@@ -15,8 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.CategoryEntity
 import ir.mmd.dodota.data.model.TransactionEntity
 import ir.mmd.dodota.data.preferences.UserPreferences
@@ -49,14 +51,14 @@ fun TrashScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = "سطل زباله و بازیابی",
+                title = stringResource(R.string.settings_trash_title),
                 onBackClick = onBack,
                 actions = {
                     if (trashList.isNotEmpty()) {
                         IconButton(onClick = { showEmptyTrashConfirm = true }) {
                             Icon(
                                 Icons.Default.DeleteForever,
-                                contentDescription = "تخلیه کامل سطل زباله",
+                                contentDescription = stringResource(R.string.trash_empty_cd),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -77,8 +79,8 @@ fun TrashScreen(
             if (trashList.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "سطل زباله خالی است",
-                        description = "تراکنش‌های حذف شده به اینجا منتقل می‌شوند و تا زمان تخلیه قابل بازیابی هستند.",
+                        title = stringResource(R.string.trash_empty_state_title),
+                        description = stringResource(R.string.trash_banner_desc),
                         icon = Icons.Outlined.Delete
                     )
                 }
@@ -105,7 +107,7 @@ fun TrashScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = tx.title.ifBlank { cat?.name ?: "تراکنش" },
+                                    text = tx.title.ifBlank { cat?.name ?: stringResource(R.string.tx_default_title) },
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -119,13 +121,13 @@ fun TrashScreen(
                                 onClick = {
                                     coroutineScope.launch {
                                         repository.restoreFromTrash(tx)
-                                        Toast.makeText(context, "تراکنش با موفقیت بازیابی شد", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.trash_restored_toast), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             ) {
                                 Icon(
                                     Icons.Default.Restore,
-                                    contentDescription = "بازیابی",
+                                    contentDescription = stringResource(R.string.common_restore),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -139,24 +141,31 @@ fun TrashScreen(
     if (showEmptyTrashConfirm) {
         AlertDialog(
             onDismissRequest = { showEmptyTrashConfirm = false },
-            title = { Text("تخلیه کامل سطل زباله") },
-            text = { Text("آیا مطمئنید؟ تمامی موارد به صورت دائمی حذف خواهند شد و قابل بازگشت نیستند.") },
+            title = { Text(stringResource(R.string.trash_confirm_empty_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.trash_confirm_empty_desc,
+                        PersianNumberFormatter.formatDigits(trashList.size, userPreferences.currency)
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
                         coroutineScope.launch {
                             repository.emptyTrash()
-                            Toast.makeText(context, "سطل زباله تخلیه شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.trash_empty_toast), Toast.LENGTH_SHORT).show()
                             showEmptyTrashConfirm = false
                         }
                     }
                 ) {
-                    Text("حذف همیشگی", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.trash_confirm_empty_btn), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEmptyTrashConfirm = false }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )

@@ -1,5 +1,6 @@
 package ir.mmd.dodota.ui.screens.installments
 
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,10 +31,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.InstallmentEntity
 import ir.mmd.dodota.data.model.ReminderTargetType
@@ -42,8 +45,10 @@ import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTopBar
+import ir.mmd.dodota.ui.components.ExactAlarmPermissionDialog
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.GraphicalFormDialog
+import ir.mmd.dodota.ui.components.PastReminderTimeDialog
 import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.PersianDatePickerDialog
 import ir.mmd.dodota.ui.components.PrintDatePreset
@@ -52,6 +57,7 @@ import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.AlarmHelper
+import ir.mmd.dodota.util.AlarmScheduleResult
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
 import ir.mmd.dodota.util.PersianDateHelper
@@ -94,7 +100,7 @@ fun InstallmentDetailScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = plan?.title ?: "جزئیات اقساط",
+                title = plan?.title ?: stringResource(R.string.inst_detail_default_title),
                 onBackClick = onBack,
                 actions = {
                     if (plan != null) {
@@ -105,14 +111,14 @@ fun InstallmentDetailScreen(
                         IconButton(onClick = { showEditPlanDialog = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "ویرایش کامل وام",
+                                contentDescription = stringResource(R.string.inst_detail_edit_cd),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         IconButton(onClick = { showDeletePlanDialog = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
-                                contentDescription = "حذف وام",
+                                contentDescription = stringResource(R.string.inst_detail_delete_cd),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -248,7 +254,7 @@ fun InstallmentDetailScreen(
                                             color = if (percentPaid >= 100) IncomeGreen else accentColor
                                         )
                                         Text(
-                                            text = "پرداخت‌شده",
+                                            text = stringResource(R.string.debt_paid_label),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -264,7 +270,7 @@ fun InstallmentDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "طرف حساب: ${p.creditorOrCompany.ifBlank { "مشخص نشده" }}",
+                                        text = stringResource(R.string.inst_detail_creditor, p.creditorOrCompany.ifBlank { stringResource(R.string.inst_detail_creditor_unknown) }),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -276,7 +282,7 @@ fun InstallmentDetailScreen(
                                             border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
                                         ) {
                                             Text(
-                                                text = "${PersianNumberFormatter.formatDigits(paidCount)} از ${PersianNumberFormatter.formatDigits(totalCount)} قسط پاس شده",
+                                                text = stringResource(R.string.inst_detail_passed_of, PersianNumberFormatter.formatDigits(paidCount), PersianNumberFormatter.formatDigits(totalCount)),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = accentColor,
@@ -293,7 +299,7 @@ fun InstallmentDetailScreen(
                                                 border = BorderStroke(1.dp, ExpenseRed.copy(alpha = 0.55f))
                                             ) {
                                                 Text(
-                                                    text = "${PersianNumberFormatter.formatDigits(overdueCount)} قسط معوقه",
+                                                    text = stringResource(R.string.inst_detail_overdue_badge, PersianNumberFormatter.formatDigits(overdueCount)),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = ExpenseRed,
@@ -331,7 +337,7 @@ fun InstallmentDetailScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "مبلغ کل وام:",
+                                            text = stringResource(R.string.inst_detail_total_loan_colon),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontWeight = FontWeight.Bold
@@ -345,7 +351,7 @@ fun InstallmentDetailScreen(
                                         )
                                     }
                                     Text(
-                                        text = "هر قسط: ${PersianNumberFormatter.formatCurrency(p.installmentAmount, userPreferences.currency)}",
+                                        text = stringResource(R.string.inst_per_installment, PersianNumberFormatter.formatCurrency(p.installmentAmount, userPreferences.currency)),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Bold
@@ -385,7 +391,7 @@ fun InstallmentDetailScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "پرداخت شده",
+                                                text = stringResource(R.string.debt_paid_label),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = IncomeGreen,
                                                 fontWeight = FontWeight.Bold
@@ -426,7 +432,7 @@ fun InstallmentDetailScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "مانده اقساط",
+                                                text = stringResource(R.string.inst_detail_remaining_label),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = accentColor,
                                                 fontWeight = FontWeight.Bold
@@ -454,13 +460,13 @@ fun InstallmentDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "شروع: ${PersianDateHelper.formatToPersianDate(p.startDateMillis, userPreferences.currency.isEnglishDigits)}",
+                                    text = stringResource(R.string.inst_detail_start_date, PersianDateHelper.formatToPersianDate(p.startDateMillis, userPreferences.currency.isEnglishDigits)),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = IncomeGreen,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "اتمام: ${PersianDateHelper.formatToPersianDate(endDateMillis, userPreferences.currency.isEnglishDigits)}",
+                                    text = stringResource(R.string.inst_detail_end_date, PersianDateHelper.formatToPersianDate(endDateMillis, userPreferences.currency.isEnglishDigits)),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = accentColor,
                                     fontWeight = FontWeight.ExtraBold
@@ -512,7 +518,7 @@ fun InstallmentDetailScreen(
 
                 item {
                     Text(
-                        text = "جدول اقساط",
+                        text = stringResource(R.string.inst_detail_table_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -526,14 +532,14 @@ fun InstallmentDetailScreen(
                         coroutineScope.launch {
                             if (inst.isPaid) {
                                 repository.unpayInstallment(p, inst)
-                                Toast.makeText(context, "قسط به حالت پرداخت‌نشده برگشت", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.inst_detail_unpaid_toast), Toast.LENGTH_SHORT).show()
                             } else {
                                 repository.payInstallment(
                                     plan = p,
                                     installment = inst,
                                     accountId = p.accountId ?: accounts.firstOrNull { it.isActive }?.id ?: accounts.firstOrNull()?.id
                                 )
-                                Toast.makeText(context, "قسط ${PersianNumberFormatter.formatDigits(inst.installmentIndex)} پرداخت شد ✓", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.inst_paid_toast, PersianNumberFormatter.formatDigits(inst.installmentIndex)), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -595,14 +601,14 @@ fun InstallmentDetailScreen(
                                     if (inst.isPaid) {
                                         Icon(
                                             Icons.Default.TaskAlt,
-                                            contentDescription = "پرداخت شده",
+                                            contentDescription = stringResource(R.string.debt_paid_label),
                                             tint = Color.Black,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     } else if (isOverdue) {
                                         Icon(
                                             Icons.Default.PriorityHigh,
-                                            contentDescription = "قسط معوقه",
+                                            contentDescription = stringResource(R.string.inst_detail_tick_overdue),
                                             tint = ExpenseRed,
                                             modifier = Modifier.size(26.dp)
                                         )
@@ -622,7 +628,7 @@ fun InstallmentDetailScreen(
 
                                 Column {
                                     Text(
-                                        text = "قسط ${PersianNumberFormatter.formatDigits(inst.installmentIndex)} از ${PersianNumberFormatter.formatDigits(p.numberOfInstallments)}",
+                                        text = stringResource(R.string.inst_installment_no_of, PersianNumberFormatter.formatDigits(inst.installmentIndex), PersianNumberFormatter.formatDigits(p.numberOfInstallments)),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                         textDecoration = if (inst.isPaid) TextDecoration.LineThrough else TextDecoration.None,
@@ -638,7 +644,7 @@ fun InstallmentDetailScreen(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "سررسید: ${PersianDateHelper.formatToPersianDate(inst.dueDateMillis, userPreferences.currency.isEnglishDigits)}",
+                                            text = stringResource(R.string.inst_due_dated, PersianDateHelper.formatToPersianDate(inst.dueDateMillis, userPreferences.currency.isEnglishDigits)),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (isOverdue) ExpenseRed.copy(alpha = 0.85f) else MaterialTheme.colorScheme.outline
                                         )
@@ -654,7 +660,7 @@ fun InstallmentDetailScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "قسط معوقه",
+                                                text = stringResource(R.string.inst_detail_tick_overdue),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = ExpenseRed
@@ -690,7 +696,7 @@ fun InstallmentDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Edit,
-                                            contentDescription = "ویرایش این قسط",
+                                            contentDescription = stringResource(R.string.inst_detail_edit_single_cd),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -733,9 +739,9 @@ fun InstallmentDetailScreen(
                                             )
                                             Text(
                                                 text = when {
-                                                    inst.isPaid -> "پاس شد"
-                                                    isOverdue -> "قسط معوقه"
-                                                    else -> "ثبت تیک"
+                                                    inst.isPaid -> stringResource(R.string.inst_detail_tick_done)
+                                                    isOverdue -> stringResource(R.string.inst_detail_tick_overdue)
+                                                    else -> stringResource(R.string.inst_detail_tick_todo)
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
@@ -754,6 +760,9 @@ fun InstallmentDetailScreen(
                 }
             }
 
+            var pendingPastDetailSave by remember { mutableStateOf<((Long) -> Unit)?>(null) }
+            var showExactAlarmDialog by remember { mutableStateOf(false) }
+
             if (showEditPlanDialog) {
                 EditInstallmentPlanDialog(
                     plan = p,
@@ -762,69 +771,104 @@ fun InstallmentDetailScreen(
                     existingReminder = existingReminder,
                     onDismiss = { showEditPlanDialog = false },
                     onSave = { updatedPlan, enableReminder, offsetDays, reminderHour, reminderMinute ->
-                        coroutineScope.launch {
-                            repository.updateInstallmentPlan(updatedPlan)
-                            if (enableReminder && !updatedPlan.isCompleted && updatedPlan.paidInstallments < updatedPlan.numberOfInstallments) {
-                                val basePersianDate = PersianDateHelper.fromMillis(updatedPlan.startDateMillis)
-                                val nextUnpaidDueMillis = PersianDateHelper.addMonthsToPersianDate(
-                                    startYear = basePersianDate.year,
-                                    startMonth = basePersianDate.month,
-                                    dayOfMonth = updatedPlan.dueDayOfMonth,
-                                    monthsToAdd = updatedPlan.paidInstallments
-                                )
-                                val triggerMillis = computeTriggerTimeMillis(
-                                    dueDateMillis = nextUnpaidDueMillis,
-                                    offsetDays = offsetDays,
-                                    hour = reminderHour,
-                                    minute = reminderMinute
-                                )
-                                val remTitle = "یادآور قسط: ${updatedPlan.title}"
-                                val remDesc = "مبلغ هر قسط: ${PersianNumberFormatter.formatCurrency(updatedPlan.installmentAmount, userPreferences.currency)}"
-                                val remId = repository.syncTargetReminder(
-                                    targetType = ReminderTargetType.INSTALLMENT,
-                                    targetId = updatedPlan.id,
-                                    title = remTitle,
-                                    description = remDesc,
-                                    dueDateTimeMillis = triggerMillis,
-                                    offsetDays = offsetDays,
-                                    enabled = true
-                                )
-                                if (remId != null) {
-                                    AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, triggerMillis)
+                        val needsReminder = enableReminder && !updatedPlan.isCompleted && updatedPlan.paidInstallments < updatedPlan.numberOfInstallments
+
+                        val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
+                            coroutineScope.launch {
+                                repository.updateInstallmentPlan(updatedPlan)
+                                if (needsReminder && resolvedTriggerMillis != null) {
+                                    val remTitle = context.getString(R.string.inst_rem_title, updatedPlan.title)
+                                    val remDesc = context.getString(R.string.inst_rem_desc_each, PersianNumberFormatter.formatCurrency(updatedPlan.installmentAmount, userPreferences.currency))
+                                    val remId = repository.syncTargetReminder(
+                                        targetType = ReminderTargetType.INSTALLMENT,
+                                        targetId = updatedPlan.id,
+                                        title = remTitle,
+                                        description = remDesc,
+                                        dueDateTimeMillis = resolvedTriggerMillis,
+                                        offsetDays = offsetDays,
+                                        enabled = true
+                                    )
+                                    if (remId != null) {
+                                        when (val result = AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis)) {
+                                            is AlarmScheduleResult.Success -> Unit
+                                            is AlarmScheduleResult.ExactAlarmPermissionMissing -> showExactAlarmDialog = true
+                                            is AlarmScheduleResult.Error -> {
+                                                Log.e("InstallmentDetail", "Installment alarm schedule failed: ${result.reason}", result.throwable)
+                                                Toast.makeText(context, context.getString(R.string.inst_alarm_err_toast), Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    repository.removeTargetReminders(ReminderTargetType.INSTALLMENT, updatedPlan.id)
                                 }
-                            } else {
-                                repository.removeTargetReminders(ReminderTargetType.INSTALLMENT, updatedPlan.id)
+                                Toast.makeText(context, context.getString(R.string.inst_plan_updated_toast), Toast.LENGTH_SHORT).show()
+                                showEditPlanDialog = false
                             }
-                            Toast.makeText(context, "اقساط بروزرسانی شد ✓", Toast.LENGTH_SHORT).show()
-                            showEditPlanDialog = false
+                        }
+
+                        if (needsReminder) {
+                            val basePersianDate = PersianDateHelper.fromMillis(updatedPlan.startDateMillis)
+                            val nextUnpaidDueMillis = PersianDateHelper.addMonthsToPersianDate(
+                                startYear = basePersianDate.year,
+                                startMonth = basePersianDate.month,
+                                dayOfMonth = updatedPlan.dueDayOfMonth,
+                                monthsToAdd = updatedPlan.paidInstallments
+                            )
+                            val eval = AlarmHelper.evaluateTriggerTime(nextUnpaidDueMillis, offsetDays, reminderHour, reminderMinute)
+                            if (eval.isInPast) {
+                                pendingPastDetailSave = { immediateMs -> performSave(immediateMs) }
+                            } else {
+                                performSave(eval.triggerMillis)
+                            }
+                        } else {
+                            performSave(null)
                         }
                     }
+                )
+            }
+
+            pendingPastDetailSave?.let { onConfirmImmediate ->
+                PastReminderTimeDialog(
+                    onConfirmImmediate = {
+                        val action = onConfirmImmediate
+                        pendingPastDetailSave = null
+                        action(System.currentTimeMillis() + 3_000L)
+                    },
+                    onChooseAnotherTime = { pendingPastDetailSave = null },
+                    onDismiss = { pendingPastDetailSave = null }
+                )
+            }
+
+            if (showExactAlarmDialog) {
+                ExactAlarmPermissionDialog(
+                    onOpenSettings = { AlarmHelper.openExactAlarmSettings(context) },
+                    onDismiss = { showExactAlarmDialog = false }
                 )
             }
 
             if (showDeletePlanDialog) {
                 AlertDialog(
                     onDismissRequest = { showDeletePlanDialog = false },
-                    title = { Text("حذف اقساط") },
-                    text = { Text("آیا از حذف «${p.title}» اطمینان دارید؟") },
+                    title = { Text(stringResource(R.string.inst_delete_title)) },
+                    text = { Text(stringResource(R.string.inst_delete_confirm, p.title)) },
                     confirmButton = {
                         Button(
                             onClick = {
                                 coroutineScope.launch {
                                     repository.deleteInstallmentPlan(p)
-                                    Toast.makeText(context, "حذف شد", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.inst_deleted_toast), Toast.LENGTH_SHORT).show()
                                     showDeletePlanDialog = false
                                     onBack()
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            Text("حذف")
+                            Text(stringResource(R.string.common_delete))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showDeletePlanDialog = false }) {
-                            Text("انصراف")
+                            Text(stringResource(R.string.common_cancel))
                         }
                     }
                 )
@@ -839,7 +883,7 @@ fun InstallmentDetailScreen(
                     onSave = { updatedItem ->
                         coroutineScope.launch {
                             repository.updateSingleInstallmentAndSyncPlan(p, updatedItem)
-                            Toast.makeText(context, "قسط بروزرسانی شد ✓", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.inst_detail_single_updated_toast), Toast.LENGTH_SHORT).show()
                             installmentToEdit = null
                         }
                     }
@@ -851,9 +895,9 @@ fun InstallmentDetailScreen(
     if (showPrintDialog && plan != null) {
         val subSections = remember {
             listOf(
-                PrintableSubSection("plan_info", "مشخصات طرح وام و قسط", "عنوان، مرجع، تعداد و کل بازپرداخت"),
-                PrintableSubSection("unpaid", "اقساط پرداخت‌نشده", "اقساط باقی‌مانده در بازه"),
-                PrintableSubSection("paid", "اقساط پرداخت‌شده", "اقساط تسویه‌شده در بازه")
+                PrintableSubSection("plan_info", context.getString(R.string.inst_detail_print_info), context.getString(R.string.inst_detail_print_info_sub)),
+                PrintableSubSection("unpaid", context.getString(R.string.inst_print_unpaid), context.getString(R.string.inst_detail_print_unpaid_sub)),
+                PrintableSubSection("paid", context.getString(R.string.inst_print_paid), context.getString(R.string.inst_print_paid_sub))
             )
         }
         DodotaPrintDialog(
@@ -875,6 +919,7 @@ fun InstallmentDetailScreen(
             onConfirmPrint = { payload ->
                 showPrintDialog = false
                 val doc = DodotaPrintBuilders.buildInstallmentDetailDocument(
+                    context = context,
                     payload = payload,
                     plan = plan!!,
                     installments = installments,
@@ -900,9 +945,13 @@ private fun EditSingleInstallmentDialog(
     var showDatePicker by remember { mutableStateOf(false) }
 
     GraphicalFormDialog(
-        title = "ویرایش قسط ${PersianNumberFormatter.formatDigits(installment.installmentIndex, currency)} از ${PersianNumberFormatter.formatDigits(totalCount, currency)}",
+        title = stringResource(
+            R.string.inst_detail_edit_single_title,
+            PersianNumberFormatter.formatDigits(installment.installmentIndex, currency),
+            PersianNumberFormatter.formatDigits(totalCount, currency)
+        ),
         icon = Icons.Outlined.Edit,
-        confirmText = "ذخیره",
+        confirmText = stringResource(R.string.common_save),
         onConfirm = {
             val newAmount = PersianNumberFormatter.parseAmount(amountText).let {
                 if (it > 0L) it else installment.amount
@@ -922,7 +971,7 @@ private fun EditSingleInstallmentDialog(
             value = amountText,
             onValueChange = { amountText = it },
             currency = currency,
-            label = "مبلغ این قسط"
+            label = stringResource(R.string.inst_detail_single_amount)
         )
         OutlinedButton(
             onClick = { showDatePicker = true },
@@ -931,7 +980,7 @@ private fun EditSingleInstallmentDialog(
         ) {
             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("تاریخ سررسید: ${PersianDateHelper.formatToPersianDate(dueDateMillis, currency.isEnglishDigits)}")
+            Text(stringResource(R.string.inst_detail_single_due, PersianDateHelper.formatToPersianDate(dueDateMillis, currency.isEnglishDigits)))
         }
         Surface(
             shape = RoundedCornerShape(14.dp),
@@ -946,7 +995,7 @@ private fun EditSingleInstallmentDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "وضعیت پرداخت این قسط",
+                    text = stringResource(R.string.inst_detail_single_paid_toggle),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold
                 )

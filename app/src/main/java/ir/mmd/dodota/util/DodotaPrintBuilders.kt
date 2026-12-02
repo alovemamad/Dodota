@@ -1,8 +1,11 @@
 package ir.mmd.dodota.util
 
+import android.content.Context
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.PrintConfirmationPayload
+import ir.mmd.dodota.ui.screens.checklist.checklistCategoryLabelRes
 
 object DodotaPrintBuilders {
 
@@ -29,14 +32,17 @@ object DodotaPrintBuilders {
     // 1. TRANSACTIONS REPORT
     // ------------------------------------------------------------------
     fun buildTransactionsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         transactions: List<TransactionEntity>,
         accounts: List<AccountEntity>,
         categories: List<CategoryEntity>,
         userPreferences: UserPreferences,
-        titleOverride: String = "گزارش تراکنش‌ها",
-        subtitleOverride: String = "صورت‌حساب ریز تراکنش‌های مالی"
+        titleOverride: String? = null,
+        subtitleOverride: String? = null
     ): PrintableReportDocument {
+        val docTitle = titleOverride ?: context.getString(R.string.print_tx_doc_title)
+        val docSubtitle = subtitleOverride ?: context.getString(R.string.print_tx_doc_subtitle)
         val currency = userPreferences.currency
         val accountMap = accounts.associateBy { it.id }
         val categoryMap = categories.associateBy { it.id }
@@ -60,35 +66,41 @@ object DodotaPrintBuilders {
 
         val kpis = buildList {
             if ("income" in payload.selectedSections) {
-                add(PrintKpiItem("جمع درآمدها", fmtMoney(totalIncome, currency), PrintTone.POSITIVE))
+                add(PrintKpiItem(context.getString(R.string.print_tx_summary_income), fmtMoney(totalIncome, currency), PrintTone.POSITIVE))
             }
             if ("expense" in payload.selectedSections) {
-                add(PrintKpiItem("جمع هزینه‌ها", fmtMoney(totalExpense, currency), PrintTone.NEGATIVE))
+                add(PrintKpiItem(context.getString(R.string.print_tx_summary_expense), fmtMoney(totalExpense, currency), PrintTone.NEGATIVE))
             }
             if ("income" in payload.selectedSections && "expense" in payload.selectedSections) {
                 add(
                     PrintKpiItem(
-                        "تراز خالص بازه",
+                        context.getString(R.string.print_tx_summary_net),
                         fmtMoney(netFlow, currency, showSign = true),
                         if (netFlow >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE
                     )
                 )
             }
             if ("transfer" in payload.selectedSections && totalTransfer > 0L) {
-                add(PrintKpiItem("جمع انتقال‌ها", fmtMoney(totalTransfer, currency), PrintTone.INFO))
+                add(PrintKpiItem(context.getString(R.string.tx_print_transfer_title), fmtMoney(totalTransfer, currency), PrintTone.INFO))
             }
-            add(PrintKpiItem("تعداد تراکنش", "${fmtNum(filtered.size, currency)} ردیف", PrintTone.NEUTRAL))
+            add(
+                PrintKpiItem(
+                    context.getString(R.string.print_tx_summary_count),
+                    context.getString(R.string.print_row_count, fmtNum(filtered.size, currency)),
+                    PrintTone.NEUTRAL
+                )
+            )
         }
 
         val headers = buildList {
-            add("ردیف")
-            add("تاریخ")
-            add("نوع")
-            add("عنوان / شرح")
-            add("دسته‌بندی")
-            add("حساب")
-            add("مبلغ")
-            if (payload.includeNotes) add("یادداشت")
+            add(context.getString(R.string.print_col_row))
+            add(context.getString(R.string.print_col_date))
+            add(context.getString(R.string.print_col_type))
+            add(context.getString(R.string.print_col_title_desc))
+            add(context.getString(R.string.print_col_category))
+            add(context.getString(R.string.print_col_account))
+            add(context.getString(R.string.print_col_amount))
+            if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
         }
 
         val rows = filtered.mapIndexed { idx, tx ->
@@ -109,7 +121,7 @@ object DodotaPrintBuilders {
             buildList {
                 add(PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true))
                 add(PrintCell(fmtDate(tx.dateMillis, currency), isNumericOrDate = true))
-                add(PrintCell(tx.type.title, tone = tone))
+                add(PrintCell(context.getString(tx.type.titleRes), tone = tone))
                 add(PrintCell(fmtTextDigits(titleText, currency), isBold = true))
                 add(PrintCell(catName))
                 add(PrintCell(fmtTextDigits(accountDisplay, currency)))
@@ -122,17 +134,23 @@ object DodotaPrintBuilders {
 
         val sections = listOf(
             PrintSectionBlock(
-                title = "فهرست تراکنش‌های انتخاب‌شده",
-                badge = "${fmtNum(rows.size, currency)} تراکنش",
+                title = context.getString(R.string.print_tx_table_title, fmtNum(rows.size, currency)),
+                badge = context.getString(R.string.chart_pie_tx_count, fmtNum(rows.size, currency)),
                 headers = headers,
                 rows = rows,
-                footerSummary = "جمع کل درآمد: ${fmtMoney(totalIncome, currency)}  |  جمع کل هزینه: ${fmtMoney(totalExpense, currency)}  |  تراز: ${fmtMoney(netFlow, currency, showSign = true)}"
+                footerSummary = context.getString(
+                    R.string.print_tx_footer,
+                    fmtMoney(totalIncome, currency),
+                    fmtMoney(totalExpense, currency),
+                    fmtMoney(netFlow, currency, showSign = true)
+                ),
+                emptyMessage = context.getString(R.string.print_tx_empty)
             )
         )
 
         return PrintableReportDocument(
-            documentTitle = titleOverride,
-            subtitle = subtitleOverride,
+            documentTitle = docTitle,
+            subtitle = docSubtitle,
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
@@ -147,6 +165,7 @@ object DodotaPrintBuilders {
     // 2. REPORTS & ANALYTICS DOCUMENT
     // ------------------------------------------------------------------
     fun buildReportsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         transactions: List<TransactionEntity>,
         categories: List<CategoryEntity>,
@@ -172,14 +191,14 @@ object DodotaPrintBuilders {
         val dailyAvgExpense = if (totalExpense > 0L) totalExpense / activeDays else 0L
 
         val kpis = listOf(
-            PrintKpiItem("کل درآمد بازه", fmtMoney(totalIncome, currency), PrintTone.POSITIVE),
-            PrintKpiItem("کل هزینه بازه", fmtMoney(totalExpense, currency), PrintTone.NEGATIVE),
+            PrintKpiItem(context.getString(R.string.print_tx_summary_income), fmtMoney(totalIncome, currency), PrintTone.POSITIVE),
+            PrintKpiItem(context.getString(R.string.print_tx_summary_expense), fmtMoney(totalExpense, currency), PrintTone.NEGATIVE),
             PrintKpiItem(
-                "پس‌انداز خالص",
+                if (netSavings >= 0L) context.getString(R.string.print_rep_net_positive) else context.getString(R.string.print_rep_net_negative),
                 fmtMoney(netSavings, currency, showSign = true),
                 if (netSavings >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE
             ),
-            PrintKpiItem("نرخ پس‌انداز", PersianNumberFormatter.formatPercent(savingsRate, currency.isEnglishDigits), PrintTone.INFO)
+            PrintKpiItem(context.getString(R.string.print_goals_col_pct), PersianNumberFormatter.formatPercent(savingsRate, currency.isEnglishDigits), PrintTone.INFO)
         )
 
         val sections = mutableListOf<PrintSectionBlock>()
@@ -189,33 +208,48 @@ object DodotaPrintBuilders {
             val biggestInc = filtered.filter { it.type == TransactionType.INCOME }.maxByOrNull { it.amount }
             val kpiRows = listOf(
                 listOf(
-                    PrintCell("تعداد کل تراکنش‌ها", isBold = true),
-                    PrintCell("${fmtNum(filtered.size, currency)} تراکنش", isNumericOrDate = true)
+                    PrintCell(context.getString(R.string.print_tx_summary_count), isBold = true),
+                    PrintCell(context.getString(R.string.chart_pie_tx_count, fmtNum(filtered.size, currency)), isNumericOrDate = true)
                 ),
                 listOf(
-                    PrintCell("میانگین هزینه روزانه (در روزهای فعال)", isBold = true),
+                    PrintCell(context.getString(R.string.print_rep_daily_avg), isBold = true),
                     PrintCell(fmtMoney(dailyAvgExpense, currency), isNumericOrDate = true, tone = PrintTone.NEGATIVE)
                 ),
                 listOf(
-                    PrintCell("بیشترین هزینه تک‌موردی", isBold = true),
+                    PrintCell(context.getString(R.string.print_rep_biggest_exp), isBold = true),
                     PrintCell(
-                        if (biggestExp != null) "${biggestExp.title.ifBlank { "هزینه" }} (${fmtMoney(biggestExp.amount, currency)})" else "—",
+                        if (biggestExp != null) {
+                            context.getString(
+                                R.string.print_rep_item_with_amount,
+                                biggestExp.title.ifBlank { context.getString(R.string.enum_tx_expense) },
+                                fmtMoney(biggestExp.amount, currency)
+                            )
+                        } else "—",
                         tone = PrintTone.NEGATIVE
                     )
                 ),
                 listOf(
-                    PrintCell("بیشترین درآمد تک‌موردی", isBold = true),
+                    PrintCell(context.getString(R.string.print_rep_biggest_inc), isBold = true),
                     PrintCell(
-                        if (biggestInc != null) "${biggestInc.title.ifBlank { "درآمد" }} (${fmtMoney(biggestInc.amount, currency)})" else "—",
+                        if (biggestInc != null) {
+                            context.getString(
+                                R.string.print_rep_item_with_amount,
+                                biggestInc.title.ifBlank { context.getString(R.string.enum_tx_income) },
+                                fmtMoney(biggestInc.amount, currency)
+                            )
+                        } else "—",
                         tone = PrintTone.POSITIVE
                     )
                 )
             )
             sections.add(
                 PrintSectionBlock(
-                    title = "شاخص‌های تحلیلی و عملکرد مالی",
-                    badge = "خلاصه آماری",
-                    headers = listOf("شاخص مالی", "مقدار"),
+                    title = context.getString(R.string.print_rep_kpi_sec_title),
+                    badge = context.getString(R.string.print_rep_kpi_sec_badge),
+                    headers = listOf(
+                        context.getString(R.string.print_rep_kpi_col_metric),
+                        context.getString(R.string.print_rep_kpi_col_value)
+                    ),
                     rows = kpiRows
                 )
             )
@@ -228,24 +262,31 @@ object DodotaPrintBuilders {
                 .sortedByDescending { it.value.sumOf { tx -> tx.amount } }
 
             val catRows = expenseGroups.mapIndexed { idx, (catId, txs) ->
-                val catName = catId?.let { categoryMap[it]?.name } ?: "سایر هزینه‌ها"
+                val catName = catId?.let { categoryMap[it]?.name } ?: context.getString(R.string.print_rep_other_expenses)
                 val sum = txs.sumOf { it.amount }
                 val share = if (totalExpense > 0L) ((sum.toDouble() / totalExpense.toDouble()) * 100).toInt() else 0
                 listOf(
                     PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true),
                     PrintCell(catName, isBold = true),
-                    PrintCell("${fmtNum(txs.size, currency)} تراکنش", isNumericOrDate = true),
+                    PrintCell(context.getString(R.string.chart_pie_tx_count, fmtNum(txs.size, currency)), isNumericOrDate = true),
                     PrintCell(PersianNumberFormatter.formatPercent(share, currency.isEnglishDigits), isNumericOrDate = true, tone = PrintTone.INFO),
                     PrintCell(fmtMoney(sum, currency), isNumericOrDate = true, isBold = true, tone = PrintTone.NEGATIVE)
                 )
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "تفکیک هزینه‌ها بر اساس دسته‌بندی",
-                    badge = "${fmtNum(catRows.size, currency)} دسته",
-                    headers = listOf("ردیف", "دسته‌بندی", "تعداد", "سهم", "جمع مبلغ"),
+                    title = context.getString(R.string.print_rep_expense_cats),
+                    badge = context.getString(R.string.comp_chart_category_count, fmtNum(catRows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_col_row),
+                        context.getString(R.string.print_col_category),
+                        context.getString(R.string.print_col_count),
+                        context.getString(R.string.print_col_share_pct),
+                        context.getString(R.string.print_col_total)
+                    ),
                     rows = catRows,
-                    footerSummary = "جمع کل هزینه‌های دسته‌بندی‌شده: ${fmtMoney(totalExpense, currency)}"
+                    footerSummary = context.getString(R.string.print_rep_exp_cats_footer, fmtMoney(totalExpense, currency)),
+                    emptyMessage = context.getString(R.string.print_rep_expense_empty)
                 )
             )
         }
@@ -282,9 +323,14 @@ object DodotaPrintBuilders {
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "روند و مقایسه ۶ ماهه اخیر",
-                    badge = "${fmtNum(monthRows.size, currency)} ماه",
-                    headers = listOf("ماه", "درآمد", "هزینه", "تراز خالص"),
+                    title = context.getString(R.string.print_rep_monthly_title),
+                    badge = context.getString(R.string.print_rep_monthly_badge, fmtNum(monthRows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_rep_col_month),
+                        context.getString(R.string.enum_tx_income),
+                        context.getString(R.string.enum_tx_expense),
+                        context.getString(R.string.calendar_summary_net)
+                    ),
                     rows = monthRows
                 )
             )
@@ -292,6 +338,7 @@ object DodotaPrintBuilders {
 
         if ("transactions" in payload.selectedSections) {
             val txDoc = buildTransactionsDocument(
+                context = context,
                 payload = payload.copy(selectedSections = setOf("income", "expense", "transfer")),
                 transactions = filtered,
                 accounts = accounts,
@@ -302,8 +349,8 @@ object DodotaPrintBuilders {
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش تحلیلی و آمار مالی",
-            subtitle = "تحلیل عملکرد درآمد، هزینه و دسته‌بندی‌ها",
+            documentTitle = context.getString(R.string.print_rep_doc_title),
+            subtitle = context.getString(R.string.print_rep_doc_subtitle),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
@@ -318,6 +365,7 @@ object DodotaPrintBuilders {
     // 3. ACCOUNTS DOCUMENT
     // ------------------------------------------------------------------
     fun buildAccountsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         accounts: List<AccountEntity>,
         userPreferences: UserPreferences
@@ -334,21 +382,29 @@ object DodotaPrintBuilders {
         val showCardDetails = "card_details" in payload.selectedSections
 
         val kpis = listOf(
-            PrintKpiItem("موجودی کل حساب‌های فعال", fmtMoney(totalBalance, currency), PrintTone.POSITIVE),
-            PrintKpiItem("تعداد حساب‌های فعال", "${fmtNum(activeAccounts.size, currency)} حساب", PrintTone.INFO),
-            PrintKpiItem("تعداد کل کارت و حساب", "${fmtNum(accounts.size, currency)} مورد", PrintTone.NEUTRAL)
+            PrintKpiItem(context.getString(R.string.print_acc_summary_total), fmtMoney(totalBalance, currency), PrintTone.POSITIVE),
+            PrintKpiItem(
+                context.getString(R.string.print_acc_summary_active),
+                context.getString(R.string.print_acc_active_count_val, fmtNum(activeAccounts.size, currency)),
+                PrintTone.INFO
+            ),
+            PrintKpiItem(
+                context.getString(R.string.accounts_title),
+                context.getString(R.string.common_item_count, fmtNum(accounts.size, currency)),
+                PrintTone.NEUTRAL
+            )
         )
 
         val headers = buildList {
-            add("ردیف")
-            add("نام حساب")
-            add("نوع")
-            add("بانک")
+            add(context.getString(R.string.print_col_row))
+            add(context.getString(R.string.print_col_account_name))
+            add(context.getString(R.string.print_col_type))
+            add(context.getString(R.string.print_col_bank))
             if (showCardDetails) {
-                add("شماره کارت")
-                add("شماره حساب / شبا")
+                add(context.getString(R.string.print_col_card_no))
+                add(context.getString(R.string.print_acc_col_acc_sheba))
             }
-            add("موجودی")
+            add(context.getString(R.string.print_col_balance))
         }
 
         val rows = targetAccounts.mapIndexed { idx, acc ->
@@ -356,14 +412,15 @@ object DodotaPrintBuilders {
                 fmtTextDigits(acc.cardNumber.chunked(4).joinToString("-"), currency)
             } else "—"
             val accSheba = buildList {
-                if (acc.accountNumber.isNotBlank()) add("حساب: ${fmtTextDigits(acc.accountNumber, currency)}")
-                if (acc.shebaNumber.isNotBlank()) add("شبا: ${fmtTextDigits(acc.shebaNumber, currency)}")
+                if (acc.accountNumber.isNotBlank()) add(context.getString(R.string.print_acc_acc_prefix, fmtTextDigits(acc.accountNumber, currency)))
+                if (acc.shebaNumber.isNotBlank()) add(context.getString(R.string.print_acc_sheba_prefix, fmtTextDigits(acc.shebaNumber, currency)))
             }.joinToString(" | ").ifBlank { "—" }
 
+            val inactiveSuffix = if (!acc.isActive) " ${context.getString(R.string.print_acc_status_inactive_paren)}" else ""
             buildList {
                 add(PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true))
-                add(PrintCell(fmtTextDigits(acc.name, currency) + if (!acc.isActive) " (غیرفعال)" else "", isBold = true))
-                add(PrintCell(acc.type.title))
+                add(PrintCell(fmtTextDigits(acc.name, currency) + inactiveSuffix, isBold = true))
+                add(PrintCell(context.getString(acc.type.titleRes)))
                 add(PrintCell(acc.bankName.ifBlank { "—" }))
                 if (showCardDetails) {
                     add(PrintCell(cardFormatted, isNumericOrDate = true))
@@ -381,9 +438,9 @@ object DodotaPrintBuilders {
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش حساب‌ها و کارت‌های بانکی",
-            subtitle = "فهرست موجودی و مشخصات حساب‌های مالی",
-            dateRangeLabel = "وضعیت فعلی",
+            documentTitle = context.getString(R.string.print_acc_doc_title),
+            subtitle = context.getString(R.string.print_acc_doc_subtitle),
+            dateRangeLabel = context.getString(R.string.print_acc_current_status),
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
@@ -391,11 +448,12 @@ object DodotaPrintBuilders {
             kpis = kpis,
             sections = listOf(
                 PrintSectionBlock(
-                    title = "لیست حساب‌ها و موجودی‌ها",
-                    badge = "${fmtNum(rows.size, currency)} حساب",
+                    title = context.getString(R.string.print_acc_table_title, fmtNum(rows.size, currency)),
+                    badge = context.getString(R.string.print_acc_active_count_val, fmtNum(rows.size, currency)),
                     headers = headers,
                     rows = rows,
-                    footerSummary = "جمع کل موجودی حساب‌های درج‌شده: ${fmtMoney(targetAccounts.sumOf { it.balance }, currency)}"
+                    footerSummary = context.getString(R.string.print_acc_footer_sum, fmtMoney(targetAccounts.sumOf { it.balance }, currency)),
+                    emptyMessage = context.getString(R.string.print_acc_empty)
                 )
             )
         )
@@ -405,6 +463,7 @@ object DodotaPrintBuilders {
     // 4. ACCOUNT DETAIL STATEMENT
     // ------------------------------------------------------------------
     fun buildAccountDetailDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         account: AccountEntity,
         transactions: List<TransactionEntity>,
@@ -416,18 +475,26 @@ object DodotaPrintBuilders {
         val sections = mutableListOf<PrintSectionBlock>()
 
         if ("account_info" in payload.selectedSections) {
+            val typeAndBank = if (account.bankName.isNotBlank()) {
+                "${context.getString(account.type.titleRes)} — ${account.bankName}"
+            } else {
+                context.getString(account.type.titleRes)
+            }
             val infoRows = listOf(
-                listOf(PrintCell("نام حساب", isBold = true), PrintCell(fmtTextDigits(account.name, currency))),
-                listOf(PrintCell("نوع و بانک", isBold = true), PrintCell("${account.type.title} ${if (account.bankName.isNotBlank()) "— ${account.bankName}" else ""}")),
-                listOf(PrintCell("شماره کارت", isBold = true), PrintCell(if (account.cardNumber.isNotBlank()) fmtTextDigits(account.cardNumber.chunked(4).joinToString("-"), currency) else "—", isNumericOrDate = true)),
-                listOf(PrintCell("شماره حساب / شبا", isBold = true), PrintCell(listOfNotNull(account.accountNumber.takeIf { it.isNotBlank() }, account.shebaNumber.takeIf { it.isNotBlank() }).joinToString(" | ").ifBlank { "—" }, isNumericOrDate = true)),
-                listOf(PrintCell("موجودی فعلی", isBold = true), PrintCell(fmtMoney(account.balance, currency), isNumericOrDate = true, isBold = true, tone = PrintTone.POSITIVE))
+                listOf(PrintCell(context.getString(R.string.print_acc_detail_field_title), isBold = true), PrintCell(fmtTextDigits(account.name, currency))),
+                listOf(PrintCell(context.getString(R.string.print_acc_detail_field_type), isBold = true), PrintCell(typeAndBank)),
+                listOf(PrintCell(context.getString(R.string.print_acc_detail_field_card), isBold = true), PrintCell(if (account.cardNumber.isNotBlank()) fmtTextDigits(account.cardNumber.chunked(4).joinToString("-"), currency) else "—", isNumericOrDate = true)),
+                listOf(PrintCell(context.getString(R.string.print_acc_col_acc_sheba), isBold = true), PrintCell(listOfNotNull(account.accountNumber.takeIf { it.isNotBlank() }, account.shebaNumber.takeIf { it.isNotBlank() }).joinToString(" | ").ifBlank { "—" }, isNumericOrDate = true)),
+                listOf(PrintCell(context.getString(R.string.print_acc_detail_field_balance), isBold = true), PrintCell(fmtMoney(account.balance, currency), isNumericOrDate = true, isBold = true, tone = PrintTone.POSITIVE))
             )
             sections.add(
                 PrintSectionBlock(
-                    title = "مشخصات حساب",
-                    badge = account.type.title,
-                    headers = listOf("عنوان", "اطلاعات"),
+                    title = context.getString(R.string.print_acc_detail_info_sec),
+                    badge = context.getString(account.type.titleRes),
+                    headers = listOf(
+                        context.getString(R.string.print_acc_detail_col_label),
+                        context.getString(R.string.print_acc_detail_col_val)
+                    ),
                     rows = infoRows
                 )
             )
@@ -440,29 +507,37 @@ object DodotaPrintBuilders {
                 if ("transfer" in payload.selectedSections) add("transfer")
             }
         )
+        val bankOrType = account.bankName.ifBlank { context.getString(account.type.titleRes) }
+        val docTitle = context.getString(R.string.print_acc_detail_doc_title, account.name)
+        val docSubtitle = context.getString(
+            R.string.print_acc_detail_subtitle_with_bank,
+            context.getString(account.type.titleRes),
+            bankOrType
+        )
         val txDoc = buildTransactionsDocument(
+            context = context,
             payload = txPayload,
             transactions = transactions,
             accounts = allAccounts,
             categories = categories,
             userPreferences = userPreferences,
-            titleOverride = "صورت‌حساب ${account.name}",
-            subtitleOverride = "گردش و جزئیات حساب ${account.bankName.ifBlank { account.type.title }}"
+            titleOverride = docTitle,
+            subtitleOverride = docSubtitle
         )
         if (txPayload.selectedSections.isNotEmpty()) {
             sections.addAll(txDoc.sections)
         }
 
         return PrintableReportDocument(
-            documentTitle = "صورت‌حساب ${account.name}",
-            subtitle = "مشخصات و گردش مالی حساب",
+            documentTitle = docTitle,
+            subtitle = context.getString(R.string.print_acc_detail_subtitle_default),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("موجودی فعلی حساب", fmtMoney(account.balance, currency), PrintTone.INFO)
+                PrintKpiItem(context.getString(R.string.print_acc_detail_current_bal), fmtMoney(account.balance, currency), PrintTone.INFO)
             ) + txDoc.kpis.take(3),
             sections = sections
         )
@@ -472,6 +547,7 @@ object DodotaPrintBuilders {
     // 5. DEBTS & RECEIVABLES DOCUMENT
     // ------------------------------------------------------------------
     fun buildDebtsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         debts: List<DebtEntity>,
         userPreferences: UserPreferences
@@ -504,14 +580,14 @@ object DodotaPrintBuilders {
 
         val kpis = buildList {
             if ("debts_owe" in payload.selectedSections) {
-                add(PrintKpiItem("مانده بدهی‌ها", fmtMoney(totalDebtRem, currency), PrintTone.NEGATIVE))
+                add(PrintKpiItem(context.getString(R.string.print_debt_sum_owe), fmtMoney(totalDebtRem, currency), PrintTone.NEGATIVE))
             }
             if ("receivables" in payload.selectedSections) {
-                add(PrintKpiItem("مانده طلب‌ها", fmtMoney(totalRecRem, currency), PrintTone.POSITIVE))
+                add(PrintKpiItem(context.getString(R.string.print_debt_sum_rec), fmtMoney(totalRecRem, currency), PrintTone.POSITIVE))
             }
             add(
                 PrintKpiItem(
-                    "تراز طلب و بدهی",
+                    context.getString(R.string.print_debt_sum_net),
                     fmtMoney(totalRecRem - totalDebtRem, currency, showSign = true),
                     if (totalRecRem >= totalDebtRem) PrintTone.POSITIVE else PrintTone.NEGATIVE
                 )
@@ -520,15 +596,15 @@ object DodotaPrintBuilders {
 
         fun buildTableSection(title: String, items: List<DebtEntity>, isDebt: Boolean): PrintSectionBlock {
             val headers = buildList {
-                add("ردیف")
-                add("شخص / شرکت")
-                add("تاریخ ثبت")
-                add("سررسید")
-                add("کل مبلغ")
-                add("پرداخت/وصول‌شده")
-                add("مانده")
-                add("وضعیت")
-                if (payload.includeNotes) add("توضیحات")
+                add(context.getString(R.string.print_col_row))
+                add(context.getString(R.string.print_col_person))
+                add(context.getString(R.string.print_col_date))
+                add(context.getString(R.string.print_col_due_date))
+                add(context.getString(R.string.print_col_total))
+                add(context.getString(R.string.print_debt_col_paid_received))
+                add(context.getString(R.string.print_col_remaining))
+                add(context.getString(R.string.print_col_status))
+                if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
             }
             val rows = items.mapIndexed { idx, d ->
                 val rem = (d.totalAmount - d.paidAmount).coerceAtLeast(0L)
@@ -542,7 +618,7 @@ object DodotaPrintBuilders {
                     add(PrintCell(fmtMoney(d.totalAmount, currency), isNumericOrDate = true))
                     add(PrintCell(fmtMoney(d.paidAmount, currency), isNumericOrDate = true, tone = PrintTone.POSITIVE))
                     add(PrintCell(fmtMoney(rem, currency), isNumericOrDate = true, isBold = true, tone = tone))
-                    add(PrintCell(if (isSettled) "تسویه‌شده" else d.status.title, tone = tone))
+                    add(PrintCell(if (isSettled) context.getString(R.string.enum_debt_status_settled) else context.getString(d.status.titleRes), tone = tone))
                     if (payload.includeNotes) {
                         add(PrintCell(fmtTextDigits(d.notes.ifBlank { "—" }, currency)))
                     }
@@ -552,25 +628,26 @@ object DodotaPrintBuilders {
             val sumRem = items.sumOf { (it.totalAmount - it.paidAmount).coerceAtLeast(0L) }
             return PrintSectionBlock(
                 title = title,
-                badge = "${fmtNum(items.size, currency)} مورد",
+                badge = context.getString(R.string.common_item_count, fmtNum(items.size, currency)),
                 headers = headers,
                 rows = rows,
-                footerSummary = "جمع کل: ${fmtMoney(sumTotal, currency)}  |  مانده باقیمانده: ${fmtMoney(sumRem, currency)}"
+                footerSummary = context.getString(R.string.print_debt_footer_sum, fmtMoney(sumTotal, currency), fmtMoney(sumRem, currency)),
+                emptyMessage = if (isDebt) context.getString(R.string.print_debt_empty_owe) else context.getString(R.string.print_debt_empty_rec)
             )
         }
 
         val sections = buildList {
             if ("debts_owe" in payload.selectedSections) {
-                add(buildTableSection("فهرست بدهی‌های من", myDebts, isDebt = true))
+                add(buildTableSection(context.getString(R.string.print_debt_sec_owe), myDebts, isDebt = true))
             }
             if ("receivables" in payload.selectedSections) {
-                add(buildTableSection("فهرست طلب‌های من", myReceivables, isDebt = false))
+                add(buildTableSection(context.getString(R.string.print_debt_sec_rec), myReceivables, isDebt = false))
             }
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش بدهی‌ها و طلب‌ها",
-            subtitle = "وضعیت تسویه و سررسید بدهی‌ها و مطالبات",
+            documentTitle = context.getString(R.string.print_debt_doc_title),
+            subtitle = context.getString(R.string.print_debt_doc_subtitle),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
@@ -585,6 +662,7 @@ object DodotaPrintBuilders {
     // 6. DEBT DETAIL DOCUMENT
     // ------------------------------------------------------------------
     fun buildDebtDetailDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         debt: DebtEntity,
         payments: List<DebtPaymentEntity>,
@@ -598,21 +676,25 @@ object DodotaPrintBuilders {
             .filter { inRange(it.dateMillis, payload.startMillis, payload.endMillis) }
             .sortedByDescending { it.dateMillis }
 
+        val typeLabel = context.getString(debt.type.titleRes)
         val sections = mutableListOf<PrintSectionBlock>()
         if ("debt_summary" in payload.selectedSections) {
             val summaryRows = listOf(
-                listOf(PrintCell("طرف حساب", isBold = true), PrintCell(fmtTextDigits(debt.personOrCompanyName, currency), isBold = true)),
-                listOf(PrintCell("نوع پرونده", isBold = true), PrintCell(if (debt.isCheck) "چک (${debt.type.title})" else debt.type.title)),
-                listOf(PrintCell("تاریخ ثبت / سررسید", isBold = true), PrintCell("${fmtDate(debt.startDateMillis, currency)}  تا  ${fmtDate(debt.dueDateMillis, currency)}", isNumericOrDate = true)),
-                listOf(PrintCell("مبلغ کل", isBold = true), PrintCell(fmtMoney(debt.totalAmount, currency), isNumericOrDate = true)),
-                listOf(PrintCell("مبلغ پرداخت / وصول‌شده", isBold = true), PrintCell(fmtMoney(debt.paidAmount, currency), isNumericOrDate = true, tone = PrintTone.POSITIVE)),
-                listOf(PrintCell("مانده باقیمانده", isBold = true), PrintCell(fmtMoney(rem, currency), isNumericOrDate = true, isBold = true, tone = if (rem == 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE))
+                listOf(PrintCell(context.getString(R.string.print_debt_detail_field_person), isBold = true), PrintCell(fmtTextDigits(debt.personOrCompanyName, currency), isBold = true)),
+                listOf(PrintCell(context.getString(R.string.print_debt_detail_col_type), isBold = true), PrintCell(if (debt.isCheck) context.getString(R.string.print_debt_detail_check_type, typeLabel) else typeLabel)),
+                listOf(PrintCell(context.getString(R.string.print_debt_detail_reg_due), isBold = true), PrintCell(context.getString(R.string.print_debt_detail_date_range, fmtDate(debt.startDateMillis, currency), fmtDate(debt.dueDateMillis, currency)), isNumericOrDate = true)),
+                listOf(PrintCell(context.getString(R.string.print_col_total), isBold = true), PrintCell(fmtMoney(debt.totalAmount, currency), isNumericOrDate = true)),
+                listOf(PrintCell(context.getString(R.string.print_debt_col_paid_received), isBold = true), PrintCell(fmtMoney(debt.paidAmount, currency), isNumericOrDate = true, tone = PrintTone.POSITIVE)),
+                listOf(PrintCell(context.getString(R.string.print_col_remaining), isBold = true), PrintCell(fmtMoney(rem, currency), isNumericOrDate = true, isBold = true, tone = if (rem == 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE))
             )
             sections.add(
                 PrintSectionBlock(
-                    title = "مشخصات پرونده",
-                    badge = if (rem == 0L) "تسویه‌شده" else debt.status.title,
-                    headers = listOf("عنوان", "مقدار"),
+                    title = context.getString(R.string.print_debt_detail_info_sec, typeLabel),
+                    badge = if (rem == 0L) context.getString(R.string.enum_debt_status_settled) else context.getString(debt.status.titleRes),
+                    headers = listOf(
+                        context.getString(R.string.print_acc_detail_col_label),
+                        context.getString(R.string.print_rep_kpi_col_value)
+                    ),
                     rows = summaryRows
                 )
             )
@@ -620,11 +702,11 @@ object DodotaPrintBuilders {
 
         if ("payments" in payload.selectedSections) {
             val headers = buildList {
-                add("ردیف")
-                add("تاریخ")
-                add("حساب")
-                add("مبلغ")
-                if (payload.includeNotes) add("یادداشت")
+                add(context.getString(R.string.print_col_row))
+                add(context.getString(R.string.print_col_date))
+                add(context.getString(R.string.print_col_account))
+                add(context.getString(R.string.print_col_amount))
+                if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
             }
             val rows = filteredPayments.mapIndexed { idx, p ->
                 buildList {
@@ -637,27 +719,28 @@ object DodotaPrintBuilders {
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "تاریخچه پرداخت‌ها / وصول‌ها",
-                    badge = "${fmtNum(rows.size, currency)} تراکنش",
+                    title = context.getString(R.string.print_debt_detail_history_sec),
+                    badge = context.getString(R.string.chart_pie_tx_count, fmtNum(rows.size, currency)),
                     headers = headers,
                     rows = rows,
-                    footerSummary = "جمع پرداختی‌های این بازه: ${fmtMoney(filteredPayments.sumOf { it.amount }, currency)}"
+                    footerSummary = context.getString(R.string.print_debt_detail_history_footer, fmtMoney(filteredPayments.sumOf { it.amount }, currency)),
+                    emptyMessage = context.getString(R.string.print_debt_detail_history_empty)
                 )
             )
         }
 
         return PrintableReportDocument(
-            documentTitle = "پرونده ${debt.personOrCompanyName}",
-            subtitle = if (debt.isCheck) "گزارش چک و تاریخچه تسویه" else "گزارش جزئیات ${debt.type.title}",
+            documentTitle = context.getString(R.string.print_debt_detail_doc_title, debt.personOrCompanyName),
+            subtitle = context.getString(R.string.print_debt_detail_doc_sub),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("مبلغ کل", fmtMoney(debt.totalAmount, currency), PrintTone.INFO),
-                PrintKpiItem("پرداخت‌شده", fmtMoney(debt.paidAmount, currency), PrintTone.POSITIVE),
-                PrintKpiItem("مانده", fmtMoney(rem, currency), if (rem == 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE)
+                PrintKpiItem(context.getString(R.string.print_col_total), fmtMoney(debt.totalAmount, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_col_paid), fmtMoney(debt.paidAmount, currency), PrintTone.POSITIVE),
+                PrintKpiItem(context.getString(R.string.print_col_remaining), fmtMoney(rem, currency), if (rem == 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE)
             ),
             sections = sections
         )
@@ -667,11 +750,13 @@ object DodotaPrintBuilders {
     // 7. CHECKS DOCUMENT
     // ------------------------------------------------------------------
     fun buildChecksDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         debts: List<DebtEntity>,
         userPreferences: UserPreferences
     ): PrintableReportDocument {
         val currency = userPreferences.currency
+        // Keep exact Persian keyword matcher for legacy check detection
         val allChecks = debts.filter {
             it.isCheck || it.personOrCompanyName.contains("چک") || it.notes.contains("چک")
         }
@@ -691,55 +776,67 @@ object DodotaPrintBuilders {
         val totalRem = (totalAll - totalPaid).coerceAtLeast(0L)
 
         val headers = buildList {
-            add("ردیف")
-            add("شماره / عنوان چک")
-            add("نوع")
-            add("سررسید")
-            add("مبلغ چک")
-            add("مانده")
-            add("وضعیت")
-            if (payload.includeNotes) add("توضیحات")
+            add(context.getString(R.string.print_col_row))
+            add(context.getString(R.string.print_checks_col_subject))
+            add(context.getString(R.string.print_col_type))
+            add(context.getString(R.string.print_col_due_date))
+            add(context.getString(R.string.print_col_total))
+            add(context.getString(R.string.print_col_remaining))
+            add(context.getString(R.string.print_col_status))
+            if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
         }
         val rows = filtered.mapIndexed { idx, c ->
             val rem = (c.totalAmount - c.paidAmount).coerceAtLeast(0L)
             val isSettled = c.status == DebtStatus.SETTLED || rem == 0L
             val isIncoming = c.type == DebtType.RECEIVABLE_OWED_TO_ME
-            val title = buildString {
-                append(c.personOrCompanyName)
-                if (c.checkNumber.isNotBlank()) append(" (شماره ${c.checkNumber})")
+            val title = if (c.checkNumber.isNotBlank()) {
+                context.getString(R.string.print_checks_title_with_num, c.personOrCompanyName, c.checkNumber)
+            } else {
+                c.personOrCompanyName
             }
             buildList {
                 add(PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true))
                 add(PrintCell(fmtTextDigits(title, currency), isBold = true))
-                add(PrintCell(if (isIncoming) "دریافتی" else "پرداختی", tone = if (isIncoming) PrintTone.POSITIVE else PrintTone.NEGATIVE))
+                add(
+                    PrintCell(
+                        if (isIncoming) context.getString(R.string.print_checks_type_in) else context.getString(R.string.print_checks_type_out),
+                        tone = if (isIncoming) PrintTone.POSITIVE else PrintTone.NEGATIVE
+                    )
+                )
                 add(PrintCell(fmtDate(c.dueDateMillis, currency), isNumericOrDate = true))
                 add(PrintCell(fmtMoney(c.totalAmount, currency), isNumericOrDate = true))
                 add(PrintCell(fmtMoney(rem, currency), isNumericOrDate = true, isBold = true, tone = if (isSettled) PrintTone.POSITIVE else PrintTone.WARNING))
-                add(PrintCell(if (isSettled) "پاس‌شده" else "در جریان", tone = if (isSettled) PrintTone.POSITIVE else PrintTone.WARNING))
+                add(
+                    PrintCell(
+                        if (isSettled) context.getString(R.string.print_checks_status_passed) else context.getString(R.string.print_checks_status_pending),
+                        tone = if (isSettled) PrintTone.POSITIVE else PrintTone.WARNING
+                    )
+                )
                 if (payload.includeNotes) add(PrintCell(fmtTextDigits(c.notes.ifBlank { "—" }, currency)))
             }
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش چک‌ها",
-            subtitle = "فهرست چک‌های دریافتی و پرداختی و تاریخ سررسید",
+            documentTitle = context.getString(R.string.print_checks_doc_title),
+            subtitle = context.getString(R.string.print_checks_doc_subtitle),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("جمع مبلغ چک‌ها", fmtMoney(totalAll, currency), PrintTone.INFO),
-                PrintKpiItem("مبلغ پاس‌شده", fmtMoney(totalPaid, currency), PrintTone.POSITIVE),
-                PrintKpiItem("مانده در جریان", fmtMoney(totalRem, currency), PrintTone.WARNING)
+                PrintKpiItem(context.getString(R.string.print_col_total), fmtMoney(totalAll, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_checks_status_passed), fmtMoney(totalPaid, currency), PrintTone.POSITIVE),
+                PrintKpiItem(context.getString(R.string.print_checks_sum_pending), fmtMoney(totalRem, currency), PrintTone.WARNING)
             ),
             sections = listOf(
                 PrintSectionBlock(
-                    title = "فهرست چک‌ها",
-                    badge = "${fmtNum(rows.size, currency)} فقره",
+                    title = context.getString(R.string.print_checks_doc_title),
+                    badge = context.getString(R.string.print_checks_badge_count, fmtNum(rows.size, currency)),
                     headers = headers,
                     rows = rows,
-                    footerSummary = "جمع مبلغ چک‌ها: ${fmtMoney(totalAll, currency)}  |  مانده: ${fmtMoney(totalRem, currency)}"
+                    footerSummary = context.getString(R.string.print_checks_footer_sum, fmtMoney(totalAll, currency), fmtMoney(totalRem, currency)),
+                    emptyMessage = context.getString(R.string.print_checks_empty_pending)
                 )
             )
         )
@@ -749,6 +846,7 @@ object DodotaPrintBuilders {
     // 8. INSTALLMENTS HUB & DETAIL DOCUMENTS
     // ------------------------------------------------------------------
     fun buildInstallmentsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         plans: List<InstallmentPlanEntity>,
         allInstallments: List<InstallmentEntity>,
@@ -776,25 +874,43 @@ object DodotaPrintBuilders {
         if (includeUnpaid || includePaid) {
             val instRows = filteredInsts.mapIndexed { idx, inst ->
                 val plan = plansMap[inst.planId]
-                val title = plan?.title ?: "طرح قسط"
+                val title = plan?.title ?: context.getString(R.string.print_inst_unknown_title)
                 val creditor = plan?.creditorOrCompany?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-                val qNum = if (plan != null) "${fmtNum(inst.installmentIndex, currency)} از ${fmtNum(plan.numberOfInstallments, currency)}" else fmtNum(inst.installmentIndex, currency)
+                val qNum = if (plan != null) {
+                    context.getString(
+                        R.string.print_inst_index_of_total,
+                        fmtNum(inst.installmentIndex, currency),
+                        fmtNum(plan.numberOfInstallments, currency)
+                    )
+                } else fmtNum(inst.installmentIndex, currency)
                 listOf(
                     PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true),
                     PrintCell(fmtTextDigits("$title$creditor", currency), isBold = true),
                     PrintCell(qNum, isNumericOrDate = true),
                     PrintCell(fmtDate(inst.dueDateMillis, currency), isNumericOrDate = true),
                     PrintCell(fmtMoney(inst.amount, currency), isNumericOrDate = true, isBold = true, tone = if (inst.isPaid) PrintTone.POSITIVE else PrintTone.NEGATIVE),
-                    PrintCell(if (inst.isPaid) "پرداخت‌شده (${fmtDate(inst.paidDateMillis, currency)})" else "در انتظار پرداخت", tone = if (inst.isPaid) PrintTone.POSITIVE else PrintTone.WARNING)
+                    PrintCell(
+                        if (inst.isPaid) context.getString(R.string.inst_paid_dated, fmtDate(inst.paidDateMillis, currency))
+                        else context.getString(R.string.print_inst_status_waiting),
+                        tone = if (inst.isPaid) PrintTone.POSITIVE else PrintTone.WARNING
+                    )
                 )
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "جدول سررسید اقساط",
-                    badge = "${fmtNum(instRows.size, currency)} قسط",
-                    headers = listOf("ردیف", "عنوان وام / قسط", "شماره قسط", "تاریخ سررسید", "مبلغ قسط", "وضعیت"),
+                    title = context.getString(R.string.print_inst_sec_unpaid),
+                    badge = context.getString(R.string.print_cal_inst_count_val, fmtNum(instRows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_col_row),
+                        context.getString(R.string.print_inst_col_plan_title),
+                        context.getString(R.string.print_inst_col_index),
+                        context.getString(R.string.print_col_due_date),
+                        context.getString(R.string.print_col_amount),
+                        context.getString(R.string.print_col_status)
+                    ),
                     rows = instRows,
-                    footerSummary = "جمع اقساط بازه: ${fmtMoney(totalDue, currency)}  |  پرداخت‌نشده: ${fmtMoney(totalUnpaidAmt, currency)}"
+                    footerSummary = context.getString(R.string.print_inst_footer_sum, fmtMoney(totalDue, currency), fmtMoney(totalUnpaidAmt, currency)),
+                    emptyMessage = context.getString(R.string.print_inst_empty_unpaid)
                 )
             )
         }
@@ -817,32 +933,41 @@ object DodotaPrintBuilders {
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "خلاصه وضعیت طرح‌های وام و قسط",
-                    badge = "${fmtNum(planRows.size, currency)} طرح",
-                    headers = listOf("ردیف", "عنوان طرح", "مرجع / بانک", "تعداد پرداختی", "کل بازپرداخت", "مانده"),
-                    rows = planRows
+                    title = context.getString(R.string.print_inst_sec_plans),
+                    badge = context.getString(R.string.print_inst_plans_badge, fmtNum(planRows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_col_row),
+                        context.getString(R.string.print_inst_col_plan_title),
+                        context.getString(R.string.print_inst_col_creditor),
+                        context.getString(R.string.print_inst_col_paid_of),
+                        context.getString(R.string.print_inst_detail_rem_amt),
+                        context.getString(R.string.print_col_remaining)
+                    ),
+                    rows = planRows,
+                    emptyMessage = context.getString(R.string.print_inst_empty_plans)
                 )
             )
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش اقساط و تسهیلات",
-            subtitle = "فهرست اقساط سررسیددار و وضعیت طرح‌های وام",
+            documentTitle = context.getString(R.string.print_inst_doc_title),
+            subtitle = context.getString(R.string.print_inst_doc_subtitle),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("جمع اقساط بازه", fmtMoney(totalDue, currency), PrintTone.INFO),
-                PrintKpiItem("پرداخت‌شده", fmtMoney(totalPaidAmt, currency), PrintTone.POSITIVE),
-                PrintKpiItem("باقیمانده در انتظار", fmtMoney(totalUnpaidAmt, currency), PrintTone.NEGATIVE)
+                PrintKpiItem(context.getString(R.string.print_inst_sum_unpaid), fmtMoney(totalDue, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_inst_sum_paid), fmtMoney(totalPaidAmt, currency), PrintTone.POSITIVE),
+                PrintKpiItem(context.getString(R.string.print_inst_sum_total_rem), fmtMoney(totalUnpaidAmt, currency), PrintTone.NEGATIVE)
             ),
             sections = sections
         )
     }
 
     fun buildInstallmentDetailDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         plan: InstallmentPlanEntity,
         installments: List<InstallmentEntity>,
@@ -860,15 +985,18 @@ object DodotaPrintBuilders {
         if ("plan_info" in payload.selectedSections) {
             sections.add(
                 PrintSectionBlock(
-                    title = "مشخصات طرح قسط / وام",
-                    badge = if (remAmt == 0L) "تسویه‌شده" else "جاری",
-                    headers = listOf("مشخصه", "اطلاعات"),
+                    title = context.getString(R.string.inst_detail_print_info),
+                    badge = if (remAmt == 0L) context.getString(R.string.enum_debt_status_settled) else context.getString(R.string.print_inst_detail_badge_active),
+                    headers = listOf(
+                        context.getString(R.string.print_acc_detail_col_label),
+                        context.getString(R.string.print_acc_detail_col_val)
+                    ),
                     rows = listOf(
-                        listOf(PrintCell("عنوان طرح", isBold = true), PrintCell(fmtTextDigits(plan.title, currency), isBold = true)),
-                        listOf(PrintCell("بانک / مرجع", isBold = true), PrintCell(plan.creditorOrCompany.ifBlank { "—" })),
-                        listOf(PrintCell("تاریخ شروع", isBold = true), PrintCell(fmtDate(plan.startDateMillis, currency), isNumericOrDate = true)),
-                        listOf(PrintCell("تعداد کل اقساط", isBold = true), PrintCell("${fmtNum(plan.numberOfInstallments, currency)} قسط", isNumericOrDate = true)),
-                        listOf(PrintCell("مبلغ کل بازپرداخت", isBold = true), PrintCell(fmtMoney(totalPlanAmt, currency), isNumericOrDate = true))
+                        listOf(PrintCell(context.getString(R.string.print_inst_col_plan_title), isBold = true), PrintCell(fmtTextDigits(plan.title, currency), isBold = true)),
+                        listOf(PrintCell(context.getString(R.string.print_inst_detail_field_creditor), isBold = true), PrintCell(plan.creditorOrCompany.ifBlank { "—" })),
+                        listOf(PrintCell(context.getString(R.string.print_inst_detail_field_start), isBold = true), PrintCell(fmtDate(plan.startDateMillis, currency), isNumericOrDate = true)),
+                        listOf(PrintCell(context.getString(R.string.print_inst_detail_field_count), isBold = true), PrintCell(context.getString(R.string.print_inst_detail_count_val, fmtNum(plan.numberOfInstallments, currency)), isNumericOrDate = true)),
+                        listOf(PrintCell(context.getString(R.string.print_inst_detail_rem_amt), isBold = true), PrintCell(fmtMoney(totalPlanAmt, currency), isNumericOrDate = true))
                     )
                 )
             )
@@ -885,33 +1013,43 @@ object DodotaPrintBuilders {
                     PrintCell(fmtNum(inst.installmentIndex, currency), isNumericOrDate = true, isBold = true),
                     PrintCell(fmtDate(inst.dueDateMillis, currency), isNumericOrDate = true),
                     PrintCell(fmtMoney(inst.amount, currency), isNumericOrDate = true, isBold = true, tone = if (inst.isPaid) PrintTone.POSITIVE else PrintTone.NEGATIVE),
-                    PrintCell(if (inst.isPaid) "پرداخت‌شده" else "پرداخت‌نشده", tone = if (inst.isPaid) PrintTone.POSITIVE else PrintTone.WARNING),
+                    PrintCell(
+                        if (inst.isPaid) context.getString(R.string.print_inst_status_paid) else context.getString(R.string.print_inst_status_waiting),
+                        tone = if (inst.isPaid) PrintTone.POSITIVE else PrintTone.WARNING
+                    ),
                     PrintCell(fmtDate(inst.paidDateMillis, currency), isNumericOrDate = true)
                 )
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "ریز اقساط طرح",
-                    badge = "${fmtNum(rows.size, currency)} قسط",
-                    headers = listOf("شماره قسط", "تاریخ سررسید", "مبلغ قسط", "وضعیت", "تاریخ پرداخت"),
+                    title = context.getString(R.string.inst_detail_table_title),
+                    badge = context.getString(R.string.print_cal_inst_count_val, fmtNum(rows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_inst_col_index),
+                        context.getString(R.string.print_col_due_date),
+                        context.getString(R.string.print_col_amount),
+                        context.getString(R.string.print_col_status),
+                        context.getString(R.string.print_col_date)
+                    ),
                     rows = rows,
-                    footerSummary = "جمع پرداخت‌شده: ${fmtMoney(paidAmt, currency)}  |  مانده: ${fmtMoney(remAmt, currency)}"
+                    footerSummary = context.getString(R.string.print_inst_detail_footer_sum, fmtMoney(paidAmt, currency), fmtMoney(remAmt, currency)),
+                    emptyMessage = context.getString(R.string.print_inst_empty_unpaid)
                 )
             )
         }
 
         return PrintableReportDocument(
-            documentTitle = "دفترچه اقساط ${plan.title}",
-            subtitle = plan.creditorOrCompany.ifBlank { "جزئیات کامل بازپرداخت اقساط" },
+            documentTitle = context.getString(R.string.print_inst_detail_doc_title, plan.title),
+            subtitle = if (plan.creditorOrCompany.isNotBlank()) context.getString(R.string.print_inst_detail_doc_sub, plan.creditorOrCompany) else context.getString(R.string.print_inst_doc_subtitle),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("کل بازپرداخت", fmtMoney(totalPlanAmt, currency), PrintTone.INFO),
-                PrintKpiItem("پرداخت‌شده", fmtMoney(paidAmt, currency), PrintTone.POSITIVE),
-                PrintKpiItem("مانده", fmtMoney(remAmt, currency), if (remAmt == 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE)
+                PrintKpiItem(context.getString(R.string.print_inst_detail_rem_amt), fmtMoney(totalPlanAmt, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_col_paid), fmtMoney(paidAmt, currency), PrintTone.POSITIVE),
+                PrintKpiItem(context.getString(R.string.print_col_remaining), fmtMoney(remAmt, currency), if (remAmt == 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE)
             ),
             sections = sections
         )
@@ -921,6 +1059,7 @@ object DodotaPrintBuilders {
     // 9. FINANCIAL CALENDAR DOCUMENT
     // ------------------------------------------------------------------
     fun buildCalendarDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         transactions: List<TransactionEntity>,
         accounts: List<AccountEntity>,
@@ -939,6 +1078,7 @@ object DodotaPrintBuilders {
 
         if ("transactions" in payload.selectedSections) {
             val txDoc = buildTransactionsDocument(
+                context = context,
                 payload = payload.copy(selectedSections = setOf("income", "expense", "transfer")),
                 transactions = filteredTxs,
                 accounts = accounts,
@@ -950,6 +1090,7 @@ object DodotaPrintBuilders {
 
         if ("installments" in payload.selectedSections) {
             val instDoc = buildInstallmentsDocument(
+                context = context,
                 payload = payload.copy(selectedSections = setOf("unpaid", "paid")),
                 plans = installmentPlans,
                 allInstallments = allInstallments,
@@ -967,9 +1108,10 @@ object DodotaPrintBuilders {
             val rows = dueDebts.mapIndexed { idx, d ->
                 val rem = (d.totalAmount - d.paidAmount).coerceAtLeast(0L)
                 val isSettled = d.status == DebtStatus.SETTLED || rem == 0L
+                val typeStr = context.getString(d.type.titleRes)
                 listOf(
                     PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true),
-                    PrintCell(if (d.isCheck) "چک (${d.type.title})" else d.type.title),
+                    PrintCell(if (d.isCheck) context.getString(R.string.print_debt_detail_check_type, typeStr) else typeStr),
                     PrintCell(fmtTextDigits(d.personOrCompanyName, currency), isBold = true),
                     PrintCell(fmtDate(d.dueDateMillis ?: d.startDateMillis, currency), isNumericOrDate = true),
                     PrintCell(fmtMoney(d.totalAmount, currency), isNumericOrDate = true),
@@ -978,26 +1120,38 @@ object DodotaPrintBuilders {
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "سررسید چک‌ها، بدهی‌ها و طلب‌های بازه",
-                    badge = "${fmtNum(rows.size, currency)} مورد",
-                    headers = listOf("ردیف", "نوع", "شرح / طرف حساب", "تاریخ", "کل مبلغ", "مانده"),
-                    rows = rows
+                    title = context.getString(R.string.print_cal_sec_debts),
+                    badge = context.getString(R.string.common_item_count, fmtNum(rows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_col_row),
+                        context.getString(R.string.print_col_type),
+                        context.getString(R.string.print_col_title_desc),
+                        context.getString(R.string.print_col_date),
+                        context.getString(R.string.print_col_total),
+                        context.getString(R.string.print_col_remaining)
+                    ),
+                    rows = rows,
+                    emptyMessage = context.getString(R.string.print_cal_empty_obligations)
                 )
             )
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش تقویم مالی و سررسیدها",
-            subtitle = "تراکنش‌ها و تعهدات سررسیددار در بازه انتخابی",
+            documentTitle = context.getString(R.string.print_cal_doc_title, payload.dateRangeLabel.ifBlank { context.getString(R.string.home_calendar_cd) }),
+            subtitle = context.getString(R.string.print_cal_doc_sub),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("درآمد بازه", fmtMoney(inc, currency), PrintTone.POSITIVE),
-                PrintKpiItem("هزینه بازه", fmtMoney(exp, currency), PrintTone.NEGATIVE),
-                PrintKpiItem("اقساط در بازه", "${fmtNum(allInstallments.count { inRange(it.dueDateMillis, payload.startMillis, payload.endMillis) }, currency)} قسط", PrintTone.INFO)
+                PrintKpiItem(context.getString(R.string.print_tx_summary_income), fmtMoney(inc, currency), PrintTone.POSITIVE),
+                PrintKpiItem(context.getString(R.string.print_tx_summary_expense), fmtMoney(exp, currency), PrintTone.NEGATIVE),
+                PrintKpiItem(
+                    context.getString(R.string.installments_title),
+                    context.getString(R.string.print_cal_inst_count_val, fmtNum(allInstallments.count { inRange(it.dueDateMillis, payload.startMillis, payload.endMillis) }, currency)),
+                    PrintTone.INFO
+                )
             ),
             sections = sections
         )
@@ -1007,6 +1161,7 @@ object DodotaPrintBuilders {
     // 10. BUDGETS DOCUMENT
     // ------------------------------------------------------------------
     fun buildBudgetsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         budgets: List<BudgetEntity>,
         categories: List<CategoryEntity>,
@@ -1024,7 +1179,7 @@ object DodotaPrintBuilders {
 
         if ("budgets_status" in payload.selectedSections) {
             val rows = budgets.mapIndexed { idx, b ->
-                val catName = categoryMap[b.categoryId]?.name ?: "دسته‌بندی"
+                val catName = categoryMap[b.categoryId]?.name ?: context.getString(R.string.backup_fallback_category)
                 val spent = monthlyExpenses.filter { it.categoryId == b.categoryId }.sumOf { it.amount }
                 val rem = b.monthlyAmount - spent
                 val percent = if (b.monthlyAmount > 0L) ((spent.toDouble() / b.monthlyAmount.toDouble()) * 100).toInt() else 0
@@ -1044,11 +1199,19 @@ object DodotaPrintBuilders {
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "وضعیت بودجه‌های ماهانه",
-                    badge = "${fmtNum(rows.size, currency)} ردیف",
-                    headers = listOf("ردیف", "دسته‌بندی", "سقف بودجه", "مصرف‌شده", "باقیمانده", "درصد مصرف"),
+                    title = context.getString(R.string.print_budget_table_title, fmtNum(rows.size, currency)),
+                    badge = context.getString(R.string.print_row_count, fmtNum(rows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_col_row),
+                        context.getString(R.string.print_col_category),
+                        context.getString(R.string.print_budget_col_limit),
+                        context.getString(R.string.print_budget_col_spent),
+                        context.getString(R.string.print_budget_col_rem),
+                        context.getString(R.string.print_budget_sum_pct)
+                    ),
                     rows = rows,
-                    footerSummary = "کل بودجه: ${fmtMoney(totalBudget, currency)}  |  جمع مصرفی: ${fmtMoney(totalSpent, currency)}"
+                    footerSummary = context.getString(R.string.print_budget_footer_sum, fmtMoney(totalBudget, currency), fmtMoney(totalSpent, currency)),
+                    emptyMessage = context.getString(R.string.print_budget_empty)
                 )
             )
         }
@@ -1062,32 +1225,38 @@ object DodotaPrintBuilders {
                         PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true),
                         PrintCell(fmtDate(tx.dateMillis, currency), isNumericOrDate = true),
                         PrintCell(tx.categoryId?.let { categoryMap[it]?.name } ?: "—"),
-                        PrintCell(fmtTextDigits(tx.title.ifBlank { "هزینه" }, currency), isBold = true),
+                        PrintCell(fmtTextDigits(tx.title.ifBlank { context.getString(R.string.enum_tx_expense) }, currency), isBold = true),
                         PrintCell(fmtMoney(tx.amount, currency), isNumericOrDate = true, tone = PrintTone.NEGATIVE)
                     )
                 }
             sections.add(
                 PrintSectionBlock(
-                    title = "ریز هزینه‌های مرتبط با بودجه‌ها",
-                    badge = "${fmtNum(detailRows.size, currency)} تراکنش",
-                    headers = listOf("ردیف", "تاریخ", "دسته‌بندی", "عنوان", "مبلغ"),
+                    title = context.getString(R.string.print_budget_exp_detail_title),
+                    badge = context.getString(R.string.chart_pie_tx_count, fmtNum(detailRows.size, currency)),
+                    headers = listOf(
+                        context.getString(R.string.print_col_row),
+                        context.getString(R.string.print_col_date),
+                        context.getString(R.string.print_col_category),
+                        context.getString(R.string.print_col_title_desc),
+                        context.getString(R.string.print_col_amount)
+                    ),
                     rows = detailRows
                 )
             )
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش بودجه‌بندی ($monthTitle)",
-            subtitle = "کنترل سقف هزینه و مصرف ماهانه دسته‌بندی‌ها",
+            documentTitle = context.getString(R.string.print_budget_doc_title, monthTitle),
+            subtitle = context.getString(R.string.print_budget_doc_sub),
             dateRangeLabel = monthTitle,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("کل بودجه تعریف‌شده", fmtMoney(totalBudget, currency), PrintTone.INFO),
-                PrintKpiItem("مصرف‌شده تا امروز", fmtMoney(totalSpent, currency), PrintTone.WARNING),
-                PrintKpiItem("باقیمانده کل", fmtMoney(totalBudget - totalSpent, currency, showSign = true), if (totalBudget >= totalSpent) PrintTone.POSITIVE else PrintTone.NEGATIVE)
+                PrintKpiItem(context.getString(R.string.print_budget_sum_total), fmtMoney(totalBudget, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_budget_sum_spent), fmtMoney(totalSpent, currency), PrintTone.WARNING),
+                PrintKpiItem(context.getString(R.string.print_budget_sum_rem), fmtMoney(totalBudget - totalSpent, currency, showSign = true), if (totalBudget >= totalSpent) PrintTone.POSITIVE else PrintTone.NEGATIVE)
             ),
             sections = sections
         )
@@ -1097,6 +1266,7 @@ object DodotaPrintBuilders {
     // 11. GOALS DOCUMENT
     // ------------------------------------------------------------------
     fun buildGoalsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         goals: List<FinancialGoalEntity>,
         userPreferences: UserPreferences
@@ -1114,14 +1284,14 @@ object DodotaPrintBuilders {
         val totalSaved = filtered.sumOf { it.currentAmount }
 
         val headers = buildList {
-            add("ردیف")
-            add("عنوان هدف")
-            add("مبلغ هدف")
-            add("پس‌انداز فعلی")
-            add("مانده")
-            add("پیشرفت")
-            add("سررسید")
-            if (payload.includeNotes) add("توضیحات")
+            add(context.getString(R.string.print_col_row))
+            add(context.getString(R.string.print_goals_col_title))
+            add(context.getString(R.string.print_goals_col_target))
+            add(context.getString(R.string.print_goals_col_saved))
+            add(context.getString(R.string.print_col_remaining))
+            add(context.getString(R.string.print_goals_col_pct))
+            add(context.getString(R.string.print_col_due_date))
+            if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
         }
         val rows = filtered.mapIndexed { idx, g ->
             val rem = (g.targetAmount - g.currentAmount).coerceAtLeast(0L)
@@ -1140,24 +1310,25 @@ object DodotaPrintBuilders {
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش اهداف مالی و پس‌انداز",
-            subtitle = "میزان پیشرفت و موجودی اختصاص‌یافته به اهداف",
-            dateRangeLabel = "وضعیت فعلی",
+            documentTitle = context.getString(R.string.print_goals_doc_title),
+            subtitle = context.getString(R.string.print_goals_doc_sub),
+            dateRangeLabel = context.getString(R.string.print_acc_current_status),
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("جمع مبلغ اهداف", fmtMoney(totalTarget, currency), PrintTone.INFO),
-                PrintKpiItem("جمع پس‌اندازشده", fmtMoney(totalSaved, currency), PrintTone.POSITIVE),
-                PrintKpiItem("مانده تا تحقق", fmtMoney((totalTarget - totalSaved).coerceAtLeast(0L), currency), PrintTone.WARNING)
+                PrintKpiItem(context.getString(R.string.print_goals_sum_target), fmtMoney(totalTarget, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_goals_sum_saved), fmtMoney(totalSaved, currency), PrintTone.POSITIVE),
+                PrintKpiItem(context.getString(R.string.print_goals_remain_to_goal), fmtMoney((totalTarget - totalSaved).coerceAtLeast(0L), currency), PrintTone.WARNING)
             ),
             sections = listOf(
                 PrintSectionBlock(
-                    title = "فهرست اهداف مالی",
-                    badge = "${fmtNum(rows.size, currency)} هدف",
+                    title = context.getString(R.string.print_goals_table_title, fmtNum(rows.size, currency)),
+                    badge = context.getString(R.string.print_goals_badge_count, fmtNum(rows.size, currency)),
                     headers = headers,
-                    rows = rows
+                    rows = rows,
+                    emptyMessage = context.getString(R.string.print_goals_empty)
                 )
             )
         )
@@ -1167,6 +1338,7 @@ object DodotaPrintBuilders {
     // 12. ASSETS DOCUMENT
     // ------------------------------------------------------------------
     fun buildAssetsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         assets: List<AssetEntity>,
         netWorth: Long,
@@ -1179,12 +1351,15 @@ object DodotaPrintBuilders {
         if ("net_worth_summary" in payload.selectedSections) {
             sections.add(
                 PrintSectionBlock(
-                    title = "خلاصه وضعیت ثروت و دارایی",
-                    badge = "تراز کل",
-                    headers = listOf("سرفصل", "مبلغ"),
+                    title = context.getString(R.string.print_assets_wealth_title),
+                    badge = context.getString(R.string.print_assets_wealth_badge),
+                    headers = listOf(
+                        context.getString(R.string.print_col_title_desc),
+                        context.getString(R.string.print_col_amount)
+                    ),
                     rows = listOf(
-                        listOf(PrintCell("ارزش کل دارایی‌های ثبت‌شده", isBold = true), PrintCell(fmtMoney(totalAssetsVal, currency), isNumericOrDate = true, tone = PrintTone.INFO)),
-                        listOf(PrintCell("ارزش خالص کل (با احتساب حساب‌ها و بدهی‌ها)", isBold = true), PrintCell(fmtMoney(netWorth, currency), isNumericOrDate = true, isBold = true, tone = if (netWorth >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE))
+                        listOf(PrintCell(context.getString(R.string.print_assets_sum_total), isBold = true), PrintCell(fmtMoney(totalAssetsVal, currency), isNumericOrDate = true, tone = PrintTone.INFO)),
+                        listOf(PrintCell(context.getString(R.string.print_assets_networth_full), isBold = true), PrintCell(fmtMoney(netWorth, currency), isNumericOrDate = true, isBold = true, tone = if (netWorth >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE))
                     )
                 )
             )
@@ -1192,18 +1367,18 @@ object DodotaPrintBuilders {
 
         if ("assets_list" in payload.selectedSections) {
             val headers = buildList {
-                add("ردیف")
-                add("نام دارایی")
-                add("دسته‌بندی")
-                add("ارزش تخمینی")
-                add("آخرین بروزرسانی")
-                if (payload.includeNotes) add("توضیحات")
+                add(context.getString(R.string.print_col_row))
+                add(context.getString(R.string.print_assets_col_name))
+                add(context.getString(R.string.print_col_category))
+                add(context.getString(R.string.print_assets_col_value))
+                add(context.getString(R.string.print_col_date))
+                if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
             }
             val rows = assets.mapIndexed { idx, a ->
                 buildList {
                     add(PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true))
                     add(PrintCell(fmtTextDigits(a.name, currency), isBold = true))
-                    add(PrintCell(a.type.title))
+                    add(PrintCell(context.getString(a.type.titleRes)))
                     add(PrintCell(fmtMoney(a.estimatedValue, currency), isNumericOrDate = true, isBold = true, tone = PrintTone.POSITIVE))
                     add(PrintCell(fmtDate(a.lastUpdateMillis, currency), isNumericOrDate = true))
                     if (payload.includeNotes) add(PrintCell(fmtTextDigits(a.notes.ifBlank { "—" }, currency)))
@@ -1211,27 +1386,28 @@ object DodotaPrintBuilders {
             }
             sections.add(
                 PrintSectionBlock(
-                    title = "فهرست دارایی‌ها",
-                    badge = "${fmtNum(rows.size, currency)} دارایی",
+                    title = context.getString(R.string.print_assets_table_title, fmtNum(rows.size, currency)),
+                    badge = context.getString(R.string.print_assets_badge_count, fmtNum(rows.size, currency)),
                     headers = headers,
                     rows = rows,
-                    footerSummary = "جمع ارزش دارایی‌ها: ${fmtMoney(totalAssetsVal, currency)}"
+                    footerSummary = "${context.getString(R.string.print_assets_total_row)} ${fmtMoney(totalAssetsVal, currency)}",
+                    emptyMessage = context.getString(R.string.print_assets_empty)
                 )
             )
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش دارایی‌ها و ارزش خالص",
-            subtitle = "فهرست سرمایه‌ها، اموال و ارزش تخمینی روز",
-            dateRangeLabel = "وضعیت فعلی",
+            documentTitle = context.getString(R.string.print_assets_doc_title),
+            subtitle = context.getString(R.string.print_assets_doc_sub),
+            dateRangeLabel = context.getString(R.string.print_acc_current_status),
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("ارزش کل دارایی‌ها", fmtMoney(totalAssetsVal, currency), PrintTone.INFO),
-                PrintKpiItem("ارزش خالص کل", fmtMoney(netWorth, currency), if (netWorth >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE),
-                PrintKpiItem("تعداد اقلام", "${fmtNum(assets.size, currency)} مورد", PrintTone.NEUTRAL)
+                PrintKpiItem(context.getString(R.string.print_assets_sum_total), fmtMoney(totalAssetsVal, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_assets_networth), fmtMoney(netWorth, currency), if (netWorth >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE),
+                PrintKpiItem(context.getString(R.string.print_assets_sum_count), context.getString(R.string.common_item_count, fmtNum(assets.size, currency)), PrintTone.NEUTRAL)
             ),
             sections = sections
         )
@@ -1241,6 +1417,7 @@ object DodotaPrintBuilders {
     // 13. CHAND ROOZ (چندروز؟) DOCUMENT
     // ------------------------------------------------------------------
     fun buildChandRoozDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         records: List<ChandRoozRecordEntity>,
         userPreferences: UserPreferences
@@ -1267,27 +1444,41 @@ object DodotaPrintBuilders {
         val bankCount = filtered.count { it.category == ChandRoozCategory.BANK }
 
         val kpis = listOf(
-            PrintKpiItem("جمع کل روزها", "${fmtNum(totalDays, currency)} روز", PrintTone.INFO),
-            PrintKpiItem("ماموریت / مرخصی", "${fmtNum(missionDays, currency)} / ${fmtNum(leaveDays, currency)} روز", PrintTone.POSITIVE),
-            PrintKpiItem("استعلاجی / بانک", "${fmtNum(sickDays, currency)} روز / ${fmtNum(bankCount, currency)} مورد", PrintTone.WARNING)
+            PrintKpiItem(
+                context.getString(R.string.print_chandrooz_sum_days),
+                context.getString(R.string.print_chandrooz_days_val, fmtNum(totalDays, currency)),
+                PrintTone.INFO
+            ),
+            PrintKpiItem(
+                context.getString(R.string.print_chandrooz_mission_leave_kpi),
+                context.getString(R.string.print_chandrooz_pair_days, fmtNum(missionDays, currency), fmtNum(leaveDays, currency)),
+                PrintTone.POSITIVE
+            ),
+            PrintKpiItem(
+                context.getString(R.string.print_chandrooz_sick_bank_kpi),
+                context.getString(R.string.print_chandrooz_sick_bank_val, fmtNum(sickDays, currency), fmtNum(bankCount, currency)),
+                PrintTone.WARNING
+            )
         )
 
         val headers = buildList {
-            add("ردیف")
-            add("دسته")
-            add("عنوان")
-            add("تاریخ / بازه")
-            add("تعداد روز")
-            add("محل / مقصد")
-            if (payload.includeNotes) add("توضیحات")
+            add(context.getString(R.string.print_col_row))
+            add(context.getString(R.string.print_col_category))
+            add(context.getString(R.string.print_chandrooz_col_subject))
+            add(context.getString(R.string.print_col_date))
+            add(context.getString(R.string.print_chandrooz_col_days))
+            add(context.getString(R.string.print_chandrooz_col_location))
+            if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
         }
         val rows = filtered.mapIndexed { idx, rec ->
             val catTitle = if (rec.category == ChandRoozCategory.OTHER && rec.customCategory.isNotBlank()) {
                 rec.customCategory
-            } else rec.category.title
+            } else {
+                context.getString(rec.category.titleRes)
+            }
 
             val dateText = if (rec.isRange && fmtDate(rec.startDateMillis, currency) != fmtDate(rec.endDateMillis, currency)) {
-                "${fmtDate(rec.startDateMillis, currency)} تا ${fmtDate(rec.endDateMillis, currency)}"
+                context.getString(R.string.print_debt_detail_date_range, fmtDate(rec.startDateMillis, currency), fmtDate(rec.endDateMillis, currency))
             } else {
                 fmtDate(rec.startDateMillis, currency)
             }
@@ -1296,15 +1487,15 @@ object DodotaPrintBuilders {
                 add(PrintCell(catTitle, isBold = true, tone = PrintTone.INFO))
                 add(PrintCell(fmtTextDigits(rec.title, currency), isBold = true))
                 add(PrintCell(dateText, isNumericOrDate = true))
-                add(PrintCell("${fmtNum(rec.daysCount, currency)} روز", isNumericOrDate = true, isBold = true))
+                add(PrintCell(context.getString(R.string.print_chandrooz_days_val, fmtNum(rec.daysCount, currency)), isNumericOrDate = true, isBold = true))
                 add(PrintCell(fmtTextDigits(rec.location.ifBlank { "—" }, currency)))
                 if (payload.includeNotes) add(PrintCell(fmtTextDigits(rec.note.ifBlank { "—" }, currency)))
             }
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش رویدادهای چندروز؟",
-            subtitle = "فهرست روزهای ماموریت، مرخصی، استعلاجی و بانک",
+            documentTitle = context.getString(R.string.print_chandrooz_doc_title),
+            subtitle = context.getString(R.string.print_chandrooz_doc_sub),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
@@ -1313,11 +1504,12 @@ object DodotaPrintBuilders {
             kpis = kpis,
             sections = listOf(
                 PrintSectionBlock(
-                    title = "سوابق ثبت‌شده",
-                    badge = "${fmtNum(rows.size, currency)} رویداد",
+                    title = context.getString(R.string.print_chandrooz_sec_records),
+                    badge = context.getString(R.string.print_chandrooz_badge_events, fmtNum(rows.size, currency)),
                     headers = headers,
                     rows = rows,
-                    footerSummary = "مجموع کل روزهای انتخاب‌شده: ${fmtNum(totalDays, currency)} روز"
+                    footerSummary = context.getString(R.string.print_chandrooz_footer_sum, fmtNum(totalDays, currency)),
+                    emptyMessage = context.getString(R.string.print_chandrooz_empty)
                 )
             )
         )
@@ -1327,6 +1519,7 @@ object DodotaPrintBuilders {
     // 14. CHECKLISTS DOCUMENT
     // ------------------------------------------------------------------
     fun buildChecklistsDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         checklists: List<ChecklistEntity>,
         allItems: List<ChecklistItemEntity>,
@@ -1346,17 +1539,26 @@ object DodotaPrintBuilders {
             val rows = items.mapIndexed { idx, item ->
                 listOf(
                     PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true),
-                    PrintCell(if (item.isChecked) "✓ انجام‌شده" else "○ در انتظار", tone = if (item.isChecked) PrintTone.POSITIVE else PrintTone.WARNING),
+                    PrintCell(
+                        if (item.isChecked) context.getString(R.string.print_checklist_status_done) else context.getString(R.string.print_checklist_status_todo),
+                        tone = if (item.isChecked) PrintTone.POSITIVE else PrintTone.WARNING
+                    ),
                     PrintCell(fmtTextDigits(item.text, currency), isBold = true),
                     PrintCell(if (item.estimatedAmount > 0L) fmtMoney(item.estimatedAmount, currency) else "—", isNumericOrDate = true)
                 )
             }
+            val localizedCategory = context.getString(checklistCategoryLabelRes(list.category))
             PrintSectionBlock(
-                title = "${list.title} (${list.category})",
-                badge = "${fmtNum(rows.size, currency)} مورد",
-                headers = listOf("ردیف", "وضعیت", "شرح مورد", "برآورد هزینه"),
+                title = context.getString(R.string.print_checklist_sec_title, list.title, localizedCategory),
+                badge = context.getString(R.string.common_item_count, fmtNum(rows.size, currency)),
+                headers = listOf(
+                    context.getString(R.string.print_col_row),
+                    context.getString(R.string.print_col_status),
+                    context.getString(R.string.print_checklist_col_item),
+                    context.getString(R.string.print_checklist_col_est)
+                ),
                 rows = rows,
-                footerSummary = if (estSum > 0L) "جمع برآورد این چک‌لیست: ${fmtMoney(estSum, currency)}" else ""
+                footerSummary = if (estSum > 0L) context.getString(R.string.print_checklist_footer_sum, fmtMoney(estSum, currency)) else ""
             )
         }
 
@@ -1365,16 +1567,16 @@ object DodotaPrintBuilders {
         }.sumOf { it.estimatedAmount }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش چک‌لیست‌ها",
-            subtitle = "فهرست اقلام و برآورد هزینه‌ها",
-            dateRangeLabel = "وضعیت فعلی",
+            documentTitle = context.getString(R.string.print_checklist_doc_title),
+            subtitle = context.getString(R.string.print_checklist_doc_sub),
+            dateRangeLabel = context.getString(R.string.print_acc_current_status),
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("تعداد چک‌لیست‌ها", "${fmtNum(sections.size, currency)} لیست", PrintTone.INFO),
-                PrintKpiItem("جمع برآورد کل", fmtMoney(totalEst, currency), PrintTone.POSITIVE)
+                PrintKpiItem(context.getString(R.string.print_checklist_sum_lists), context.getString(R.string.checklist_all_count, fmtNum(sections.size, currency)), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_checklist_sum_est), fmtMoney(totalEst, currency), PrintTone.POSITIVE)
             ),
             sections = sections
         )
@@ -1384,6 +1586,7 @@ object DodotaPrintBuilders {
     // 15. REMINDERS DOCUMENT
     // ------------------------------------------------------------------
     fun buildRemindersDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         reminders: List<ReminderEntity>,
         userPreferences: UserPreferences
@@ -1398,25 +1601,25 @@ object DodotaPrintBuilders {
         }.sortedBy { it.dueDateTimeMillis }
 
         val headers = buildList {
-            add("ردیف")
-            add("عنوان یادآور")
-            add("دسته‌بندی")
-            add("تاریخ سررسید")
-            add("وضعیت")
-            if (payload.includeNotes) add("توضیحات")
+            add(context.getString(R.string.print_col_row))
+            add(context.getString(R.string.print_rem_col_title))
+            add(context.getString(R.string.print_col_category))
+            add(context.getString(R.string.print_rem_col_due_time))
+            add(context.getString(R.string.print_col_status))
+            if (payload.includeNotes) add(context.getString(R.string.print_col_notes))
         }
         val rows = filtered.mapIndexed { idx, r ->
             buildList {
                 add(PrintCell(fmtNum(idx + 1, currency), isNumericOrDate = true))
                 add(PrintCell(fmtTextDigits(r.title, currency), isBold = true))
-                add(PrintCell(r.targetType.title))
+                add(PrintCell(context.getString(r.targetType.titleRes)))
                 add(PrintCell(fmtDate(r.dueDateTimeMillis, currency), isNumericOrDate = true))
                 add(
                     PrintCell(
                         when {
-                            r.isCompleted -> "تکمیل‌شده"
-                            r.isEnabled -> "فعال"
-                            else -> "غیرفعال"
+                            r.isCompleted -> context.getString(R.string.print_rem_status_done)
+                            r.isEnabled -> context.getString(R.string.print_rem_status_active)
+                            else -> context.getString(R.string.print_rem_inactive)
                         },
                         tone = if (r.isCompleted) PrintTone.POSITIVE else if (r.isEnabled) PrintTone.INFO else PrintTone.NEUTRAL
                     )
@@ -1426,23 +1629,24 @@ object DodotaPrintBuilders {
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش یادآورها و سررسیدها",
-            subtitle = "فهرست یادآورها و هشدارهای مالی زمان‌بندی‌شده",
+            documentTitle = context.getString(R.string.print_rem_doc_title),
+            subtitle = context.getString(R.string.print_rem_doc_sub),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("تعداد کل موارد", "${fmtNum(rows.size, currency)} یادآور", PrintTone.INFO),
-                PrintKpiItem("یادآورهای فعال", "${fmtNum(filtered.count { !it.isCompleted && it.isEnabled }, currency)} مورد", PrintTone.WARNING)
+                PrintKpiItem(context.getString(R.string.print_col_count), context.getString(R.string.reminders_count, fmtNum(rows.size, currency)), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_rem_sum_active), context.getString(R.string.common_item_count, fmtNum(filtered.count { !it.isCompleted && it.isEnabled }, currency)), PrintTone.WARNING)
             ),
             sections = listOf(
                 PrintSectionBlock(
-                    title = "فهرست یادآورها",
-                    badge = "${fmtNum(rows.size, currency)} مورد",
+                    title = context.getString(R.string.print_rem_doc_title),
+                    badge = context.getString(R.string.common_item_count, fmtNum(rows.size, currency)),
                     headers = headers,
-                    rows = rows
+                    rows = rows,
+                    emptyMessage = context.getString(R.string.print_rem_empty_active)
                 )
             )
         )
@@ -1452,6 +1656,7 @@ object DodotaPrintBuilders {
     // 16. HOME COMPREHENSIVE MULTI-SECTION REPORT
     // ------------------------------------------------------------------
     fun buildHomeMasterDocument(
+        context: Context,
         payload: PrintConfirmationPayload,
         accounts: List<AccountEntity>,
         transactions: List<TransactionEntity>,
@@ -1477,48 +1682,53 @@ object DodotaPrintBuilders {
         if ("accounts" in payload.selectedSections) {
             sections.addAll(
                 buildAccountsDocument(
-                    payload.copy(selectedSections = setOf("active_accounts", "card_details")),
-                    accounts,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("active_accounts", "card_details")),
+                    accounts = accounts,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
         if ("transactions" in payload.selectedSections) {
             sections.addAll(
                 buildTransactionsDocument(
-                    payload.copy(selectedSections = setOf("income", "expense", "transfer")),
-                    transactions,
-                    accounts,
-                    categories,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("income", "expense", "transfer")),
+                    transactions = transactions,
+                    accounts = accounts,
+                    categories = categories,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
         if ("debts" in payload.selectedSections) {
             sections.addAll(
                 buildDebtsDocument(
-                    payload.copy(selectedSections = setOf("debts_owe", "receivables", "active_only", "settled_only")),
-                    debts,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("debts_owe", "receivables", "active_only", "settled_only")),
+                    debts = debts,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
         if ("checks" in payload.selectedSections) {
             sections.addAll(
                 buildChecksDocument(
-                    payload.copy(selectedSections = setOf("pending_checks", "settled_checks")),
-                    debts,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("pending_checks", "settled_checks")),
+                    debts = debts,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
         if ("installments" in payload.selectedSections) {
             sections.addAll(
                 buildInstallmentsDocument(
-                    payload.copy(selectedSections = setOf("unpaid", "paid", "plans_summary")),
-                    installmentPlans,
-                    allInstallments,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("unpaid", "paid", "plans_summary")),
+                    plans = installmentPlans,
+                    allInstallments = allInstallments,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
@@ -1531,57 +1741,61 @@ object DodotaPrintBuilders {
             val monthExp = transactions.filter { it.type == TransactionType.EXPENSE && it.dateMillis in startM..endM }
             sections.addAll(
                 buildBudgetsDocument(
-                    payload.copy(selectedSections = setOf("budgets_status")),
-                    currentBudgets,
-                    categories,
-                    monthExp,
-                    PersianDateHelper.getMonthName(currentP.month),
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("budgets_status")),
+                    budgets = currentBudgets,
+                    categories = categories,
+                    monthlyExpenses = monthExp,
+                    monthTitle = PersianDateHelper.getMonthName(currentP.month),
+                    userPreferences = userPreferences
                 ).sections
             )
         }
         if ("goals" in payload.selectedSections) {
             sections.addAll(
                 buildGoalsDocument(
-                    payload.copy(selectedSections = setOf("active_goals", "completed_goals")),
-                    goals,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("active_goals", "completed_goals")),
+                    goals = goals,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
         if ("assets" in payload.selectedSections) {
             sections.addAll(
                 buildAssetsDocument(
-                    payload.copy(selectedSections = setOf("assets_list")),
-                    assets,
-                    netWorth,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("assets_list")),
+                    assets = assets,
+                    netWorth = netWorth,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
         if ("chandrooz" in payload.selectedSections) {
             sections.addAll(
                 buildChandRoozDocument(
-                    payload.copy(selectedSections = setOf("mission", "leave", "sick", "bank", "other")),
-                    chandRoozRecords,
-                    userPreferences
+                    context = context,
+                    payload = payload.copy(selectedSections = setOf("mission", "leave", "sick", "bank", "other")),
+                    records = chandRoozRecords,
+                    userPreferences = userPreferences
                 ).sections
             )
         }
 
         return PrintableReportDocument(
-            documentTitle = "گزارش جامع مالی دودوتا",
-            subtitle = "گزارش یکپارچه بخش‌های انتخاب‌شده",
+            documentTitle = context.getString(R.string.print_home_doc_title),
+            subtitle = context.getString(R.string.print_home_doc_sub),
             dateRangeLabel = payload.dateRangeLabel,
             currency = currency,
             fontFamily = userPreferences.fontFamily,
             showFrame = payload.includeFrame,
             showSummary = payload.includeSummary,
             kpis = listOf(
-                PrintKpiItem("موجودی کل حساب‌ها", fmtMoney(totalBalance, currency), PrintTone.INFO),
-                PrintKpiItem("درآمد بازه", fmtMoney(inc, currency), PrintTone.POSITIVE),
-                PrintKpiItem("هزینه بازه", fmtMoney(exp, currency), PrintTone.NEGATIVE),
-                PrintKpiItem("ارزش خالص کل", fmtMoney(netWorth, currency), if (netWorth >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE)
+                PrintKpiItem(context.getString(R.string.print_home_sum_accounts), fmtMoney(totalBalance, currency), PrintTone.INFO),
+                PrintKpiItem(context.getString(R.string.print_home_sum_income), fmtMoney(inc, currency), PrintTone.POSITIVE),
+                PrintKpiItem(context.getString(R.string.print_home_sum_expense), fmtMoney(exp, currency), PrintTone.NEGATIVE),
+                PrintKpiItem(context.getString(R.string.print_home_sum_networth), fmtMoney(netWorth, currency), if (netWorth >= 0L) PrintTone.POSITIVE else PrintTone.NEGATIVE)
             ),
             sections = sections
         )

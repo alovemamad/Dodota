@@ -25,8 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.AccountType
 import ir.mmd.dodota.data.model.TransactionEntity
@@ -74,7 +76,7 @@ fun AccountsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "مدیریت حساب‌ها",
+                title = stringResource(R.string.accounts_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -84,7 +86,7 @@ fun AccountsScreen(
                     IconButton(onClick = onNavigateToCardsManager) {
                         Icon(
                             Icons.Default.CreditCard,
-                            contentDescription = "مدیریت کارت‌ها",
+                            contentDescription = stringResource(R.string.accounts_manage_cards_cd),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -98,7 +100,7 @@ fun AccountsScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "افزودن حساب")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.accounts_add_cd))
             }
         }
     ) { paddingValues ->
@@ -133,7 +135,7 @@ fun AccountsScreen(
                             .padding(18.dp)
                     ) {
                         Text(
-                            text = "مجموع دارایی حساب‌ها",
+                            text = stringResource(R.string.accounts_total_balance_label),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
                         )
@@ -156,7 +158,7 @@ fun AccountsScreen(
                                     if (activeAccounts.size < 2) {
                                         Toast.makeText(
                                             context,
-                                            "برای انتقال داخلی بین حساب‌های خودتان، حداقل ۲ حساب فعال نیاز است",
+                                            context.getString(R.string.accounts_transfer_err_need_two),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     } else {
@@ -168,7 +170,7 @@ fun AccountsScreen(
                             ) {
                                 Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("انتقال بین حساب‌های خودم", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.accounts_transfer_btn), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
@@ -179,7 +181,7 @@ fun AccountsScreen(
                             ) {
                                 Icon(Icons.Default.CreditCard, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("اطلاعات کارت‌ها", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.accounts_cards_info_btn), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -226,7 +228,7 @@ fun AccountsScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "${account.type.title} • ${account.bankName.ifBlank { "بانک" }}",
+                                text = "${stringResource(account.type.titleRes)} • ${account.bankName.ifBlank { stringResource(R.string.accounts_default_bank_label) }}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
@@ -257,7 +259,7 @@ fun AccountsScreen(
                         ) {
                             Icon(
                                 Icons.Outlined.Edit,
-                                contentDescription = "ویرایش حساب",
+                                contentDescription = stringResource(R.string.acc_detail_edit_cd),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -269,7 +271,7 @@ fun AccountsScreen(
                         ) {
                             Icon(
                                 Icons.Outlined.Delete,
-                                contentDescription = "حذف حساب",
+                                contentDescription = stringResource(R.string.accounts_delete_cd),
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -294,13 +296,13 @@ fun AccountsScreen(
                             amount = amount,
                             accountId = sourceAcc.id,
                             targetAccountId = targetAcc.id,
-                            title = "انتقال داخلی از ${sourceAcc.name} به ${targetAcc.name}",
+                            title = context.getString(R.string.accounts_transfer_note_format, sourceAcc.name, targetAcc.name),
                             note = note,
                             dateMillis = System.currentTimeMillis(),
                             timeString = timeFormat.format(java.util.Date())
                         )
                     )
-                    Toast.makeText(context, "انتقال داخلی بین حساب‌های شما با موفقیت انجام شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.accounts_transfer_done_toast), Toast.LENGTH_SHORT).show()
                     showInternalTransferDialog = false
                 }
             }
@@ -322,7 +324,7 @@ fun AccountsScreen(
                             colorHex = color
                         )
                     )
-                    Toast.makeText(context, "حساب با موفقیت اضافه شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.accounts_saved_toast), Toast.LENGTH_SHORT).show()
                     showAddAccountDialog = false
                 }
             }
@@ -345,7 +347,7 @@ fun AccountsScreen(
                             colorHex = newColor
                         )
                     )
-                    Toast.makeText(context, "حساب با موفقیت بروزرسانی شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.accounts_updated_toast), Toast.LENGTH_SHORT).show()
                     accountToEdit = null
                 }
             }
@@ -355,42 +357,40 @@ fun AccountsScreen(
     accountToDelete?.let { account ->
         AlertDialog(
             onDismissRequest = { accountToDelete = null },
-            title = { Text("حذف حساب") },
-            text = { Text("آیا از حذف حساب «${account.name}» اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.accounts_delete_title)) },
+            text = { Text(stringResource(R.string.accounts_delete_confirm, account.name)) },
             confirmButton = {
                 Button(
                     onClick = {
                         coroutineScope.launch {
                             repository.deleteAccountSafely(account)
-                            Toast.makeText(context, "حساب غیرفعال و حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.accounts_deleted_toast), Toast.LENGTH_SHORT).show()
                             accountToDelete = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { accountToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
     }
 
     if (showPrintDialog) {
-        val accSubSections = remember(accounts) {
-            buildList {
-                add(PrintableSubSection("active_accounts", "حساب‌های فعال", "حساب‌ها و کیف‌پول‌های فعال"))
-                add(PrintableSubSection("card_details", "درج شماره کارت و شبا", "نمایش جزئیات کارت بانکی در جدول"))
-                if (accounts.any { !it.isActive }) {
-                    add(PrintableSubSection("inactive_accounts", "حساب‌های غیرفعال", "حساب‌های آرشیو شده", defaultSelected = false))
-                }
+        val accSubSections = buildList {
+            add(PrintableSubSection("active_accounts", stringResource(R.string.accounts_print_active), stringResource(R.string.accounts_print_active_sub)))
+            add(PrintableSubSection("card_details", stringResource(R.string.accounts_print_card_details), stringResource(R.string.accounts_print_card_details_sub)))
+            if (accounts.any { !it.isActive }) {
+                add(PrintableSubSection("inactive_accounts", stringResource(R.string.accounts_print_inactive), stringResource(R.string.accounts_print_inactive_sub), defaultSelected = false))
             }
         }
         DodotaPrintDialog(
-            sectionTitle = "حساب‌ها",
+            sectionTitle = stringResource(R.string.accounts_print_section_title),
             userPreferences = userPreferences,
             supportsDateRange = false,
             initialPreset = PrintDatePreset.ALL,
@@ -406,6 +406,7 @@ fun AccountsScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildAccountsDocument(
+                    context = context,
                     payload = payload,
                     accounts = accounts,
                     userPreferences = userPreferences
@@ -423,6 +424,7 @@ private fun InternalAccountTransferDialog(
     onDismiss: () -> Unit,
     onTransfer: (source: AccountEntity, target: AccountEntity, amount: Long, note: String) -> Unit
 ) {
+    val context = LocalContext.current
     var sourceAccount by remember { mutableStateOf(accounts.first()) }
     var targetAccount by remember {
         mutableStateOf(accounts.getOrElse(1) { accounts.first() })
@@ -438,7 +440,7 @@ private fun InternalAccountTransferDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("انتقال داخلی بین حساب‌های خودم", fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.accounts_transfer_dialog_title), fontWeight = FontWeight.ExtraBold)
             }
         },
         text = {
@@ -449,11 +451,11 @@ private fun InternalAccountTransferDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 DodotaDropdownField(
-                    label = "از حساب مبدأ (حساب خودم)",
+                    label = stringResource(R.string.accounts_transfer_from_label),
                     selectedText = "${sourceAccount.name} (${PersianNumberFormatter.formatCurrency(sourceAccount.balance, currency)})",
                     items = accounts,
                     itemText = { it.name },
-                    itemSubtitle = { "موجودی: ${PersianNumberFormatter.formatCurrency(it.balance, currency)}" },
+                    itemSubtitle = { context.getString(R.string.debt_account_balance_sub, PersianNumberFormatter.formatCurrency(it.balance, currency)) },
                     onItemSelected = {
                         sourceAccount = it
                         if (targetAccount.id == it.id) {
@@ -464,11 +466,11 @@ private fun InternalAccountTransferDialog(
                 )
 
                 DodotaDropdownField(
-                    label = "به حساب مقصد (حساب خودم)",
+                    label = stringResource(R.string.accounts_transfer_to_label),
                     selectedText = "${targetAccount.name} (${PersianNumberFormatter.formatCurrency(targetAccount.balance, currency)})",
                     items = accounts.filter { it.id != sourceAccount.id },
                     itemText = { it.name },
-                    itemSubtitle = { "موجودی: ${PersianNumberFormatter.formatCurrency(it.balance, currency)}" },
+                    itemSubtitle = { context.getString(R.string.debt_account_balance_sub, PersianNumberFormatter.formatCurrency(it.balance, currency)) },
                     onItemSelected = { targetAccount = it },
                     leadingIcon = Icons.Default.AccountBalance
                 )
@@ -480,7 +482,7 @@ private fun InternalAccountTransferDialog(
                         errorText = null
                     },
                     currency = currency,
-                    label = "مبلغ انتقال",
+                    label = stringResource(R.string.accounts_transfer_amount_label),
                     isError = errorText != null,
                     errorMessage = errorText
                 )
@@ -488,7 +490,7 @@ private fun InternalAccountTransferDialog(
                 DodotaTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = "توضیحات انتقال داخلی",
+                    label = stringResource(R.string.accounts_transfer_desc_optional),
                     leadingIcon = Icons.Default.EditNote,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -499,21 +501,21 @@ private fun InternalAccountTransferDialog(
                 onClick = {
                     val amt = PersianNumberFormatter.parseAmount(amountText)
                     if (amt <= 0L) {
-                        errorText = "لطفاً مبلغ معتبر وارد کنید"
+                        errorText = context.getString(R.string.debt_err_valid_amount)
                     } else if (sourceAccount.id == targetAccount.id) {
-                        errorText = "حساب مبدأ و مقصد نمی‌توانند یکسان باشند"
+                        errorText = context.getString(R.string.accounts_transfer_err_same)
                     } else {
                         onTransfer(sourceAccount, targetAccount, amt, note.trim())
                     }
                 },
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("انجام انتقال داخلی", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.accounts_transfer_dialog_confirm), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("انصراف")
+                Text(stringResource(R.string.common_cancel))
             }
         }
     )
@@ -525,6 +527,7 @@ fun AddAccountDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, type: AccountType, bank: String, balance: Long, color: String) -> Unit
 ) {
+    val context = LocalContext.current
     var name by remember { mutableStateOf("") }
     var bankName by remember { mutableStateOf("بانک سپه") }
     var balanceText by remember { mutableStateOf("") }
@@ -539,13 +542,13 @@ fun AddAccountDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "افزودن حساب جدید",
+        title = stringResource(R.string.accounts_dialog_add_title),
         icon = Icons.Default.AccountBalanceWallet,
         accentColor = MaterialTheme.colorScheme.primary,
-        confirmText = "ذخیره",
-        dismissText = "انصراف",
+        confirmText = stringResource(R.string.common_save),
+        dismissText = stringResource(R.string.common_cancel),
         onConfirm = {
-            val finalName = name.trim().ifEmpty { bankName.trim().ifEmpty { "حساب بانکی" } }
+            val finalName = name.trim().ifEmpty { bankName.trim().ifEmpty { context.getString(R.string.accounts_default_card_name) } }
             val balance = PersianNumberFormatter.parseAmount(balanceText)
             onSave(finalName, selectedType, bankName, balance, selectedColor)
         }
@@ -574,13 +577,13 @@ fun AddAccountDialog(
                     IranianBankLogoBadge(bankInfo = selectedBankInfo, size = 38.dp)
                     Column {
                         Text(
-                            text = "انتخاب بانک",
+                            text = stringResource(R.string.accounts_bank_selector_label),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = selectedBankInfo?.persianName ?: bankName.ifBlank { "انتخاب از پک بانک‌ها" },
+                            text = selectedBankInfo?.persianName ?: bankName.ifBlank { stringResource(R.string.accounts_pick_bank_placeholder) },
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -593,12 +596,12 @@ fun AddAccountDialog(
         DodotaTextField(
             value = name,
             onValueChange = { name = it },
-            label = "نام حساب یا کارت",
+            label = stringResource(R.string.accounts_name_label),
             leadingIcon = Icons.Default.CreditCard,
             modifier = Modifier.fillMaxWidth()
         )
 
-        Text("نوع حساب:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.accounts_type_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
@@ -607,7 +610,7 @@ fun AddAccountDialog(
                 FilterChip(
                     selected = selectedType == type,
                     onClick = { selectedType = type },
-                    label = { Text(type.title) }
+                    label = { Text(stringResource(type.titleRes)) }
                 )
             }
         }
@@ -616,10 +619,10 @@ fun AddAccountDialog(
             value = balanceText,
             onValueChange = { balanceText = it },
             currency = currency,
-            label = "موجودی اولیه"
+            label = stringResource(R.string.accounts_initial_balance_label)
         )
 
-        Text("رنگ حساب:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.accounts_color_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(colors) { hex ->
                 val c = Color(android.graphics.Color.parseColor(hex))
@@ -675,17 +678,17 @@ fun EditAccountDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "ویرایش حساب",
+        title = stringResource(R.string.accounts_dialog_edit_title),
         icon = Icons.Outlined.Edit,
         accentColor = MaterialTheme.colorScheme.primary,
-        confirmText = "بروزرسانی",
-        dismissText = "انصراف",
+        confirmText = stringResource(R.string.accounts_update_btn),
+        dismissText = stringResource(R.string.common_cancel),
         onConfirm = {
             if (name.isNotBlank()) {
                 val balance = PersianNumberFormatter.parseAmount(balanceText)
                 onSave(name.trim(), selectedType, bankName, balance, selectedColor)
             } else {
-                Toast.makeText(context, "لطفاً نام حساب را وارد کنید", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.accounts_err_empty_name), Toast.LENGTH_SHORT).show()
             }
         }
     ) {
@@ -712,13 +715,13 @@ fun EditAccountDialog(
                     IranianBankLogoBadge(bankInfo = selectedBankInfo, size = 38.dp)
                     Column {
                         Text(
-                            text = "انتخاب بانک",
+                            text = stringResource(R.string.accounts_bank_selector_label),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = selectedBankInfo?.persianName ?: bankName.ifBlank { "انتخاب از پک بانک‌ها" },
+                            text = selectedBankInfo?.persianName ?: bankName.ifBlank { stringResource(R.string.accounts_pick_bank_placeholder) },
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -731,12 +734,12 @@ fun EditAccountDialog(
         DodotaTextField(
             value = name,
             onValueChange = { name = it },
-            label = "نام حساب یا کارت",
+            label = stringResource(R.string.accounts_name_label),
             leadingIcon = Icons.Default.CreditCard,
             modifier = Modifier.fillMaxWidth()
         )
 
-        Text("نوع حساب:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.accounts_type_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
@@ -745,7 +748,7 @@ fun EditAccountDialog(
                 FilterChip(
                     selected = selectedType == type,
                     onClick = { selectedType = type },
-                    label = { Text(type.title) }
+                    label = { Text(stringResource(type.titleRes)) }
                 )
             }
         }
@@ -754,10 +757,10 @@ fun EditAccountDialog(
             value = balanceText,
             onValueChange = { balanceText = it },
             currency = currency,
-            label = "موجودی حساب"
+            label = stringResource(R.string.accounts_balance_label)
         )
 
-        Text("رنگ حساب:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.accounts_color_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(colors) { hex ->
                 val c = Color(android.graphics.Color.parseColor(hex))

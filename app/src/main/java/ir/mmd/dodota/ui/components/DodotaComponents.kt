@@ -2,6 +2,7 @@ package ir.mmd.dodota.ui.components
 
 import android.Manifest
 import android.os.Build
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.data.model.AppThemeMode
 import ir.mmd.dodota.data.model.TransactionType
@@ -89,7 +92,8 @@ fun parseHexColorCached(hex: String, fallback: Color): Color {
     parsedHexColorCache[hex]?.let { return it }
     val parsed = try {
         Color(android.graphics.Color.parseColor(hex))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("DodotaComponents", "Invalid hex color '$hex'; using fallback", e)
         return fallback
     }
     if (parsedHexColorCache.size < 256) {
@@ -127,7 +131,7 @@ fun DodotaTopBar(
                 if (onBackClick != null) {
                     GlassCircleButton(
                         icon = GlassIcons.ChevronLeft,
-                        label = "بازگشت",
+                        label = stringResource(R.string.common_back),
                         onClick = onBackClick,
                         backdrop = backdrop,
                         tilt = tilt,
@@ -216,7 +220,7 @@ fun DodotaTopBar(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "بازگشت",
+                            contentDescription = stringResource(R.string.common_back),
                             tint = if (isVipRed) VipRedPrimary else MaterialTheme.colorScheme.onBackground
                         )
                     }
@@ -401,7 +405,7 @@ fun DodotaExpandableSelector(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (expanded) "بستن" else "باز کردن",
+                            contentDescription = stringResource(if (expanded) R.string.common_close else R.string.common_open),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -500,7 +504,7 @@ fun DodotaExpandableSection(
                 }
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "بستن" else "باز کردن",
+                    contentDescription = stringResource(if (expanded) R.string.common_close else R.string.common_open),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -686,7 +690,7 @@ fun ReminderConfigSection(
     selectedMinute: Int,
     onMinuteChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "یادآور",
+    title: String = stringResource(R.string.comp_reminder_default_title),
     dueDateMillis: Long = System.currentTimeMillis(),
     onDueDateChange: ((Long) -> Unit)? = null
 ) {
@@ -702,7 +706,7 @@ fun ReminderConfigSection(
         if (!granted) {
             Toast.makeText(
                 context,
-                "برای ارسال اعلان یادآور، لطفاً مجوز اعلان را تایید کنید",
+                context.getString(R.string.comp_notif_permission_toast),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -833,7 +837,7 @@ fun ReminderConfigSection(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.CalendarMonth,
-                                        contentDescription = "انتخاب روز یادآوری",
+                                        contentDescription = stringResource(R.string.comp_reminder_day_cd),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -841,7 +845,7 @@ fun ReminderConfigSection(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = "روز یادآوری",
+                                        text = stringResource(R.string.comp_reminder_day_label),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -892,7 +896,7 @@ fun ReminderConfigSection(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.AccessTime,
-                                        contentDescription = "انتخاب ساعت",
+                                        contentDescription = stringResource(R.string.comp_reminder_time_cd),
                                         tint = MaterialTheme.colorScheme.secondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -900,7 +904,7 @@ fun ReminderConfigSection(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = "ساعت",
+                                        text = stringResource(R.string.comp_reminder_time_label),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1129,7 +1133,7 @@ fun PersianAmountInput(
                     onValueChange(cleanDigits)
                 }
             },
-            label = { Text("$label (${currency.unitName})") },
+            label = { Text(stringResource(R.string.comp_amount_label_with_unit, label, currency.unitName)) },
             leadingIcon = {
                 Box(
                     modifier = Modifier
@@ -1271,7 +1275,7 @@ fun PersianDatePickerDialog(
                             ) {
                                 Icon(
                                     Icons.Default.ChevronRight,
-                                    contentDescription = "سال قبل",
+                                    contentDescription = stringResource(R.string.comp_prev_year),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1291,7 +1295,7 @@ fun PersianDatePickerDialog(
                                 )
                                 Icon(
                                     Icons.Default.ArrowDropDown,
-                                    contentDescription = "انتخاب سال",
+                                    contentDescription = stringResource(R.string.comp_select_year),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -1302,7 +1306,7 @@ fun PersianDatePickerDialog(
                             ) {
                                 Icon(
                                     Icons.Default.ChevronLeft,
-                                    contentDescription = "سال بعد",
+                                    contentDescription = stringResource(R.string.comp_next_year),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1326,7 +1330,7 @@ fun PersianDatePickerDialog(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.ChevronRight, contentDescription = stringResource(R.string.comp_prev_month), modifier = Modifier.size(18.dp))
                             }
 
                             Text(
@@ -1347,7 +1351,7 @@ fun PersianDatePickerDialog(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.ChevronLeft, contentDescription = stringResource(R.string.comp_next_month), modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1375,7 +1379,7 @@ fun PersianDatePickerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "سال مورد نظر را انتخاب کنید:",
+                                text = stringResource(R.string.comp_pick_year_prompt),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -1384,7 +1388,7 @@ fun PersianDatePickerDialog(
                                 onClick = { isSelectingYearInDialog = false },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                             ) {
-                                Text("تأیید و برگشت", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.comp_confirm_back), style = MaterialTheme.typography.labelSmall)
                             }
                         }
 
@@ -1436,7 +1440,15 @@ fun PersianDatePickerDialog(
                     }
                 } else {
                     // Weekdays Header Row
-                    val weekInitials = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+                    val weekInitials = listOf(
+                        stringResource(R.string.comp_weekday_sat),
+                        stringResource(R.string.comp_weekday_sun),
+                        stringResource(R.string.comp_weekday_mon),
+                        stringResource(R.string.comp_weekday_tue),
+                        stringResource(R.string.comp_weekday_wed),
+                        stringResource(R.string.comp_weekday_thu),
+                        stringResource(R.string.comp_weekday_fri)
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -1536,12 +1548,12 @@ fun PersianDatePickerDialog(
                     ) {
                         Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("امروز", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.common_today), fontWeight = FontWeight.Bold)
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = onDismiss) {
-                            Text("انصراف")
+                            Text(stringResource(R.string.common_cancel))
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Button(
@@ -1551,7 +1563,7 @@ fun PersianDatePickerDialog(
                             },
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("تأیید", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.common_confirm), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1626,7 +1638,7 @@ private fun WheelPickerColumn(
             },
             modifier = Modifier.size(28.dp)
         ) {
-            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "قبلی", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.KeyboardArrowUp, contentDescription = stringResource(R.string.common_previous), modifier = Modifier.size(18.dp))
         }
 
         Box(
@@ -1701,7 +1713,7 @@ private fun WheelPickerColumn(
             },
             modifier = Modifier.size(28.dp)
         ) {
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "بعدی", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.common_next), modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -1771,8 +1783,8 @@ fun CategoryPieChart(
     val useEn = currency.isEnglishDigits
     if (items.isEmpty() || totalAmount <= 0L) {
         EmptyStateCard(
-            title = "اطلاعاتی برای نمایش نمودار وجود ندارد",
-            description = "پس از ثبت تراکنش‌ها، دسته‌بندی‌ها به صورت نمودار نمایش داده می‌شوند."
+            title = stringResource(R.string.comp_chart_empty_title),
+            description = stringResource(R.string.comp_chart_empty_desc)
         )
         return
     }
@@ -1810,7 +1822,10 @@ fun CategoryPieChart(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "${PersianNumberFormatter.formatNumber(items.size, useCommas = false, isEnglishDigits = useEn)} دسته",
+                    text = stringResource(
+                        R.string.comp_chart_category_count,
+                        PersianNumberFormatter.formatNumber(items.size, useCommas = false, isEnglishDigits = useEn)
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
@@ -1920,8 +1935,8 @@ fun GraphicalFormDialog(
     title: String,
     icon: ImageVector,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    confirmText: String = "ذخیره",
-    dismissText: String = "انصراف",
+    confirmText: String = stringResource(R.string.common_save),
+    dismissText: String = stringResource(R.string.common_cancel),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     confirmEnabled: Boolean = true,
@@ -2073,8 +2088,8 @@ fun GraphicalFormDialog(
     title: String,
     icon: ImageVector = Icons.Default.EditNote,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    confirmText: String = "ذخیره",
-    dismissText: String = "انصراف",
+    confirmText: String = stringResource(R.string.common_save),
+    dismissText: String = stringResource(R.string.common_cancel),
     confirmEnabled: Boolean = true,
     onConfirm: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
@@ -2090,6 +2105,235 @@ fun GraphicalFormDialog(
         onConfirm = onConfirm,
         content = content
     )
+}
+
+@Composable
+fun PastReminderTimeDialog(
+    onConfirmImmediate: () -> Unit,
+    onChooseAnotherTime: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Schedule,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.comp_past_alarm_title),
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.comp_past_alarm_desc),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmImmediate,
+                modifier = Modifier.testTag("past_reminder_ring_now_button")
+            ) {
+                Text(stringResource(R.string.comp_past_alarm_ring_now))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onChooseAnotherTime,
+                modifier = Modifier.testTag("past_reminder_change_time_button")
+            ) {
+                Text(stringResource(R.string.comp_past_alarm_change_time))
+            }
+        }
+    )
+}
+
+@Composable
+fun ExactAlarmPermissionDialog(
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.AlarmOn,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.comp_exact_alarm_title),
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.comp_exact_alarm_desc),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onOpenSettings()
+                    onDismiss()
+                },
+                modifier = Modifier.testTag("exact_alarm_open_settings_button")
+            ) {
+                Text(stringResource(R.string.comp_open_settings))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.update_btn_later))
+            }
+        }
+    )
+}
+
+@Composable
+fun BatteryOptimizationGuideDialog(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var exactGranted by remember { mutableStateOf(AlarmHelper.canScheduleExactAlarms(context)) }
+    var fullScreenGranted by remember { mutableStateOf(AlarmHelper.canUseFullScreenIntent(context)) }
+    var batteryIgnored by remember { mutableStateOf(AlarmHelper.isIgnoringBatteryOptimizations(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                exactGranted = AlarmHelper.canScheduleExactAlarms(context)
+                fullScreenGranted = AlarmHelper.canUseFullScreenIntent(context)
+                batteryIgnored = AlarmHelper.isIgnoringBatteryOptimizations(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.BatteryChargingFull,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(stringResource(R.string.battery_guide_title), fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.battery_guide_intro),
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                GuideStatusRow(
+                    title = stringResource(R.string.battery_exact_title),
+                    subtitle = stringResource(
+                        if (exactGranted) R.string.battery_exact_ok else R.string.battery_exact_missing
+                    ),
+                    isOk = exactGranted,
+                    actionLabel = if (exactGranted) null else stringResource(R.string.common_settings),
+                    onAction = { AlarmHelper.openExactAlarmSettings(context) }
+                )
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    GuideStatusRow(
+                        title = stringResource(R.string.battery_fullscreen_title),
+                        subtitle = stringResource(
+                            if (fullScreenGranted) R.string.battery_exact_ok else R.string.battery_fullscreen_missing
+                        ),
+                        isOk = fullScreenGranted,
+                        actionLabel = if (fullScreenGranted) null else stringResource(R.string.common_settings),
+                        onAction = { AlarmHelper.openFullScreenIntentSettings(context) }
+                    )
+                }
+
+                GuideStatusRow(
+                    title = stringResource(R.string.battery_unrestricted_title),
+                    subtitle = stringResource(
+                        if (batteryIgnored) R.string.battery_unrestricted_ok else R.string.battery_unrestricted_missing
+                    ),
+                    isOk = batteryIgnored,
+                    actionLabel = stringResource(R.string.battery_unrestricted_btn),
+                    onAction = { AlarmHelper.openBatteryOptimizationSettings(context) }
+                )
+
+                GuideStatusRow(
+                    title = stringResource(R.string.battery_autostart_title),
+                    subtitle = stringResource(R.string.battery_autostart_desc),
+                    isOk = false,
+                    actionLabel = stringResource(R.string.battery_autostart_btn),
+                    onAction = { AlarmHelper.openOemAutoStartSettings(context) }
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("battery_guide_close_button")
+            ) {
+                Text(stringResource(R.string.common_got_it))
+            }
+        }
+    )
+}
+
+@Composable
+private fun GuideStatusRow(
+    title: String,
+    subtitle: String,
+    isOk: Boolean,
+    actionLabel: String?,
+    onAction: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = if (isOk) Icons.Default.CheckCircle else Icons.Default.WarningAmber,
+                contentDescription = null,
+                tint = if (isOk) IncomeGreen else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            }
+            if (actionLabel != null) {
+                TextButton(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(actionLabel, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
 }
 
 

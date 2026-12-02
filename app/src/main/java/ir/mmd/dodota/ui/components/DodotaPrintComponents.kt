@@ -22,24 +22,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
 
-enum class PrintDatePreset(val title: String) {
-    ALL("همه تاریخ‌ها"),
-    THIS_MONTH("این ماه"),
-    LAST_MONTH("ماه قبل"),
-    LAST_3_MONTHS("۳ ماه اخیر"),
-    THIS_YEAR("امسال"),
-    CUSTOM("بازه دلخواه")
+enum class PrintDatePreset(@StringRes val titleRes: Int) {
+    ALL(R.string.print_preset_all),
+    THIS_MONTH(R.string.print_preset_this_month),
+    LAST_MONTH(R.string.print_preset_last_month),
+    LAST_3_MONTHS(R.string.print_preset_last_3_months),
+    THIS_YEAR(R.string.print_preset_this_year),
+    CUSTOM(R.string.print_preset_custom)
 }
 
 data class PrintableSubSection(
@@ -88,7 +91,7 @@ fun DodotaPrintIconButton(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Print,
-                contentDescription = "چاپ گزارش",
+                contentDescription = stringResource(R.string.print_icon_cd),
                 tint = tint,
                 modifier = Modifier.size(15.dp)
             )
@@ -189,11 +192,11 @@ fun DodotaPrintDialog(
     val rangeLabel = remember(resolvedRange, selectedPreset, isEn) {
         val (s, e) = resolvedRange
         if (s == null || e == null) {
-            "همه تاریخ‌ها"
+            context.getString(R.string.print_preset_all)
         } else {
             val fromTxt = PersianDateHelper.formatToPersianDateNumeric(s, isEn)
             val toTxt = PersianDateHelper.formatToPersianDateNumeric(e, isEn)
-            "از $fromTxt تا $toTxt"
+            context.getString(R.string.print_range_from_to, fromTxt, toTxt)
         }
     }
 
@@ -275,21 +278,21 @@ fun DodotaPrintDialog(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "تنظیمات چاپ • $sectionTitle",
+                                text = stringResource(R.string.print_dialog_title, sectionTitle),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "چاپ منظم و کادربندی‌شده (A4)",
+                                text = stringResource(R.string.print_dialog_subtitle),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "بستن")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
                     }
                 }
 
@@ -311,7 +314,7 @@ fun DodotaPrintDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "بازه زمانی چاپ",
+                                    text = stringResource(R.string.print_date_range_title),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.primary
@@ -336,7 +339,7 @@ fun DodotaPrintDialog(
                                         onClick = { selectedPreset = preset },
                                         label = {
                                             Text(
-                                                text = preset.title,
+                                                text = stringResource(preset.titleRes),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                             )
@@ -352,7 +355,7 @@ fun DodotaPrintDialog(
                                 val displayStart = resolvedRange.first ?: customStartMillis
                                 val displayEnd = resolvedRange.second ?: customEndMillis
                                 DateSelectChipCard(
-                                    label = "از تاریخ",
+                                    label = stringResource(R.string.print_from_date),
                                     dateText = PersianDateHelper.formatToPersianDateNumeric(displayStart, isEn),
                                     isActive = selectedPreset != PrintDatePreset.ALL,
                                     onClick = { showStartPicker = true },
@@ -361,7 +364,7 @@ fun DodotaPrintDialog(
                                         .testTag("print_from_date_button")
                                 )
                                 DateSelectChipCard(
-                                    label = "تا تاریخ",
+                                    label = stringResource(R.string.print_to_date),
                                     dateText = PersianDateHelper.formatToPersianDateNumeric(displayEnd, isEn),
                                     isActive = selectedPreset != PrintDatePreset.ALL,
                                     onClick = { showEndPicker = true },
@@ -384,7 +387,7 @@ fun DodotaPrintDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "بخش‌های انتخاب‌شده برای چاپ",
+                                text = stringResource(R.string.print_sections_title),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.primary
@@ -400,7 +403,9 @@ fun DodotaPrintDialog(
                                 modifier = Modifier.height(30.dp)
                             ) {
                                 Text(
-                                    text = if (allSelected) "لغو انتخاب همه" else "انتخاب همه",
+                                    text = stringResource(
+                                        if (allSelected) R.string.common_deselect_all else R.string.common_select_all
+                                    ),
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -456,7 +461,10 @@ fun DodotaPrintDialog(
                                             else MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Text(
-                                                text = "${PersianNumberFormatter.formatDigits(liveCount, isEn)} مورد",
+                                                text = stringResource(
+                                                    R.string.common_item_count,
+                                                    PersianNumberFormatter.formatDigits(liveCount, isEn)
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
@@ -482,18 +490,18 @@ fun DodotaPrintDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         PrintOptionToggleRow(
-                            label = "چاپ با چهارچوب و کادر رسمی دور صفحه",
+                            label = stringResource(R.string.print_opt_frame),
                             checked = includeFrame,
                             onCheckedChange = { includeFrame = it }
                         )
                         PrintOptionToggleRow(
-                            label = "درج خلاصه آماری در بالای برگ",
+                            label = stringResource(R.string.print_opt_summary),
                             checked = includeSummary,
                             onCheckedChange = { includeSummary = it }
                         )
                         if (showNotesToggle) {
                             PrintOptionToggleRow(
-                                label = "درج توضیحات و یادداشت‌ها",
+                                label = stringResource(R.string.print_opt_notes),
                                 checked = includeNotes,
                                 onCheckedChange = { includeNotes = it }
                             )
@@ -511,7 +519,7 @@ fun DodotaPrintDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(0.8f)
                     ) {
-                        Text("انصراف")
+                        Text(stringResource(R.string.common_cancel))
                     }
                     Button(
                         onClick = {
@@ -519,7 +527,7 @@ fun DodotaPrintDialog(
                             if (subSections.isNotEmpty() && activeKeys.isEmpty()) {
                                 Toast.makeText(
                                     context,
-                                    "لطفاً حداقل یک بخش را برای چاپ انتخاب کنید.",
+                                    context.getString(R.string.print_err_select_section),
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 return@Button
@@ -548,7 +556,7 @@ fun DodotaPrintDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("تایید و ارسال به پرینتر", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.print_confirm_btn), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -590,7 +598,7 @@ private fun DateSelectChipCard(
                     color = MaterialTheme.colorScheme.outline
                 )
                 Text(
-                    text = if (isActive) dateText else "انتخاب تاریخ",
+                    text = if (isActive) dateText else stringResource(R.string.common_select_date),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline

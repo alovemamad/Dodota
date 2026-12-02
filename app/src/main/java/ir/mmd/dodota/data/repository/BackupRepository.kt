@@ -1,9 +1,9 @@
 package ir.mmd.dodota.data.repository
 
 import android.content.Context
+import android.util.Log
 import androidx.room.withTransaction
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import ir.mmd.dodota.data.local.DodotaDatabase
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.util.ReceiptImageHelper
@@ -17,10 +17,12 @@ class BackupRepository(
     private val context: Context,
     private val db: DodotaDatabase
 ) {
-    private val moshi: Moshi = Moshi.Builder()
-        .addLast(KotlinJsonAdapterFactory())
-        .build()
+    private val moshi: Moshi = Moshi.Builder().build()
     private val adapter = moshi.adapter(DodotaBackupPayload::class.java)
+
+    private companion object {
+        const val TAG = "BackupRepository"
+    }
 
     private fun candidateBackupDirs(): List<File> {
         val dirs = mutableListOf<File>()
@@ -29,13 +31,17 @@ class BackupRepository(
             if (docsDir != null) {
                 dirs.add(File(docsDir, "MyFinanceBackup"))
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Public Documents backup directory unavailable", e)
+        }
         try {
             val appExtDir = context.getExternalFilesDir(null)
             if (appExtDir != null) {
                 dirs.add(File(appExtDir, "MyFinanceBackup"))
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "App external files backup directory unavailable", e)
+        }
         dirs.add(File(context.filesDir, "MyFinanceBackup"))
         return dirs
     }
@@ -47,7 +53,8 @@ class BackupRepository(
             probe.writeText("ok", Charsets.UTF_8)
             probe.delete()
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.d(TAG, "Backup directory not writable: ${dir.absolutePath}", e)
             false
         }
     }
@@ -72,13 +79,18 @@ class BackupRepository(
                         file.isFile && file.extension.equals("json", ignoreCase = true)
                     } ?: emptyArray()
                     for (f in files) {
-                        val key = try { f.canonicalPath } catch (_: Exception) { f.absolutePath }
+                        val key = try { f.canonicalPath } catch (e: Exception) {
+                            Log.w(TAG, "canonicalPath failed for ${f.absolutePath}", e)
+                            f.absolutePath
+                        }
                         if (seenPaths.add(key)) {
                             result.add(f)
                         }
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed listing backup files in ${dir.absolutePath}", e)
+            }
         }
         return result.sortedByDescending { it.lastModified() }
     }
@@ -99,13 +111,14 @@ class BackupRepository(
                 lastError = e
             }
         }
-        throw (lastError ?: java.io.IOException("خطا در ذخیره‌سازی فایل پشتیبان"))
+        throw (lastError ?: java.io.IOException(context.getString(ir.mmd.dodota.R.string.backup_repo_write_err)))
     }
 
     suspend fun deleteBackupFile(file: File): Boolean = withContext(Dispatchers.IO) {
         try {
             if (file.exists()) file.delete() else false
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed deleting backup file: ${file.absolutePath}", e)
             false
         }
     }
@@ -113,13 +126,13 @@ class BackupRepository(
     suspend fun restoreFromFile(file: File): Result<String> = withContext(Dispatchers.IO) {
         try {
             if (!file.exists()) {
-                return@withContext Result.failure(IllegalArgumentException("فایل یافت نشد."))
+                return@withContext Result.failure(IllegalArgumentException(context.getString(ir.mmd.dodota.R.string.backup_repo_file_not_found)))
             }
             val content = try {
                 file.readText(Charsets.UTF_8)
             } catch (e: Exception) {
                 return@withContext Result.failure(
-                    IllegalArgumentException("دسترسی به فایل در حافظه داده نشد (${e.localizedMessage}). لطفاً دکمه «انتخاب فایل JSON» را بزنید و فایل را انتخاب کنید.")
+                    IllegalArgumentException(context.getString(ir.mmd.dodota.R.string.backup_repo_file_access_denied, e.localizedMessage ?: ""))
                 )
             }
             restoreFromJson(content)
@@ -128,7 +141,7 @@ class BackupRepository(
         }
     }
 
-    private val autoWeeklyBackupFile: File
+    private val autoNightlyBackupFile: File
         get() = File(backupDir, "dodota_auto_nightly_backup.json")
 
     /**
@@ -216,7 +229,18 @@ class BackupRepository(
             RecurringTransactionBackupItem(it.id, it.title, it.type.name, it.amount, it.categoryId, it.accountId, it.interval.name, it.startDateMillis, it.nextDueDateMillis, it.lastProcessedDateMillis, it.isActive, it.note)
         }
         val reminders = db.reminderDao().getAllRemindersSync().map {
-            ReminderBackupItem(it.id, it.title, it.description, it.targetType.name, it.targetId, it.dueDateTimeMillis, it.reminderOffsetDays, it.isCompleted, it.isEnabled)
+            ReminderBackupItem(
+                id = it.id,
+                title = it.title,
+                description = it.description,
+                targetType = it.targetType.name,
+                targetId = it.targetId,
+                dueDateTimeMillis = it.dueDateTimeMillis,
+                reminderOffsetDays = it.reminderOffsetDays,
+                isCompleted = it.isCompleted,
+                isEnabled = it.isEnabled,
+                snoozedUntilMillis = it.snoozedUntilMillis
+            )
         }
         val budgets = db.budgetDao().getAllBudgetsSync().map {
             BudgetBackupItem(it.id, it.categoryId, it.monthlyAmount, it.monthKey, it.warningThresholdPercent)
@@ -251,7 +275,8 @@ class BackupRepository(
                     excludedDays = it.excludedDays
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed reading chand_rooz_records during backup creation", e)
             emptyList()
         }
 
@@ -283,8 +308,8 @@ class BackupRepository(
         val payload = createBackupPayload()
         try {
             adapter.toJson(payload)
-        } catch (_: Exception) {
-            // Fallback to manual serialization
+        } catch (e: Exception) {
+            Log.w(TAG, "Moshi adapter serialization failed, falling back to manual JSON serializer", e)
             serializePayloadManually(payload)
         }
     }
@@ -460,6 +485,7 @@ class BackupRepository(
             o.put("reminderOffsetDays", rem.reminderOffsetDays)
             o.put("isCompleted", rem.isCompleted)
             o.put("isEnabled", rem.isEnabled)
+            if (rem.snoozedUntilMillis != null) o.put("snoozedUntilMillis", rem.snoozedUntilMillis)
             remArr.put(o)
         }
         root.put("reminders", remArr)
@@ -559,22 +585,23 @@ class BackupRepository(
     }
 
     /**
-     * Executes automatic weekly backup by overwriting/updating the single weekly backup file.
+     * Executes automatic nightly backup by overwriting/updating the single nightly backup file.
      * Prevents endless storage bloat.
      */
-    suspend fun performWeeklyAutoBackup(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun performAutoBackup(): Boolean = withContext(Dispatchers.IO) {
         try {
             val json = createManualBackupJson()
-            autoWeeklyBackupFile.writeText(json, Charsets.UTF_8)
+            autoNightlyBackupFile.writeText(json, Charsets.UTF_8)
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "Automatic backup failed", e)
             false
         }
     }
 
-    fun hasWeeklyBackup(): Boolean = autoWeeklyBackupFile.exists() && autoWeeklyBackupFile.length() > 0
+    fun hasAutoBackup(): Boolean = autoNightlyBackupFile.exists() && autoNightlyBackupFile.length() > 0
 
-    fun getWeeklyBackupLastModified(): Long = if (hasWeeklyBackup()) autoWeeklyBackupFile.lastModified() else 0L
+    fun getAutoBackupLastModified(): Long = if (hasAutoBackup()) autoNightlyBackupFile.lastModified() else 0L
 
     /**
      * Safe JSON helpers tolerant of nulls, strings, ints, longs, doubles and missing fields.
@@ -650,7 +677,7 @@ class BackupRepository(
                 accountsList.add(
                     AccountBackupItem(
                         id = optSafeLong(obj, "id", (i + 1).toLong()),
-                        name = optSafeString(obj, "name", "حساب ${i + 1}"),
+                        name = optSafeString(obj, "name", context.getString(ir.mmd.dodota.R.string.backup_fallback_account_idx, (i + 1).toString())),
                         type = optSafeString(obj, "type", "BANK_CARD"),
                         balance = optSafeLong(obj, "balance", 0L),
                         bankName = optSafeString(obj, "bankName", ""),
@@ -678,7 +705,7 @@ class BackupRepository(
                 categoriesList.add(
                     CategoryBackupItem(
                         id = optSafeLong(obj, "id", (i + 1).toLong()),
-                        name = optSafeString(obj, "name", "دسته‌بندی ${i + 1}"),
+                        name = optSafeString(obj, "name", context.getString(ir.mmd.dodota.R.string.backup_fallback_category_idx, (i + 1).toString())),
                         type = optSafeString(obj, "type", "EXPENSE"),
                         iconName = optSafeString(obj, "iconName", "category"),
                         colorHex = optSafeString(obj, "colorHex", "#0EA5E9"),
@@ -774,7 +801,7 @@ class BackupRepository(
                 plansList.add(
                     InstallmentPlanBackupItem(
                         id = optSafeLong(obj, "id", (i + 1).toLong()),
-                        title = optSafeString(obj, "title", "وام / قسط"),
+                        title = optSafeString(obj, "title", context.getString(ir.mmd.dodota.R.string.backup_fallback_plan)),
                         creditorOrCompany = optSafeString(obj, "creditorOrCompany", ""),
                         totalLoanAmount = optSafeLong(obj, "totalLoanAmount", 0L),
                         totalAmount = optSafeLong(obj, "totalAmount", 0L),
@@ -851,7 +878,8 @@ class BackupRepository(
                         dueDateTimeMillis = optSafeLong(obj, "dueDateTimeMillis", System.currentTimeMillis()),
                         reminderOffsetDays = optSafeInt(obj, "reminderOffsetDays", 0),
                         isCompleted = optSafeBoolean(obj, "isCompleted", false),
-                        isEnabled = optSafeBoolean(obj, "isEnabled", true)
+                        isEnabled = optSafeBoolean(obj, "isEnabled", true),
+                        snoozedUntilMillis = optNullableLong(obj, "snoozedUntilMillis")
                     )
                 )
             }
@@ -922,8 +950,8 @@ class BackupRepository(
                 checklistsList.add(
                     ChecklistBackupItem(
                         id = optSafeLong(obj, "id", (i + 1).toLong()),
-                        title = optSafeString(obj, "title", "چک‌لیست"),
-                        category = optSafeString(obj, "category", "خرید روزانه"),
+                        title = optSafeString(obj, "title", context.getString(ir.mmd.dodota.R.string.backup_fallback_checklist)),
+                        category = optSafeString(obj, "category", context.getString(ir.mmd.dodota.R.string.backup_fallback_checklist_cat)),
                         colorHex = optSafeString(obj, "colorHex", "#10B981"),
                         createdAtMillis = optSafeLong(obj, "createdAtMillis", System.currentTimeMillis()),
                         isPinned = optSafeBoolean(obj, "isPinned", false),
@@ -1006,13 +1034,13 @@ class BackupRepository(
         try {
             val clean = jsonString.replace("\uFEFF", "").trim()
             if (clean.isBlank()) {
-                return@withContext Result.failure(IllegalArgumentException("فایل پشتیبان خالی است."))
+                return@withContext Result.failure(IllegalArgumentException(context.getString(ir.mmd.dodota.R.string.backup_repo_empty)))
             }
 
             val rootObj = try {
                 JSONObject(clean)
             } catch (e: Exception) {
-                return@withContext Result.failure(IllegalArgumentException("فرمت فایل پشتیبان معتبر نیست: ${e.message}"))
+                return@withContext Result.failure(IllegalArgumentException(context.getString(ir.mmd.dodota.R.string.backup_repo_invalid_json, e.message ?: "")))
             }
 
             val recognizedKeys = listOf(
@@ -1021,34 +1049,36 @@ class BackupRepository(
                 "reminders", "budgets", "goals", "assets", "checklists", "chandRoozRecords"
             )
             if (recognizedKeys.none { rootObj.has(it) }) {
-                return@withContext Result.failure(IllegalArgumentException("فایل انتخاب‌شده ساختار معتبر پشتیبان دودوتا را ندارد."))
+                return@withContext Result.failure(IllegalArgumentException(context.getString(ir.mmd.dodota.R.string.backup_repo_invalid_structure)))
             }
 
             var payload: DodotaBackupPayload? = null
             try {
                 payload = adapter.fromJson(clean)
-            } catch (_: Throwable) {
-                // Moshi reflection or metadata failure, will parse resiliently below
+            } catch (t: Throwable) {
+                Log.w(TAG, "Moshi adapter deserialization failed, falling back to resilient parser", t)
             }
 
             if (payload == null) {
                 payload = try {
                     parsePayloadResilient(clean)
                 } catch (e: Exception) {
-                    return@withContext Result.failure(IllegalArgumentException("فرمت فایل پشتیبان معتبر نیست: ${e.message}"))
+                    return@withContext Result.failure(IllegalArgumentException(context.getString(ir.mmd.dodota.R.string.backup_repo_invalid_json, e.message ?: "")))
                 }
             }
 
             if (payload == null) {
-                return@withContext Result.failure(IllegalArgumentException("امکان بازخوانی محتوای فایل پشتیبان وجود ندارد."))
+                return@withContext Result.failure(IllegalArgumentException(context.getString(ir.mmd.dodota.R.string.backup_repo_unreadable)))
             }
 
-            // Create temporary safety backup of current state (safely ignore write errors so restore proceeds)
+            // Create temporary safety backup of current state (log errors if write fails so restore proceeds)
             try {
                 val safetyBackupJson = createManualBackupJson()
                 val safetyFile = File(context.filesDir, "dodota_pre_restore_safety.json")
                 safetyFile.writeText(safetyBackupJson, Charsets.UTF_8)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to write pre-restore safety backup", e)
+            }
 
             db.withTransaction {
                 // Clear existing tables
@@ -1068,15 +1098,20 @@ class BackupRepository(
                 db.checklistDao().clearAllChecklistItems()
                 try {
                     db.chandRoozDao().clearAll()
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w(TAG, "Skipped clearing chand_rooz_records during restore", e)
+                }
 
                 // Insert accounts
                 if (payload.accounts.isNotEmpty()) {
                     val accounts = payload.accounts.map {
                         AccountEntity(
                             id = it.id,
-                            name = it.name.ifBlank { "حساب بانکی" },
-                            type = try { AccountType.valueOf(it.type) } catch (_: Exception) { AccountType.BANK_CARD },
+                            name = it.name.ifBlank { context.getString(ir.mmd.dodota.R.string.backup_fallback_account) },
+                            type = try { AccountType.valueOf(it.type) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown AccountType '${it.type}' during restore", e)
+                                AccountType.BANK_CARD
+                            },
                             balance = it.balance,
                             bankName = it.bankName,
                             cardOrAccountDescription = it.cardOrAccountDescription,
@@ -1100,8 +1135,11 @@ class BackupRepository(
                     val categories = payload.categories.map {
                         CategoryEntity(
                             id = it.id,
-                            name = it.name.ifBlank { "دسته‌بندی" },
-                            type = try { TransactionType.valueOf(it.type) } catch (_: Exception) { TransactionType.EXPENSE },
+                            name = it.name.ifBlank { context.getString(ir.mmd.dodota.R.string.backup_fallback_category) },
+                            type = try { TransactionType.valueOf(it.type) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown Category TransactionType '${it.type}' in backup", e)
+                                TransactionType.EXPENSE
+                            },
                             iconName = it.iconName.ifBlank { "category" },
                             colorHex = it.colorHex.ifBlank { "#0EA5E9" },
                             isDefault = it.isDefault,
@@ -1121,7 +1159,10 @@ class BackupRepository(
                         }
                         TransactionEntity(
                             id = it.id,
-                            type = try { TransactionType.valueOf(it.type) } catch (_: Exception) { TransactionType.EXPENSE },
+                            type = try { TransactionType.valueOf(it.type) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown TransactionType '${it.type}' in backup", e)
+                                TransactionType.EXPENSE
+                            },
                             amount = it.amount,
                             accountId = it.accountId,
                             targetAccountId = it.targetAccountId,
@@ -1151,7 +1192,10 @@ class BackupRepository(
                     val debts = payload.debts.map {
                         DebtEntity(
                             id = it.id,
-                            type = try { DebtType.valueOf(it.type) } catch (_: Exception) { DebtType.DEBT_I_OWE },
+                            type = try { DebtType.valueOf(it.type) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown DebtType '${it.type}' in backup", e)
+                                DebtType.DEBT_I_OWE
+                            },
                             personOrCompanyName = it.personOrCompanyName,
                             totalAmount = it.totalAmount,
                             paidAmount = it.paidAmount,
@@ -1159,7 +1203,10 @@ class BackupRepository(
                             dueDateMillis = it.dueDateMillis,
                             notes = it.notes,
                             accountId = it.accountId,
-                            status = try { DebtStatus.valueOf(it.status) } catch (_: Exception) { DebtStatus.ACTIVE },
+                            status = try { DebtStatus.valueOf(it.status) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown DebtStatus '${it.status}' in backup", e)
+                                DebtStatus.ACTIVE
+                            },
                             isCheck = it.isCheck,
                             checkNumber = it.checkNumber,
                             isDeleted = it.isDeleted
@@ -1227,11 +1274,17 @@ class BackupRepository(
                         RecurringTransactionEntity(
                             id = it.id,
                             title = it.title,
-                            type = try { TransactionType.valueOf(it.type) } catch (_: Exception) { TransactionType.EXPENSE },
+                            type = try { TransactionType.valueOf(it.type) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown Recurring TransactionType '${it.type}' in backup", e)
+                                TransactionType.EXPENSE
+                            },
                             amount = it.amount,
                             categoryId = it.categoryId,
                             accountId = it.accountId,
-                            interval = try { RecurrenceInterval.valueOf(it.interval) } catch (_: Exception) { RecurrenceInterval.MONTHLY },
+                            interval = try { RecurrenceInterval.valueOf(it.interval) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown RecurrenceInterval '${it.interval}' in backup", e)
+                                RecurrenceInterval.MONTHLY
+                            },
                             startDateMillis = it.startDateMillis,
                             nextDueDateMillis = it.nextDueDateMillis,
                             lastProcessedDateMillis = it.lastProcessedDateMillis,
@@ -1249,12 +1302,16 @@ class BackupRepository(
                             id = it.id,
                             title = it.title,
                             description = it.description,
-                            targetType = try { ReminderTargetType.valueOf(it.targetType) } catch (_: Exception) { ReminderTargetType.CUSTOM },
+                            targetType = try { ReminderTargetType.valueOf(it.targetType) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown ReminderTargetType '${it.targetType}' in backup", e)
+                                ReminderTargetType.CUSTOM
+                            },
                             targetId = it.targetId,
                             dueDateTimeMillis = it.dueDateTimeMillis,
                             reminderOffsetDays = it.reminderOffsetDays,
                             isCompleted = it.isCompleted,
-                            isEnabled = it.isEnabled
+                            isEnabled = it.isEnabled,
+                            snoozedUntilMillis = it.snoozedUntilMillis
                         )
                     }
                     db.reminderDao().insertAll(reminders)
@@ -1299,7 +1356,10 @@ class BackupRepository(
                         AssetEntity(
                             id = it.id,
                             name = it.name,
-                            type = try { AssetType.valueOf(it.type) } catch (_: Exception) { AssetType.OTHER },
+                            type = try { AssetType.valueOf(it.type) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown AssetType '${it.type}' in backup", e)
+                                AssetType.OTHER
+                            },
                             estimatedValue = it.estimatedValue,
                             notes = it.notes,
                             lastUpdateMillis = it.lastUpdateMillis
@@ -1347,7 +1407,10 @@ class BackupRepository(
                         ChandRoozRecordEntity(
                             id = it.id,
                             title = it.title,
-                            category = try { ChandRoozCategory.valueOf(it.category) } catch (_: Exception) { ChandRoozCategory.OTHER },
+                            category = try { ChandRoozCategory.valueOf(it.category) } catch (e: Exception) {
+                                Log.w(TAG, "Unknown ChandRoozCategory '${it.category}' in backup", e)
+                                ChandRoozCategory.OTHER
+                            },
                             customCategory = it.customCategory,
                             isRange = it.isRange,
                             startDateMillis = it.startDateMillis,
@@ -1362,11 +1425,13 @@ class BackupRepository(
                     }
                     try {
                         db.chandRoozDao().insertAll(records)
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Skipped restoring chand_rooz_records", e)
+                    }
                 }
             }
 
-            Result.success("اطلاعات با موفقیت بازیابی شد (${payload.transactions.size} تراکنش و ${payload.accounts.size} حساب).")
+            Result.success(context.getString(ir.mmd.dodota.R.string.backup_repo_restore_success, payload.transactions.size.toString(), payload.accounts.size.toString()))
         } catch (e: Exception) {
             Result.failure(e)
         }

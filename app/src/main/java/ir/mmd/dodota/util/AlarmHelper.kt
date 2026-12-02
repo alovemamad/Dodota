@@ -2,15 +2,21 @@ package ir.mmd.dodota.util
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.os.UserManagerCompat
 import ir.mmd.dodota.MainActivity
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.local.DodotaDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,8 +24,20 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
+sealed interface AlarmScheduleResult {
+    data object Success : AlarmScheduleResult
+    data object ExactAlarmPermissionMissing : AlarmScheduleResult
+    data class Error(val reason: String, val throwable: Throwable? = null) : AlarmScheduleResult
+}
+
+data class TriggerEvaluation(
+    val triggerMillis: Long,
+    val isInPast: Boolean
+)
+
 object AlarmHelper {
 
+    private const val TAG = "AlarmHelper"
     const val ACTION_REMINDER_ALARM = "ir.mmd.dodota.ACTION_REMINDER_ALARM"
     const val EXTRA_REMINDER_ID = "extra_reminder_id"
     const val EXTRA_REMINDER_TITLE = "extra_reminder_title"
@@ -60,9 +78,7 @@ object AlarmHelper {
         }
     }
 
-    fun isBackupPermissionGranted(context: Context): Boolean {
-        return true
-    }
+    fun isBackupPermissionGranted(context: Context): Boolean = true
 
     fun canScheduleExactAlarms(context: Context): Boolean {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
@@ -73,6 +89,22 @@ object AlarmHelper {
         }
     }
 
+    fun canUseFullScreenIntent(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            return nm?.canUseFullScreenIntent() ?: true
+        }
+        return true
+    }
+
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+            return pm.isIgnoringBatteryOptimizations(context.packageName)
+        }
+        return true
+    }
+
     fun openExactAlarmSettings(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
@@ -81,9 +113,83 @@ object AlarmHelper {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
                 context.startActivity(intent)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed opening exact alarm settings; falling back to app notification settings", e)
                 openAppNotificationSettings(context)
             }
+        }
+    }
+
+    fun openFullScreenIntentSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                context.startActivity(intent)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed opening full-screen intent settings", e)
+            }
+        }
+        openAppNotificationSettings(context)
+    }
+
+    fun openBatteryOptimizationSettings(context: Context) {
+        try {
+            val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed opening battery optimization list; falling back to app details", e)
+            openAppDetailsSettings(context)
+        }
+    }
+
+    fun openOemAutoStartSettings(context: Context): Boolean {
+        val candidates = listOf(
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            ComponentName("com.letv.android.letvsafe", "com.letv.android.letvsafe.AutobootManageActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+            ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+            ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+            ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+            ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"),
+            ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")
+        )
+        val pm = context.packageManager
+        for (component in candidates) {
+            try {
+                val intent = Intent().apply {
+                    this.component = component
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                if (pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                    context.startActivity(intent)
+                    return true
+                }
+            } catch (e: Exception) {
+                Log.d(TAG, "OEM autostart intent unavailable for ${component.packageName}", e)
+            }
+        }
+        openAppDetailsSettings(context)
+        return false
+    }
+
+    fun openAppDetailsSettings(context: Context) {
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed opening app details settings", e)
         }
     }
 
@@ -101,23 +207,21 @@ object AlarmHelper {
                 }
             }
             context.startActivity(intent)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed opening notification settings", e)
+        }
     }
 
     /**
-     * Computes the trigger timestamp intelligently:
-     * 1. Applies -offsetDays and hour:minute.
-     * 2. If offsetDays > 0 caused the timestamp to fall in the past while the due date itself at hour:minute
-     *    is still in the future, falls back to the due date at hour:minute.
-     * 3. If the user selected TODAY and the hour:minute is the current minute (or earlier today),
-     *    schedules it for 5 seconds from now so the user receives the alarm reliably instead of losing it.
+     * Evaluates the target trigger timestamp without silently forcing a past time into 5 seconds.
+     * Callers inspect `isInPast` and ask the user whether to ring immediately or adjust the time.
      */
-    fun computeSmartTriggerMillis(
+    fun evaluateTriggerTime(
         dueDateMillis: Long,
         offsetDays: Int,
         hour: Int,
         minute: Int
-    ): Long {
+    ): TriggerEvaluation {
         val now = System.currentTimeMillis()
 
         val withOffsetCal = Calendar.getInstance().apply {
@@ -130,10 +234,10 @@ object AlarmHelper {
         }
 
         if (withOffsetCal.timeInMillis > now) {
-            return withOffsetCal.timeInMillis
+            return TriggerEvaluation(triggerMillis = withOffsetCal.timeInMillis, isInPast = false)
         }
 
-        // If offsetDays > 0 pushed it into the past, try the exact dueDate without offset
+        // If offsetDays > 0 pushed it into the past while exact dueDate is still in the future
         if (offsetDays > 0) {
             val exactDueCal = Calendar.getInstance().apply {
                 timeInMillis = dueDateMillis
@@ -143,17 +247,26 @@ object AlarmHelper {
                 set(Calendar.MILLISECOND, 0)
             }
             if (exactDueCal.timeInMillis > now) {
-                return exactDueCal.timeInMillis
+                return TriggerEvaluation(triggerMillis = exactDueCal.timeInMillis, isInPast = false)
             }
         }
 
-        // If the user is scheduling a reminder for today and the selected time is right now or earlier today,
-        // set it to 5 seconds in the future so AlarmManager fires immediately and reliably.
-        return now + 5_000L
+        return TriggerEvaluation(triggerMillis = withOffsetCal.timeInMillis, isInPast = true)
+    }
+
+    fun computeSmartTriggerMillis(
+        dueDateMillis: Long,
+        offsetDays: Int,
+        hour: Int,
+        minute: Int
+    ): Long {
+        val evaluation = evaluateTriggerTime(dueDateMillis, offsetDays, hour, minute)
+        return if (evaluation.isInPast) System.currentTimeMillis() + 3_000L else evaluation.triggerMillis
     }
 
     /**
-     * Schedules an exact alarm that fires even if the app is completely closed or device in Doze mode.
+     * Schedules an exact alarm that fires even if the app is closed or device is in Doze mode.
+     * Note: On Samsung/Pixel/Android 12+, `setAlarmClock` displays an alarm clock icon in the status bar.
      */
     fun scheduleExactAlarm(
         context: Context,
@@ -162,19 +275,21 @@ object AlarmHelper {
         description: String,
         triggerAtMillis: Long,
         isFromBoot: Boolean = false
-    ) {
+    ): AlarmScheduleResult {
         val now = System.currentTimeMillis()
-        if (isFromBoot && triggerAtMillis <= now) return
+        if (isFromBoot && triggerAtMillis <= now) {
+            return AlarmScheduleResult.Error("Past reminder skipped during boot reschedule")
+        }
 
-        // If scheduled interactively by user and triggerAtMillis is <= now, fire in 4 seconds
         val effectiveTriggerMillis = if (triggerAtMillis <= now) {
-            now + 4_000L
+            now + 3_000L
         } else {
             triggerAtMillis
         }
 
         val appContext = context.applicationContext
-        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            ?: return AlarmScheduleResult.Error("AlarmManager unavailable")
 
         val intent = Intent(appContext, ReminderAlarmReceiver::class.java).apply {
             action = ACTION_REMINDER_ALARM
@@ -190,7 +305,17 @@ object AlarmHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        try {
+        val hasExactPermission = canScheduleExactAlarms(appContext)
+        return try {
+            if (!hasExactPermission) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
+                }
+                return AlarmScheduleResult.ExactAlarmPermissionMissing
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 val showIntent = Intent(appContext, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -206,28 +331,28 @@ object AlarmHelper {
             } else {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
             }
-        } catch (_: SecurityException) {
+            AlarmScheduleResult.Success
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Exact alarm permission denied for reminder $reminderId", se)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
                 } else {
                     alarmManager.set(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
                 }
-            } catch (_: Exception) {
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
-                    } else {
-                        alarmManager.set(AlarmManager.RTC_WAKEUP, effectiveTriggerMillis, pendingIntent)
-                    }
-                } catch (_: Exception) {}
+            } catch (fallbackEx: Exception) {
+                Log.e(TAG, "Inexact alarm fallback failed for reminder $reminderId", fallbackEx)
             }
-        } catch (_: Exception) {}
+            AlarmScheduleResult.ExactAlarmPermissionMissing
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed scheduling alarm for reminder $reminderId", e)
+            AlarmScheduleResult.Error(e.message ?: appContext.getString(R.string.alarm_error_generic), e)
+        }
     }
 
     fun cancelAlarm(context: Context, reminderId: Long) {
         val appContext = context.applicationContext
-        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(appContext, ReminderAlarmReceiver::class.java).apply {
             action = ACTION_REMINDER_ALARM
         }
@@ -239,7 +364,44 @@ object AlarmHelper {
         )
         try {
             alarmManager.cancel(pendingIntent)
-        } catch (_: Exception) {}
+            pendingIntent.cancel()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed cancelling alarm $reminderId", e)
+        }
+    }
+
+    suspend fun rescheduleAllActiveRemindersSuspend(context: Context) {
+        val appContext = context.applicationContext
+        if (!UserManagerCompat.isUserUnlocked(appContext)) {
+            Log.i(TAG, "User credential-encrypted storage locked; skipping reminder reschedule until unlock")
+            return
+        }
+        try {
+            val db = DodotaDatabase.getDatabase(appContext)
+            if (DodotaDatabase.migrationErrorState.value != null) {
+                Log.w(TAG, "Skipping reminder reschedule because database migration failed safely")
+                return
+            }
+            val activeReminders = db.reminderDao().getAllRemindersSync().filter { !it.isCompleted && it.isEnabled }
+            val now = System.currentTimeMillis()
+            for (reminder in activeReminders) {
+                val effectiveTrigger = reminder.snoozedUntilMillis ?: reminder.dueDateTimeMillis
+                if (effectiveTrigger > now) {
+                    scheduleExactAlarm(
+                        context = appContext,
+                        reminderId = reminder.id,
+                        title = reminder.title,
+                        description = reminder.description.ifEmpty {
+                            appContext.getString(R.string.alarm_reschedule_fallback_desc)
+                        },
+                        triggerAtMillis = effectiveTrigger,
+                        isFromBoot = true
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed rescheduling active reminders", e)
+        }
     }
 
     /**
@@ -248,23 +410,7 @@ object AlarmHelper {
     fun rescheduleAllActiveReminders(context: Context) {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val db = DodotaDatabase.getDatabase(appContext)
-                val activeReminders = db.reminderDao().getAllRemindersSync().filter { !it.isCompleted && it.isEnabled }
-                val now = System.currentTimeMillis()
-                for (reminder in activeReminders) {
-                    if (reminder.dueDateTimeMillis > now) {
-                        scheduleExactAlarm(
-                            context = appContext,
-                            reminderId = reminder.id,
-                            title = reminder.title,
-                            description = reminder.description.ifEmpty { "سررسید موعد فرا رسیده است" },
-                            triggerAtMillis = reminder.dueDateTimeMillis,
-                            isFromBoot = true
-                        )
-                    }
-                }
-            } catch (_: Exception) {}
+            rescheduleAllActiveRemindersSuspend(appContext)
         }
     }
 }

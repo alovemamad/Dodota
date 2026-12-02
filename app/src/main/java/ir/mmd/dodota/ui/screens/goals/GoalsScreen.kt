@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.data.model.FinancialGoalEntity
@@ -85,7 +87,7 @@ fun GoalsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
-                title = "اهداف",
+                title = stringResource(R.string.goals_title),
                 onBackClick = onBack,
                 actions = {
                     DodotaPrintIconButton(
@@ -102,7 +104,7 @@ fun GoalsScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp),
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("هدف جدید", fontWeight = FontWeight.Bold) }
+                text = { Text(stringResource(R.string.goals_add_cd), fontWeight = FontWeight.Bold) }
             )
         }
     ) { paddingValues ->
@@ -132,7 +134,7 @@ fun GoalsScreen(
             if (goals.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "هدفی ثبت نشده است",
+                        title = stringResource(R.string.goals_empty_title),
                         description = "",
                         icon = Icons.Outlined.TrackChanges
                     )
@@ -189,7 +191,9 @@ fun GoalsScreen(
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Text(
-                                                    text = if (isDone) "تکمیل شده 🎉" else "در حال پس‌انداز",
+                                                    text = stringResource(
+                                                        if (isDone) R.string.goals_completed_pill else R.string.goals_in_progress_pill
+                                                    ),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = accentColor
@@ -226,7 +230,7 @@ fun GoalsScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Edit,
-                                            contentDescription = "ویرایش هدف",
+                                            contentDescription = stringResource(R.string.goals_edit_cd),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(19.dp)
                                         )
@@ -237,7 +241,7 @@ fun GoalsScreen(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Delete,
-                                            contentDescription = "حذف هدف",
+                                            contentDescription = stringResource(R.string.goals_delete_cd),
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(19.dp)
                                         )
@@ -268,7 +272,7 @@ fun GoalsScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "ذخیره‌شده تا الان",
+                                                text = stringResource(R.string.goals_saved_so_far),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = IncomeGreen,
                                                 fontWeight = FontWeight.Bold
@@ -302,7 +306,7 @@ fun GoalsScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "مانده تا هدف کل",
+                                                text = stringResource(R.string.goals_remaining_header),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.outline,
                                                 fontWeight = FontWeight.Bold
@@ -310,7 +314,7 @@ fun GoalsScreen(
                                         }
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = if (remaining == 0L) "تکمیل شده ✨"
+                                            text = if (remaining == 0L) stringResource(R.string.goals_completed_short)
                                             else PersianNumberFormatter.formatCurrency(remaining, userPreferences.currency),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.ExtraBold,
@@ -331,13 +335,19 @@ fun GoalsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "پیشرفت: ${PersianNumberFormatter.formatDigits(percent, userPreferences.currency)}٪",
+                                        text = stringResource(
+                                            R.string.goals_progress_pct,
+                                            PersianNumberFormatter.formatDigits(percent, userPreferences.currency)
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = accentColor,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "هدف نهایی: ${PersianNumberFormatter.formatCurrency(goal.targetAmount, userPreferences.currency)}",
+                                        text = stringResource(
+                                            R.string.goals_target_final,
+                                            PersianNumberFormatter.formatCurrency(goal.targetAmount, userPreferences.currency)
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -378,7 +388,7 @@ fun GoalsScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "واریز به پس‌انداز",
+                                        text = stringResource(R.string.goals_deposit_btn),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -406,7 +416,7 @@ fun GoalsScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "برداشت وجه",
+                                        text = stringResource(R.string.goals_withdraw_btn),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -432,7 +442,7 @@ fun GoalsScreen(
                             note = note
                         )
                     )
-                    Toast.makeText(context, "هدف پس‌انداز ثبت شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.goals_saved_toast), Toast.LENGTH_SHORT).show()
                     showAddDialog = false
                 }
             }
@@ -455,7 +465,7 @@ fun GoalsScreen(
                             isCompleted = newCurrent >= newTarget && newTarget > 0
                         )
                     )
-                    Toast.makeText(context, "هدف با موفقیت ویرایش شد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.goals_updated_toast), Toast.LENGTH_SHORT).show()
                     goalToEdit = null
                 }
             }
@@ -465,25 +475,25 @@ fun GoalsScreen(
     goalToDelete?.let { goal ->
         AlertDialog(
             onDismissRequest = { goalToDelete = null },
-            title = { Text("حذف هدف پس‌انداز", fontWeight = FontWeight.Bold) },
-            text = { Text("آیا از حذف هدف «${goal.title}» اطمینان دارید؟") },
+            title = { Text(stringResource(R.string.goals_delete_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.goals_delete_confirm, goal.title)) },
             confirmButton = {
                 Button(
                     onClick = {
                         coroutineScope.launch {
                             repository.deleteGoal(goal)
-                            Toast.makeText(context, "هدف پس‌انداز حذف شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.goals_deleted_toast), Toast.LENGTH_SHORT).show()
                             goalToDelete = null
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { goalToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -500,10 +510,10 @@ fun GoalsScreen(
                 coroutineScope.launch {
                     if (isDeposit) {
                         repository.depositToGoal(goal, amount, accountId)
-                        Toast.makeText(context, "مبلغ با موفقیت به پس‌انداز اضافه شد 🎉", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.goals_deposit_done_toast), Toast.LENGTH_SHORT).show()
                     } else {
                         repository.withdrawFromGoal(goal, amount, accountId)
-                        Toast.makeText(context, "مبلغ از هدف پس‌انداز برداشت شد", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.goals_withdraw_done_toast), Toast.LENGTH_SHORT).show()
                     }
                     selectedGoalForDeposit = null
                 }
@@ -513,12 +523,12 @@ fun GoalsScreen(
 
     if (showPrintDialog) {
         DodotaPrintDialog(
-            sectionTitle = "اهداف مالی و پس‌انداز",
+            sectionTitle = stringResource(R.string.goals_print_title),
             userPreferences = userPreferences,
             supportsDateRange = false,
             subSections = listOf(
-                PrintableSubSection("active_goals", "اهداف در حال پس‌انداز"),
-                PrintableSubSection("completed_goals", "اهداف تکمیل‌شده")
+                PrintableSubSection("active_goals", stringResource(R.string.goals_print_active)),
+                PrintableSubSection("completed_goals", stringResource(R.string.goals_print_completed))
             ),
             countProvider = { key, _, _ ->
                 when (key) {
@@ -531,6 +541,7 @@ fun GoalsScreen(
             onConfirmPrint = { payload ->
                 showPrintDialog = false
                 val doc = DodotaPrintBuilders.buildGoalsDocument(
+                    context = context,
                     payload = payload,
                     goals = goals,
                     userPreferences = userPreferences
@@ -595,7 +606,7 @@ private fun SavingsGoalsOutlookHeroCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "اهداف",
+                            text = stringResource(R.string.goals_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = IncomeGreen
@@ -611,7 +622,11 @@ private fun SavingsGoalsOutlookHeroCard(
                     )
 
                     Text(
-                        text = "${PersianNumberFormatter.formatDigits(completedCount, currency)} از ${PersianNumberFormatter.formatDigits(goalsCount, currency)} هدف تکمیل شده",
+                        text = stringResource(
+                            R.string.goals_completed_of_total,
+                            PersianNumberFormatter.formatDigits(completedCount, currency),
+                            PersianNumberFormatter.formatDigits(goalsCount, currency)
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -631,7 +646,7 @@ private fun SavingsGoalsOutlookHeroCard(
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
-                            text = "ارزش کل اهداف",
+                            text = stringResource(R.string.goals_hero_total_target),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -649,7 +664,7 @@ private fun SavingsGoalsOutlookHeroCard(
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
-                            text = "مجموع مانده تا تکمیل",
+                            text = stringResource(R.string.goals_hero_total_remaining),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -710,7 +725,10 @@ private fun GoalCircularGauge(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "${PersianNumberFormatter.formatDigits(percent, currency)}٪",
+                text = stringResource(
+                    R.string.budgets_pct_only,
+                    PersianNumberFormatter.formatDigits(percent, currency)
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = accentColor
@@ -732,15 +750,15 @@ fun AddGoalDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "تعریف هدف جدید",
+        title = stringResource(R.string.goals_dialog_add_title),
         icon = Icons.Outlined.TrackChanges,
         accentColor = IncomeGreen,
-        confirmText = "ثبت هدف",
+        confirmText = stringResource(R.string.goals_dialog_add_confirm),
         onConfirm = {
             val target = PersianNumberFormatter.parseAmount(targetText)
             when {
-                title.isBlank() -> Toast.makeText(context, "لطفاً عنوان هدف را وارد کنید", Toast.LENGTH_SHORT).show()
-                target <= 0L -> Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                title.isBlank() -> Toast.makeText(context, context.getString(R.string.goals_err_empty_title), Toast.LENGTH_SHORT).show()
+                target <= 0L -> Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                 else -> onSave(title.trim(), target, note)
             }
         }
@@ -748,7 +766,7 @@ fun AddGoalDialog(
         DodotaTextField(
             value = title,
             onValueChange = { title = it },
-            label = "عنوان هدف",
+            label = stringResource(R.string.goals_title_label),
             leadingIcon = Icons.Outlined.TrackChanges,
             modifier = Modifier.fillMaxWidth()
         )
@@ -756,12 +774,12 @@ fun AddGoalDialog(
             value = targetText,
             onValueChange = { targetText = it },
             currency = currency,
-            label = "مبلغ کل هدف"
+            label = stringResource(R.string.goals_target_label)
         )
         DodotaTextField(
             value = note,
             onValueChange = { note = it },
-            label = "یادداشت",
+            label = stringResource(R.string.goals_notes_label),
             leadingIcon = Icons.Default.Notes,
             singleLine = false,
             minLines = 2,
@@ -786,15 +804,15 @@ fun EditGoalDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = "ویرایش هدف",
+        title = stringResource(R.string.goals_dialog_edit_title),
         icon = Icons.Outlined.Edit,
-        confirmText = "بروزرسانی",
+        confirmText = stringResource(R.string.accounts_update_btn),
         onConfirm = {
             val target = PersianNumberFormatter.parseAmount(targetText)
             val current = PersianNumberFormatter.parseAmount(currentText)
             when {
-                title.isBlank() -> Toast.makeText(context, "لطفاً عنوان هدف را وارد کنید", Toast.LENGTH_SHORT).show()
-                target <= 0L -> Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                title.isBlank() -> Toast.makeText(context, context.getString(R.string.goals_err_empty_title), Toast.LENGTH_SHORT).show()
+                target <= 0L -> Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                 else -> onSave(title.trim(), target, current, note)
             }
         }
@@ -802,7 +820,7 @@ fun EditGoalDialog(
         DodotaTextField(
             value = title,
             onValueChange = { title = it },
-            label = "عنوان هدف",
+            label = stringResource(R.string.goals_title_label),
             leadingIcon = Icons.Outlined.TrackChanges,
             modifier = Modifier.fillMaxWidth()
         )
@@ -810,18 +828,18 @@ fun EditGoalDialog(
             value = targetText,
             onValueChange = { targetText = it },
             currency = currency,
-            label = "مبلغ کل هدف"
+            label = stringResource(R.string.goals_target_label)
         )
         PersianAmountInput(
             value = currentText,
             onValueChange = { currentText = it },
             currency = currency,
-            label = "موجودی فعلی جمع‌شده"
+            label = stringResource(R.string.goals_current_saved_label)
         )
         DodotaTextField(
             value = note,
             onValueChange = { note = it },
-            label = "یادداشت",
+            label = stringResource(R.string.goals_notes_label),
             leadingIcon = Icons.Default.Notes,
             singleLine = false,
             minLines = 2,
@@ -920,7 +938,10 @@ fun GoalDepositDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = if (isDeposit) "واریز به هدف پس‌انداز" else "برداشت از پس‌انداز",
+                                text = stringResource(
+                                    if (isDeposit) R.string.goals_deposit_sheet_title
+                                    else R.string.goals_withdraw_sheet_title
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = activeColor
@@ -935,7 +956,7 @@ fun GoalDepositDialog(
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "بستن")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
                     }
                 }
 
@@ -970,7 +991,7 @@ fun GoalDepositDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "افزایش پس‌انداز (واریز)",
+                                text = stringResource(R.string.goals_mode_deposit),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isDeposit) Color.White else MaterialTheme.colorScheme.onSurface
@@ -999,7 +1020,7 @@ fun GoalDepositDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "کسر از هدف (برداشت)",
+                                text = stringResource(R.string.goals_mode_withdraw),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (!isDeposit) Color.White else MaterialTheme.colorScheme.onSurface
@@ -1033,7 +1054,10 @@ fun GoalDepositDialog(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (typedAmount > 0L) "وضعیت پس‌انداز پس از ثبت:" else "موجودی فعلی این هدف:",
+                                text = stringResource(
+                                    if (typedAmount > 0L) R.string.goals_preview_after
+                                    else R.string.goals_preview_now
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
@@ -1049,9 +1073,16 @@ fun GoalDepositDialog(
                             val newPct = (projectedProgress * 100).toInt()
                             Text(
                                 text = if (typedAmount > 0L) {
-                                    "تغییر پیشرفت: ${PersianNumberFormatter.formatDigits(currentPct, currency)}٪ ⬅ ${PersianNumberFormatter.formatDigits(newPct, currency)}٪"
+                                    stringResource(
+                                        R.string.goals_preview_change,
+                                        PersianNumberFormatter.formatDigits(currentPct, currency),
+                                        PersianNumberFormatter.formatDigits(newPct, currency)
+                                    )
                                 } else {
-                                    "مانده تا سقف هدف: ${PersianNumberFormatter.formatCurrency(remainingToTarget, currency)}"
+                                    stringResource(
+                                        R.string.goals_preview_remain,
+                                        PersianNumberFormatter.formatCurrency(remainingToTarget, currency)
+                                    )
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -1066,13 +1097,16 @@ fun GoalDepositDialog(
                     value = amountText,
                     onValueChange = { amountText = it },
                     currency = currency,
-                    label = if (isDeposit) "مبلغ واریزی به هدف" else "مبلغ برداشتی از هدف"
+                    label = stringResource(
+                        if (isDeposit) R.string.goals_deposit_amount_label
+                        else R.string.goals_withdraw_amount_label
+                    )
                 )
 
                 // Quick Preset Amount Chips
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "انتخاب سریع مبلغ:",
+                        text = stringResource(R.string.goals_quick_amount_label),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                         fontWeight = FontWeight.Bold
@@ -1085,7 +1119,10 @@ fun GoalDepositDialog(
                             if (remainingToTarget > 0L) {
                                 item {
                                     QuickPresetChip(
-                                        label = "تکمیل کل مانده (${PersianNumberFormatter.formatNumberWithCommas(remainingToTarget, currency)})",
+                                        label = stringResource(
+                                            R.string.goals_chip_complete_remain,
+                                            PersianNumberFormatter.formatNumberWithCommas(remainingToTarget, currency)
+                                        ),
                                         color = IncomeGreen,
                                         onClick = { amountText = remainingToTarget.toString() }
                                     )
@@ -1094,7 +1131,10 @@ fun GoalDepositDialog(
                                 if (quarterTarget < remainingToTarget) {
                                     item {
                                         QuickPresetChip(
-                                            label = "۲۵٪ هدف (${PersianNumberFormatter.formatNumberWithCommas(quarterTarget, currency)})",
+                                            label = stringResource(
+                                                R.string.goals_chip_quarter_target,
+                                                PersianNumberFormatter.formatNumberWithCommas(quarterTarget, currency)
+                                            ),
                                             color = TransferBlue,
                                             onClick = { amountText = quarterTarget.toString() }
                                         )
@@ -1104,7 +1144,10 @@ fun GoalDepositDialog(
                             val stepPresets = listOf(500_000L, 1_000_000L, 2_000_000L, 5_000_000L)
                             items(stepPresets) { preset ->
                                 QuickPresetChip(
-                                    label = "+ ${PersianNumberFormatter.formatNumberWithCommas(preset, currency)}",
+                                    label = stringResource(
+                                        R.string.goals_chip_plus_preset,
+                                        PersianNumberFormatter.formatNumberWithCommas(preset, currency)
+                                    ),
                                     color = IncomeGreen,
                                     onClick = {
                                         val cur = PersianNumberFormatter.parseAmount(amountText)
@@ -1117,7 +1160,10 @@ fun GoalDepositDialog(
                             if (goal.currentAmount > 0L) {
                                 item {
                                     QuickPresetChip(
-                                        label = "کل موجودی (${PersianNumberFormatter.formatNumberWithCommas(goal.currentAmount, currency)})",
+                                        label = stringResource(
+                                            R.string.goals_chip_all_saved,
+                                            PersianNumberFormatter.formatNumberWithCommas(goal.currentAmount, currency)
+                                        ),
                                         color = ExpenseRed,
                                         onClick = { amountText = goal.currentAmount.toString() }
                                     )
@@ -1126,7 +1172,10 @@ fun GoalDepositDialog(
                                 if (halfSaved > 0L) {
                                     item {
                                         QuickPresetChip(
-                                            label = "نصف موجودی (${PersianNumberFormatter.formatNumberWithCommas(halfSaved, currency)})",
+                                            label = stringResource(
+                                                R.string.goals_chip_half_saved,
+                                                PersianNumberFormatter.formatNumberWithCommas(halfSaved, currency)
+                                            ),
                                             color = WarningAmber,
                                             onClick = { amountText = halfSaved.toString() }
                                         )
@@ -1136,7 +1185,10 @@ fun GoalDepositDialog(
                                 if (quarterSaved > 0L) {
                                     item {
                                         QuickPresetChip(
-                                            label = "۲۵٪ موجودی (${PersianNumberFormatter.formatNumberWithCommas(quarterSaved, currency)})",
+                                            label = stringResource(
+                                                R.string.goals_chip_quarter_saved,
+                                                PersianNumberFormatter.formatNumberWithCommas(quarterSaved, currency)
+                                            ),
                                             color = TransferBlue,
                                             onClick = { amountText = quarterSaved.toString() }
                                         )
@@ -1171,12 +1223,18 @@ fun GoalDepositDialog(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
                                         Text(
-                                            text = if (isDeposit) "کسر همزمان از موجودی حساب بانکی" else "بازگشت وجه به حساب بانکی",
+                                            text = stringResource(
+                                                if (isDeposit) R.string.goals_sync_deposit_title
+                                                else R.string.goals_sync_withdraw_title
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = if (linkToAccount) "یک تراکنش خودکار هم در حساب ثبت می‌شود" else "بدون تغییر در موجودی کارت‌ها",
+                                            text = stringResource(
+                                                if (linkToAccount) R.string.goals_sync_enabled_sub
+                                                else R.string.goals_sync_disabled_sub
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
@@ -1192,11 +1250,19 @@ fun GoalDepositDialog(
                                 val selectedAccObj = activeAccounts.firstOrNull { it.id == selectedAccId } ?: activeAccounts.first()
                                 Column(modifier = Modifier.padding(top = 10.dp)) {
                                     DodotaDropdownField(
-                                        label = if (isDeposit) "انتخاب حساب مبدأ واریز" else "انتخاب حساب مقصد برداشت",
+                                        label = stringResource(
+                                            if (isDeposit) R.string.goals_sync_source_acc
+                                            else R.string.goals_sync_dest_acc
+                                        ),
                                         selectedText = "${selectedAccObj.name} (${PersianNumberFormatter.formatCurrency(selectedAccObj.balance, currency)})",
                                         items = activeAccounts,
                                         itemText = { it.name },
-                                        itemSubtitle = { "موجودی: ${PersianNumberFormatter.formatCurrency(it.balance, currency)}" },
+                                        itemSubtitle = {
+                                            context.getString(
+                                                R.string.debt_account_balance_sub,
+                                                PersianNumberFormatter.formatCurrency(it.balance, currency)
+                                            )
+                                        },
                                         onItemSelected = { selectedAccId = it.id },
                                         leadingIcon = Icons.Default.CreditCard
                                     )
@@ -1216,17 +1282,17 @@ fun GoalDepositDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(0.9f)
                     ) {
-                        Text("انصراف")
+                        Text(stringResource(R.string.common_cancel))
                     }
 
                     Button(
                         onClick = {
                             if (typedAmount <= 0L) {
-                                Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             if (!isDeposit && typedAmount > goal.currentAmount) {
-                                Toast.makeText(context, "مبلغ برداشت بیشتر از موجودی پس‌انداز است", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.goals_err_withdraw_over), Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             onAction(
@@ -1249,7 +1315,10 @@ fun GoalDepositDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isDeposit) "ثبت واریز به هدف" else "ثبت برداشت وجه",
+                            text = stringResource(
+                                if (isDeposit) R.string.goals_deposit_dialog_confirm
+                                else R.string.goals_confirm_withdraw
+                            ),
                             fontWeight = FontWeight.ExtraBold
                         )
                     }

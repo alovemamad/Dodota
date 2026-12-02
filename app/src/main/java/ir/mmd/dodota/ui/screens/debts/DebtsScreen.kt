@@ -1,6 +1,8 @@
 package ir.mmd.dodota.ui.screens.debts
 
+import android.util.Log
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -32,10 +34,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
@@ -45,6 +49,7 @@ import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.AlarmHelper
+import ir.mmd.dodota.util.AlarmScheduleResult
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
 import ir.mmd.dodota.util.PersianDateHelper
@@ -55,16 +60,16 @@ import java.util.Calendar
 private val DebtSideRedColor = ExpenseRed
 private val ReceivableSideGreenColor = IncomeGreen
 
-enum class DebtStatusFilter(val title: String) {
-    ALL("همه موارد"),
-    ACTIVE_ONLY("فقط موارد در جریان"),
-    SETTLED_ONLY("فقط موارد تسویه‌شده")
+enum class DebtStatusFilter(@StringRes val titleRes: Int) {
+    ALL(R.string.debt_filter_all),
+    ACTIVE_ONLY(R.string.debt_filter_active),
+    SETTLED_ONLY(R.string.debt_filter_settled)
 }
 
-enum class DebtSortOption(val title: String, val icon: ImageVector) {
-    BY_DUE_DATE("نزدیک‌ترین سررسید", Icons.Default.Schedule),
-    BY_REMAINING_DESC("بیشترین مبلغ مانده", Icons.Default.TrendingUp),
-    BY_TOTAL_DESC("بیشترین مبلغ کل", Icons.Default.AccountBalanceWallet)
+enum class DebtSortOption(@StringRes val titleRes: Int, val icon: ImageVector) {
+    BY_DUE_DATE(R.string.debt_sort_due, Icons.Default.Schedule),
+    BY_REMAINING_DESC(R.string.debt_sort_remaining, Icons.Default.TrendingUp),
+    BY_TOTAL_DESC(R.string.debt_sort_total, Icons.Default.AccountBalanceWallet)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +89,7 @@ fun DebtsScreen(
     // Item 8: Page strictly has two sides: «بدهی» and «طلب»
     var selectedSide by remember { mutableStateOf(DebtType.DEBT_I_OWE) }
     val isDebtSide = selectedSide == DebtType.DEBT_I_OWE
-    val sideTitle = if (isDebtSide) "بدهی" else "طلب"
+    val sideTitle = stringResource(if (isDebtSide) R.string.debt_side_owe else R.string.debt_side_receivable)
     val sideAccentColor = if (isDebtSide) DebtSideRedColor else ReceivableSideGreenColor
 
     // Item 12: Filter state controlled via top-bar icon and ModalBottomSheet
@@ -187,7 +192,7 @@ fun DebtsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
-                                contentDescription = "فیلتر",
+                                contentDescription = stringResource(R.string.debt_filter_cd),
                                 tint = if (isFilterCustomized) sideAccentColor else MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -217,7 +222,7 @@ fun DebtsScreen(
             ) {
                 Icon(
                     Icons.Default.Add,
-                    contentDescription = if (isDebtSide) "ثبت بدهی" else "ثبت طلب"
+                    contentDescription = stringResource(if (isDebtSide) R.string.debt_add_owe_cd else R.string.debt_add_receivable_cd)
                 )
             }
         }
@@ -246,7 +251,7 @@ fun DebtsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SideTabButton(
-                            title = "بدهی",
+                            title = stringResource(R.string.debt_side_owe),
                             selected = isDebtSide,
                             accentColor = DebtSideRedColor,
                             onClick = { selectedSide = DebtType.DEBT_I_OWE },
@@ -255,7 +260,7 @@ fun DebtsScreen(
                                 .testTag("tab_side_debt")
                         )
                         SideTabButton(
-                            title = "طلب",
+                            title = stringResource(R.string.debt_side_receivable),
                             selected = !isDebtSide,
                             accentColor = ReceivableSideGreenColor,
                             onClick = { selectedSide = DebtType.RECEIVABLE_OWED_TO_ME },
@@ -284,7 +289,7 @@ fun DebtsScreen(
             if (filteredItems.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = if (isDebtSide) "بدهی ثبت نشده است" else "طلبی ثبت نشده است",
+                        title = stringResource(if (isDebtSide) R.string.debt_empty_owe else R.string.debt_empty_receivable),
                         description = "",
                         icon = Icons.Outlined.AccountBalanceWallet
                     )
@@ -338,7 +343,7 @@ fun DebtsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isDebtSide) "فیلتر و مرتب‌سازی بدهی" else "فیلتر و مرتب‌سازی طلب",
+                            text = stringResource(if (isDebtSide) R.string.debt_filter_sheet_owe else R.string.debt_filter_sheet_receivable),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -350,13 +355,13 @@ fun DebtsScreen(
                                 selectedSortOption = DebtSortOption.BY_DUE_DATE
                             }
                         ) {
-                            Text("بازنشانی", color = sideAccentColor, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.debt_filter_reset), color = sideAccentColor, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
 
                 Text(
-                    text = "وضعیت تسویه:",
+                    text = stringResource(R.string.debt_filter_status_label),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -384,7 +389,7 @@ fun DebtsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = filter.title,
+                                    text = stringResource(filter.titleRes),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                                     color = if (selected) sideAccentColor else MaterialTheme.colorScheme.onSurface
@@ -403,7 +408,7 @@ fun DebtsScreen(
                 }
 
                 Text(
-                    text = "مرتب‌سازی بر اساس:",
+                    text = stringResource(R.string.debt_filter_sort_label),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -439,7 +444,7 @@ fun DebtsScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = sortOption.title,
+                                        text = stringResource(sortOption.titleRes),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                                         color = if (selected) sideAccentColor else MaterialTheme.colorScheme.onSurface
@@ -467,7 +472,7 @@ fun DebtsScreen(
                         .padding(top = 4.dp, bottom = 12.dp)
                 ) {
                     Text(
-                        text = "اعمال فیلتر",
+                        text = stringResource(R.string.debt_filter_apply),
                         color = if (isDebtSide) Color.White else Color.Black,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -495,7 +500,9 @@ fun DebtsScreen(
                         accountId = selectedAccountId,
                         notes = note
                     )
-                    val msg = if (debt.type == DebtType.DEBT_I_OWE) "پرداخت ثبت شد ✓" else "دریافت ثبت شد ✓"
+                    val msg = context.getString(
+                        if (debt.type == DebtType.DEBT_I_OWE) R.string.debt_payment_recorded_toast else R.string.debt_receipt_recorded_toast
+                    )
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     itemForQuickPayment = null
                 }
@@ -506,6 +513,20 @@ fun DebtsScreen(
     // ---------------------------------------------------------
     // DIALOG 1: Add Debt or Receivable (strictly for active side)
     // ---------------------------------------------------------
+    var pendingPastDebtSave by remember { mutableStateOf<((Long) -> Unit)?>(null) }
+    var showExactAlarmDialog by remember { mutableStateOf(false) }
+
+    fun handleScheduleOutcome(result: AlarmScheduleResult) {
+        when (result) {
+            is AlarmScheduleResult.Success -> Unit
+            is AlarmScheduleResult.ExactAlarmPermissionMissing -> showExactAlarmDialog = true
+            is AlarmScheduleResult.Error -> {
+                Log.e("DebtsScreen", "Debt alarm schedule failed: ${result.reason}", result.throwable)
+                Toast.makeText(context, context.getString(R.string.debt_alarm_err_toast), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     if (showAddDialog) {
         AddOrEditDebtDialog(
             existingDebt = null,
@@ -514,57 +535,72 @@ fun DebtsScreen(
             currency = userPreferences.currency,
             onDismiss = { showAddDialog = false },
             onSave = { titleOrName, totalAmount, initialPaidAmount, dueDateMillis, notes, enableReminder, offsetDays, reminderHour, reminderMinute ->
-                coroutineScope.launch {
-                    val effectiveDueDate = if (enableReminder) {
-                        dueDateMillis ?: System.currentTimeMillis()
+                val effectiveDueDate = if (enableReminder) {
+                    dueDateMillis ?: System.currentTimeMillis()
+                } else {
+                    dueDateMillis
+                }
+                val safePaid = initialPaidAmount.coerceIn(0L, totalAmount)
+                val initialStatus = if (safePaid >= totalAmount && totalAmount > 0L) DebtStatus.SETTLED else DebtStatus.ACTIVE
+                val needsReminder = effectiveDueDate != null && enableReminder && initialStatus != DebtStatus.SETTLED
+
+                val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
+                    coroutineScope.launch {
+                        val debtId = repository.addDebt(
+                            DebtEntity(
+                                type = selectedSide,
+                                personOrCompanyName = titleOrName,
+                                totalAmount = totalAmount,
+                                paidAmount = safePaid,
+                                dueDateMillis = effectiveDueDate,
+                                notes = notes,
+                                isCheck = false,
+                                checkNumber = "",
+                                status = initialStatus
+                            )
+                        )
+
+                        if (needsReminder && resolvedTriggerMillis != null) {
+                            val remTitle = context.getString(
+                                if (selectedSide == DebtType.DEBT_I_OWE) R.string.debt_rem_title_owe else R.string.debt_rem_title_receivable,
+                                titleOrName
+                            )
+                            val remDesc = context.getString(
+                                R.string.debt_rem_desc_remaining,
+                                PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
+                            )
+                            val remId = repository.syncTargetReminder(
+                                targetType = ReminderTargetType.DEBT,
+                                targetId = debtId,
+                                title = remTitle,
+                                description = remDesc,
+                                dueDateTimeMillis = resolvedTriggerMillis,
+                                offsetDays = offsetDays,
+                                enabled = true
+                            )
+                            if (remId != null) {
+                                handleScheduleOutcome(AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis))
+                            }
+                        }
+
+                        Toast.makeText(
+                            context,
+                            context.getString(if (selectedSide == DebtType.DEBT_I_OWE) R.string.debt_saved_owe_toast else R.string.debt_saved_receivable_toast),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        showAddDialog = false
+                    }
+                }
+
+                if (needsReminder && effectiveDueDate != null) {
+                    val eval = AlarmHelper.evaluateTriggerTime(effectiveDueDate, offsetDays, reminderHour, reminderMinute)
+                    if (eval.isInPast) {
+                        pendingPastDebtSave = { immediateMs -> performSave(immediateMs) }
                     } else {
-                        dueDateMillis
+                        performSave(eval.triggerMillis)
                     }
-                    val safePaid = initialPaidAmount.coerceIn(0L, totalAmount)
-                    val initialStatus = if (safePaid >= totalAmount && totalAmount > 0L) DebtStatus.SETTLED else DebtStatus.ACTIVE
-
-                    val debtId = repository.addDebt(
-                        DebtEntity(
-                            type = selectedSide,
-                            personOrCompanyName = titleOrName,
-                            totalAmount = totalAmount,
-                            paidAmount = safePaid,
-                            dueDateMillis = effectiveDueDate,
-                            notes = notes,
-                            isCheck = false,
-                            checkNumber = "",
-                            status = initialStatus
-                        )
-                    )
-
-                    if (effectiveDueDate != null && enableReminder && initialStatus != DebtStatus.SETTLED) {
-                        val triggerMillis = computeObligationTriggerMillis(effectiveDueDate, offsetDays, reminderHour, reminderMinute)
-                        val remTitle = if (selectedSide == DebtType.DEBT_I_OWE) {
-                            "سررسید بدهی: $titleOrName"
-                        } else {
-                            "سررسید طلب: $titleOrName"
-                        }
-                        val remDesc = "مانده: ${PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)}"
-                        val remId = repository.syncTargetReminder(
-                            targetType = ReminderTargetType.DEBT,
-                            targetId = debtId,
-                            title = remTitle,
-                            description = remDesc,
-                            dueDateTimeMillis = triggerMillis,
-                            offsetDays = offsetDays,
-                            enabled = true
-                        )
-                        if (remId != null) {
-                            AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, triggerMillis)
-                        }
-                    }
-
-                    Toast.makeText(
-                        context,
-                        if (selectedSide == DebtType.DEBT_I_OWE) "بدهی با موفقیت ثبت شد" else "طلب با موفقیت ثبت شد",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    showAddDialog = false
+                } else {
+                    performSave(null)
                 }
             }
         )
@@ -581,57 +617,72 @@ fun DebtsScreen(
             currency = userPreferences.currency,
             onDismiss = { itemToEdit = null },
             onSave = { titleOrName, totalAmount, paidAmount, dueDateMillis, notes, enableReminder, offsetDays, reminderHour, reminderMinute ->
-                coroutineScope.launch {
-                    val safePaid = paidAmount.coerceIn(0L, totalAmount)
-                    val status = if (safePaid >= totalAmount && totalAmount > 0L) DebtStatus.SETTLED else DebtStatus.ACTIVE
-                    val effectiveDueDate = if (enableReminder) {
-                        dueDateMillis ?: debt.dueDateMillis ?: System.currentTimeMillis()
-                    } else {
-                        dueDateMillis
-                    }
+                val safePaid = paidAmount.coerceIn(0L, totalAmount)
+                val status = if (safePaid >= totalAmount && totalAmount > 0L) DebtStatus.SETTLED else DebtStatus.ACTIVE
+                val effectiveDueDate = if (enableReminder) {
+                    dueDateMillis ?: debt.dueDateMillis ?: System.currentTimeMillis()
+                } else {
+                    dueDateMillis
+                }
+                val needsReminder = effectiveDueDate != null && enableReminder && status != DebtStatus.SETTLED
 
-                    repository.updateDebt(
-                        debt.copy(
-                            personOrCompanyName = titleOrName,
-                            totalAmount = totalAmount,
-                            paidAmount = safePaid,
-                            dueDateMillis = effectiveDueDate,
-                            notes = notes,
-                            isCheck = false,
-                            status = status
+                val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
+                    coroutineScope.launch {
+                        repository.updateDebt(
+                            debt.copy(
+                                personOrCompanyName = titleOrName,
+                                totalAmount = totalAmount,
+                                paidAmount = safePaid,
+                                dueDateMillis = effectiveDueDate,
+                                notes = notes,
+                                isCheck = false,
+                                status = status
+                            )
                         )
-                    )
 
-                    if (effectiveDueDate != null && enableReminder && status != DebtStatus.SETTLED) {
-                        val triggerMillis = computeObligationTriggerMillis(effectiveDueDate, offsetDays, reminderHour, reminderMinute)
-                        val remTitle = if (debt.type == DebtType.DEBT_I_OWE) {
-                            "سررسید بدهی: $titleOrName"
+                        if (needsReminder && resolvedTriggerMillis != null) {
+                            val remTitle = context.getString(
+                                if (debt.type == DebtType.DEBT_I_OWE) R.string.debt_rem_title_owe else R.string.debt_rem_title_receivable,
+                                titleOrName
+                            )
+                            val remDesc = context.getString(
+                                R.string.debt_rem_desc_remaining,
+                                PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
+                            )
+                            val remId = repository.syncTargetReminder(
+                                targetType = ReminderTargetType.DEBT,
+                                targetId = debt.id,
+                                title = remTitle,
+                                description = remDesc,
+                                dueDateTimeMillis = resolvedTriggerMillis,
+                                offsetDays = offsetDays,
+                                enabled = true
+                            )
+                            if (remId != null) {
+                                handleScheduleOutcome(AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis))
+                            }
                         } else {
-                            "سررسید طلب: $titleOrName"
+                            repository.removeTargetReminders(ReminderTargetType.DEBT, debt.id)
                         }
-                        val remDesc = "مانده: ${PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)}"
-                        val remId = repository.syncTargetReminder(
-                            targetType = ReminderTargetType.DEBT,
-                            targetId = debt.id,
-                            title = remTitle,
-                            description = remDesc,
-                            dueDateTimeMillis = triggerMillis,
-                            offsetDays = offsetDays,
-                            enabled = true
-                        )
-                        if (remId != null) {
-                            AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, triggerMillis)
-                        }
-                    } else {
-                        repository.removeTargetReminders(ReminderTargetType.DEBT, debt.id)
-                    }
 
-                    Toast.makeText(
-                        context,
-                        if (debt.type == DebtType.DEBT_I_OWE) "بدهی بروزرسانی شد" else "طلب بروزرسانی شد",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    itemToEdit = null
+                        Toast.makeText(
+                            context,
+                            context.getString(if (debt.type == DebtType.DEBT_I_OWE) R.string.debt_updated_owe_toast else R.string.debt_updated_receivable_toast),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        itemToEdit = null
+                    }
+                }
+
+                if (needsReminder && effectiveDueDate != null) {
+                    val eval = AlarmHelper.evaluateTriggerTime(effectiveDueDate, offsetDays, reminderHour, reminderMinute)
+                    if (eval.isInPast) {
+                        pendingPastDebtSave = { immediateMs -> performSave(immediateMs) }
+                    } else {
+                        performSave(eval.triggerMillis)
+                    }
+                } else {
+                    performSave(null)
                 }
             }
         )
@@ -643,39 +694,78 @@ fun DebtsScreen(
     itemForQuickReminder?.let { debt ->
         val isOwe = debt.type == DebtType.DEBT_I_OWE
         QuickObligationReminderDialog(
-            title = if (isOwe) "تنظیم یادآور بدهی: ${debt.personOrCompanyName}" else "تنظیم یادآور طلب: ${debt.personOrCompanyName}",
+            title = stringResource(
+                if (isOwe) R.string.debt_quick_rem_owe_title else R.string.debt_quick_rem_receivable_title,
+                debt.personOrCompanyName
+            ),
             initialDueDateMillis = debt.dueDateMillis ?: System.currentTimeMillis(),
             existingReminder = debtReminderMap[debt.id],
             currency = userPreferences.currency,
             onDismiss = { itemForQuickReminder = null },
             onSave = { dueMillis, enabled, offsetDays, hour, minute ->
-                coroutineScope.launch {
-                    repository.updateDebt(debt.copy(dueDateMillis = dueMillis))
-                    if (enabled) {
-                        val triggerMillis = computeObligationTriggerMillis(dueMillis, offsetDays, hour, minute)
-                        val remTitle = if (isOwe) "سررسید بدهی: ${debt.personOrCompanyName}"
-                        else "سررسید طلب: ${debt.personOrCompanyName}"
-                        val remDesc = "مبلغ: ${PersianNumberFormatter.formatCurrency(debt.totalAmount - debt.paidAmount, userPreferences.currency)}"
-                        val remId = repository.syncTargetReminder(
-                            targetType = ReminderTargetType.DEBT,
-                            targetId = debt.id,
-                            title = remTitle,
-                            description = remDesc,
-                            dueDateTimeMillis = triggerMillis,
-                            offsetDays = offsetDays,
-                            enabled = true
-                        )
-                        if (remId != null) {
-                            AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, triggerMillis)
+                val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
+                    coroutineScope.launch {
+                        repository.updateDebt(debt.copy(dueDateMillis = dueMillis))
+                        if (enabled && resolvedTriggerMillis != null) {
+                            val remTitle = context.getString(
+                                if (isOwe) R.string.debt_rem_title_owe else R.string.debt_rem_title_receivable,
+                                debt.personOrCompanyName
+                            )
+                            val remDesc = context.getString(
+                                R.string.debt_rem_desc_amount,
+                                PersianNumberFormatter.formatCurrency(debt.totalAmount - debt.paidAmount, userPreferences.currency)
+                            )
+                            val remId = repository.syncTargetReminder(
+                                targetType = ReminderTargetType.DEBT,
+                                targetId = debt.id,
+                                title = remTitle,
+                                description = remDesc,
+                                dueDateTimeMillis = resolvedTriggerMillis,
+                                offsetDays = offsetDays,
+                                enabled = true
+                            )
+                            if (remId != null) {
+                                handleScheduleOutcome(AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis))
+                            }
+                            Toast.makeText(context, context.getString(R.string.debt_rem_enabled_toast), Toast.LENGTH_SHORT).show()
+                        } else {
+                            repository.removeTargetReminders(ReminderTargetType.DEBT, debt.id)
+                            Toast.makeText(context, context.getString(R.string.debt_rem_disabled_toast), Toast.LENGTH_SHORT).show()
                         }
-                        Toast.makeText(context, "یادآور فعال شد ⏰", Toast.LENGTH_SHORT).show()
-                    } else {
-                        repository.removeTargetReminders(ReminderTargetType.DEBT, debt.id)
-                        Toast.makeText(context, "یادآور غیرفعال شد", Toast.LENGTH_SHORT).show()
+                        itemForQuickReminder = null
                     }
-                    itemForQuickReminder = null
+                }
+
+                if (enabled) {
+                    val eval = AlarmHelper.evaluateTriggerTime(dueMillis, offsetDays, hour, minute)
+                    if (eval.isInPast) {
+                        pendingPastDebtSave = { immediateMs -> performSave(immediateMs) }
+                    } else {
+                        performSave(eval.triggerMillis)
+                    }
+                } else {
+                    performSave(null)
                 }
             }
+        )
+    }
+
+    pendingPastDebtSave?.let { onConfirmImmediate ->
+        PastReminderTimeDialog(
+            onConfirmImmediate = {
+                val action = onConfirmImmediate
+                pendingPastDebtSave = null
+                action(System.currentTimeMillis() + 3_000L)
+            },
+            onChooseAnotherTime = { pendingPastDebtSave = null },
+            onDismiss = { pendingPastDebtSave = null }
+        )
+    }
+
+    if (showExactAlarmDialog) {
+        ExactAlarmPermissionDialog(
+            onOpenSettings = { AlarmHelper.openExactAlarmSettings(context) },
+            onDismiss = { showExactAlarmDialog = false }
         )
     }
 
@@ -686,10 +776,14 @@ fun DebtsScreen(
         val isOwe = debt.type == DebtType.DEBT_I_OWE
         AlertDialog(
             onDismissRequest = { itemToDelete = null },
-            title = { Text(if (isOwe) "حذف بدهی" else "حذف طلب") },
+            title = { Text(stringResource(if (isOwe) R.string.debt_delete_owe_title else R.string.debt_delete_receivable_title)) },
             text = {
                 Text(
-                    "آیا از حذف «${debt.personOrCompanyName}» به مبلغ ${PersianNumberFormatter.formatCurrency(debt.totalAmount, userPreferences.currency)} اطمینان دارید؟"
+                    stringResource(
+                        R.string.debt_delete_confirm,
+                        debt.personOrCompanyName,
+                        PersianNumberFormatter.formatCurrency(debt.totalAmount, userPreferences.currency)
+                    )
                 )
             },
             confirmButton = {
@@ -699,7 +793,7 @@ fun DebtsScreen(
                             repository.deleteDebt(debt)
                             Toast.makeText(
                                 context,
-                                if (isOwe) "بدهی حذف شد" else "طلب حذف شد",
+                                context.getString(if (isOwe) R.string.debt_deleted_owe_toast else R.string.debt_deleted_receivable_toast),
                                 Toast.LENGTH_SHORT
                             ).show()
                             itemToDelete = null
@@ -707,28 +801,36 @@ fun DebtsScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("حذف")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { itemToDelete = null }) {
-                    Text("انصراف")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
     }
 
     if (showPrintDialog) {
-        val debtSubSections = remember(selectedSide) {
+        val oweTitle = stringResource(R.string.debt_print_sec_owe)
+        val oweSub = stringResource(R.string.debt_print_sec_owe_sub)
+        val recTitle = stringResource(R.string.debt_print_sec_receivable)
+        val recSub = stringResource(R.string.debt_print_sec_receivable_sub)
+        val activeTitle = stringResource(R.string.debt_print_sec_active)
+        val activeSub = stringResource(R.string.debt_print_sec_active_sub)
+        val settledTitle = stringResource(R.string.debt_print_sec_settled)
+        val settledSub = stringResource(R.string.debt_print_sec_settled_sub)
+        val debtSubSections = remember(selectedSide, oweTitle, recTitle) {
             listOf(
-                PrintableSubSection("debts_owe", "بدهی‌های من", "مبالغی که باید پرداخت شود", defaultSelected = selectedSide == DebtType.DEBT_I_OWE),
-                PrintableSubSection("receivables", "طلب‌های من", "مبالغی که باید دریافت شود", defaultSelected = selectedSide == DebtType.RECEIVABLE_OWED_TO_ME),
-                PrintableSubSection("active_only", "موارد در جریان (فعال)", "بدهی‌ها یا طلب‌های تسویه‌نشده"),
-                PrintableSubSection("settled_only", "موارد تسویه‌شده", "موارد باقیمانده صفر", defaultSelected = false)
+                PrintableSubSection("debts_owe", oweTitle, oweSub, defaultSelected = selectedSide == DebtType.DEBT_I_OWE),
+                PrintableSubSection("receivables", recTitle, recSub, defaultSelected = selectedSide == DebtType.RECEIVABLE_OWED_TO_ME),
+                PrintableSubSection("active_only", activeTitle, activeSub),
+                PrintableSubSection("settled_only", settledTitle, settledSub, defaultSelected = false)
             )
         }
         DodotaPrintDialog(
-            sectionTitle = "بدهی و طلب",
+            sectionTitle = stringResource(R.string.nav_debts),
             userPreferences = userPreferences,
             supportsDateRange = true,
             initialPreset = PrintDatePreset.ALL,
@@ -746,6 +848,7 @@ fun DebtsScreen(
             onDismiss = { showPrintDialog = false },
             onConfirmPrint = { payload ->
                 val doc = DodotaPrintBuilders.buildDebtsDocument(
+                    context = context,
                     payload = payload,
                     debts = nonCheckDebts,
                     userPreferences = userPreferences
@@ -903,7 +1006,7 @@ private fun SideOutlookSummaryCard(
             ) {
                 Text(
                     // Item 9 & 34: Only shows its own title («بدهی» or «طلب») without «چشم‌انداز»
-                    text = if (isDebtSide) "بدهی" else "طلب",
+                    text = stringResource(if (isDebtSide) R.string.debt_side_owe else R.string.debt_side_receivable),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -929,7 +1032,7 @@ private fun SideOutlookSummaryCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isDebtSide) "ثبت بدهی" else "ثبت طلب",
+                            text = stringResource(if (isDebtSide) R.string.debt_add_owe_cd else R.string.debt_add_receivable_cd),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = accentColor
@@ -951,7 +1054,7 @@ private fun SideOutlookSummaryCard(
                     size = 86.dp,
                     strokeWidth = 8.dp,
                     centerLabel = "${PersianNumberFormatter.formatDigits(percentPaid, currency)}٪",
-                    subLabel = if (isDebtSide) "پرداخت‌شده" else "دریافت‌شده"
+                    subLabel = stringResource(if (isDebtSide) R.string.debt_paid_label else R.string.debt_received_label)
                 )
 
                 Column(
@@ -970,7 +1073,7 @@ private fun SideOutlookSummaryCard(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = if (isDebtSide) "پرداخت‌شده:" else "دریافت‌شده:",
+                                text = stringResource(if (isDebtSide) R.string.debt_paid_colon else R.string.debt_received_colon),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -995,7 +1098,7 @@ private fun SideOutlookSummaryCard(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = if (isDebtSide) "مانده بدهی:" else "مانده طلب:",
+                                text = stringResource(if (isDebtSide) R.string.debt_remaining_owe_colon else R.string.debt_remaining_receivable_colon),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1027,7 +1130,7 @@ private fun DebtOrReceivableCard(
     val isDebtSide = debt.type == DebtType.DEBT_I_OWE
     val accentColor = if (isDebtSide) DebtSideRedColor else ReceivableSideGreenColor
     // Item 8 & Item 9: Only «بدهی» or «طلب» (no «شخص» and no cross-label)
-    val badgeTitle = if (isDebtSide) "بدهی" else "طلب"
+    val badgeTitle = stringResource(if (isDebtSide) R.string.debt_side_owe else R.string.debt_side_receivable)
 
     val paidSoFar = debt.paidAmount.coerceIn(0L, debt.totalAmount)
     val remaining = (debt.totalAmount - paidSoFar).coerceAtLeast(0L)
@@ -1097,7 +1200,7 @@ private fun DebtOrReceivableCard(
                     ) {
                         Icon(
                             imageVector = if (activeReminder != null) Icons.Default.NotificationsActive else Icons.Outlined.Notifications,
-                            contentDescription = "تنظیم یادآور",
+                            contentDescription = stringResource(R.string.debt_rem_cd),
                             tint = if (activeReminder != null) accentColor else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1108,7 +1211,7 @@ private fun DebtOrReceivableCard(
                     ) {
                         Icon(
                             Icons.Outlined.Edit,
-                            contentDescription = "ویرایش",
+                            contentDescription = stringResource(R.string.common_edit),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1119,7 +1222,7 @@ private fun DebtOrReceivableCard(
                     ) {
                         Icon(
                             Icons.Outlined.Delete,
-                            contentDescription = "حذف",
+                            contentDescription = stringResource(R.string.common_delete),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1149,7 +1252,7 @@ private fun DebtOrReceivableCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isDebtSide) "پرداخت‌شده" else "دریافت‌شده",
+                                text = stringResource(if (isDebtSide) R.string.debt_paid_label else R.string.debt_received_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = IncomeGreen,
                                 fontWeight = FontWeight.Bold
@@ -1183,7 +1286,7 @@ private fun DebtOrReceivableCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "مانده از ${PersianNumberFormatter.formatNumberWithCommas(debt.totalAmount, currency)}",
+                                text = stringResource(R.string.debt_remaining_of, PersianNumberFormatter.formatNumberWithCommas(debt.totalAmount, currency)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = accentColor,
                                 fontWeight = FontWeight.Bold,
@@ -1234,7 +1337,7 @@ private fun DebtOrReceivableCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "سررسید: ${PersianDateHelper.formatToPersianDate(debt.dueDateMillis, currency.isEnglishDigits)}",
+                                text = stringResource(R.string.debt_due_date_value, PersianDateHelper.formatToPersianDate(debt.dueDateMillis, currency.isEnglishDigits)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = accentColor,
                                 fontWeight = FontWeight.Bold
@@ -1246,7 +1349,7 @@ private fun DebtOrReceivableCard(
                         val h = PersianNumberFormatter.formatDigits(String.format("%02d", cal.get(Calendar.HOUR_OF_DAY)), currency)
                         val m = PersianNumberFormatter.formatDigits(String.format("%02d", cal.get(Calendar.MINUTE)), currency)
                         Text(
-                            text = "⏰ یادآور: ساعت $h:$m",
+                            text = stringResource(R.string.debt_alarm_time_short, h, m),
                             style = MaterialTheme.typography.labelSmall,
                             color = IncomeGreen,
                             fontWeight = FontWeight.Bold
@@ -1275,7 +1378,7 @@ private fun DebtOrReceivableCard(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (isDebtSide) "ثبت پرداخت" else "ثبت دریافت",
+                                    text = stringResource(if (isDebtSide) R.string.debt_record_pay_btn else R.string.debt_record_receive_btn),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = IncomeGreen
@@ -1291,7 +1394,7 @@ private fun DebtOrReceivableCard(
                         modifier = Modifier.clickable { onConfigureReminder() }
                     ) {
                         Text(
-                            text = if (activeReminder != null) "ویرایش یادآور" else "+ یادآور",
+                            text = stringResource(if (activeReminder != null) R.string.debt_edit_rem_chip else R.string.debt_add_rem_chip),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
@@ -1327,21 +1430,21 @@ private fun QuickRecordDebtPaymentDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = if (isDebtSide) "ثبت پرداخت بدهی" else "ثبت دریافت طلب",
+        title = stringResource(if (isDebtSide) R.string.debt_quick_pay_title else R.string.debt_quick_receive_title),
         icon = Icons.Default.Payments,
         accentColor = IncomeGreen,
-        confirmText = if (isDebtSide) "ثبت پرداخت ✓" else "ثبت دریافت ✓",
+        confirmText = stringResource(if (isDebtSide) R.string.debt_quick_pay_confirm else R.string.debt_quick_receive_confirm),
         onConfirm = {
             val amt = PersianNumberFormatter.parseAmount(amountText)
             if (amt > 0L) {
                 onConfirm(amt, selectedAccountId, note.trim())
             } else {
-                Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
             }
         }
     ) {
         Text(
-            text = "مانده فعلی: ${PersianNumberFormatter.formatCurrency(remainingAmount, currency)}",
+            text = stringResource(R.string.debt_current_remaining, PersianNumberFormatter.formatCurrency(remainingAmount, currency)),
             style = MaterialTheme.typography.bodySmall,
             color = IncomeGreen,
             fontWeight = FontWeight.Bold
@@ -1351,17 +1454,18 @@ private fun QuickRecordDebtPaymentDialog(
             value = amountText,
             onValueChange = { amountText = it },
             currency = currency,
-            label = if (isDebtSide) "مبلغ پرداخت‌شده" else "مبلغ دریافت‌شده"
+            label = stringResource(if (isDebtSide) R.string.debt_paid_label else R.string.debt_received_label)
         )
 
         if (activeAccounts.isNotEmpty()) {
             val selectedAccObj = activeAccounts.firstOrNull { it.id == selectedAccountId } ?: activeAccounts.first()
+            val accSubTemplate = stringResource(R.string.debt_account_balance_sub)
             DodotaDropdownField(
-                label = if (isDebtSide) "حساب پرداخت‌کننده" else "حساب دریافت‌کننده",
+                label = stringResource(if (isDebtSide) R.string.debt_pay_account_label else R.string.debt_receive_account_label),
                 selectedText = "${selectedAccObj.name} (${PersianNumberFormatter.formatCurrency(selectedAccObj.balance, currency)})",
                 items = activeAccounts,
                 itemText = { it.name },
-                itemSubtitle = { "موجودی: ${PersianNumberFormatter.formatCurrency(it.balance, currency)}" },
+                itemSubtitle = { accSubTemplate.format(PersianNumberFormatter.formatCurrency(it.balance, currency)) },
                 onItemSelected = { selectedAccountId = it.id },
                 leadingIcon = Icons.Default.CreditCard
             )
@@ -1373,18 +1477,18 @@ private fun QuickRecordDebtPaymentDialog(
         ) {
             AssistChip(
                 onClick = { amountText = (remainingAmount / 2).coerceAtLeast(1L).toString() },
-                label = { Text("نصف مانده (${PersianNumberFormatter.formatDigits("50%", currency)})") }
+                label = { Text(stringResource(R.string.debt_half_remaining_chip, PersianNumberFormatter.formatDigits("50%", currency))) }
             )
             AssistChip(
                 onClick = { amountText = remainingAmount.toString() },
-                label = { Text("کل مانده (تسویه کامل)") }
+                label = { Text(stringResource(R.string.debt_full_remaining_chip)) }
             )
         }
 
         DodotaTextField(
             value = note,
             onValueChange = { note = it },
-            label = "توضیحات",
+            label = stringResource(R.string.common_notes),
             leadingIcon = Icons.Default.Notes,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1445,23 +1549,27 @@ private fun AddOrEditDebtDialog(
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
-        title = when {
-            existingDebt != null && isDebtSide -> "ویرایش بدهی"
-            existingDebt != null -> "ویرایش طلب"
-            isDebtSide -> "ثبت بدهی جدید"
-            else -> "ثبت طلب جدید"
-        },
+        title = stringResource(
+            when {
+                existingDebt != null && isDebtSide -> R.string.debt_dialog_edit_owe
+                existingDebt != null -> R.string.debt_dialog_edit_receivable
+                isDebtSide -> R.string.debt_dialog_add_owe
+                else -> R.string.debt_dialog_add_receivable
+            }
+        ),
         icon = Icons.Default.AccountBalanceWallet,
         accentColor = sideAccent,
-        confirmText = if (existingDebt == null) "ثبت و ذخیره" else "بروزرسانی",
+        confirmText = stringResource(if (existingDebt == null) R.string.debt_dialog_save_btn else R.string.debt_dialog_update_btn),
         onConfirm = {
             val amount = PersianNumberFormatter.parseAmount(amountText)
             val paidAmt = PersianNumberFormatter.parseAmount(paidAmountText)
             if (amount > 0L) {
+                val fallbackOwe = context.getString(R.string.debt_side_owe)
+                val fallbackRec = context.getString(R.string.debt_side_receivable)
                 val effectiveTitle = if (isDebtSide) {
-                    titleText.trim().ifBlank { notes.trim().ifBlank { "بدهی" } }
+                    titleText.trim().ifBlank { notes.trim().ifBlank { fallbackOwe } }
                 } else {
-                    notes.trim().ifBlank { titleText.trim().ifBlank { "طلب" } }
+                    notes.trim().ifBlank { titleText.trim().ifBlank { fallbackRec } }
                 }
                 onSave(
                     effectiveTitle,
@@ -1475,7 +1583,7 @@ private fun AddOrEditDebtDialog(
                     reminderMinute
                 )
             } else {
-                Toast.makeText(context, "لطفاً مبلغ معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
             }
         }
     ) {
@@ -1483,7 +1591,7 @@ private fun AddOrEditDebtDialog(
             DodotaTextField(
                 value = titleText,
                 onValueChange = { titleText = it },
-                label = "عنوان بدهی",
+                label = stringResource(R.string.debt_dialog_title_label),
                 leadingIcon = Icons.Default.Description,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1493,14 +1601,14 @@ private fun AddOrEditDebtDialog(
             value = amountText,
             onValueChange = { amountText = it },
             currency = currency,
-            label = if (isDebtSide) "مبلغ کل بدهی" else "مبلغ کل طلب"
+            label = stringResource(if (isDebtSide) R.string.debt_dialog_total_owe else R.string.debt_dialog_total_receivable)
         )
 
         PersianAmountInput(
             value = paidAmountText,
             onValueChange = { paidAmountText = it },
             currency = currency,
-            label = if (isDebtSide) "مبلغ پرداخت‌شده" else "مبلغ دریافت‌شده"
+            label = stringResource(if (isDebtSide) R.string.debt_paid_label else R.string.debt_received_label)
         )
 
         OutlinedButton(
@@ -1518,9 +1626,9 @@ private fun AddOrEditDebtDialog(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (dueDateMillis != null) {
-                    "تاریخ سررسید: ${PersianDateHelper.formatToPersianDate(dueDateMillis!!, currency.isEnglishDigits)}"
+                    stringResource(R.string.debt_dialog_due_selected, PersianDateHelper.formatToPersianDate(dueDateMillis!!, currency.isEnglishDigits))
                 } else {
-                    "انتخاب تاریخ سررسید"
+                    stringResource(R.string.debt_dialog_pick_due)
                 },
                 fontWeight = FontWeight.Bold,
                 color = sideAccent
@@ -1541,7 +1649,7 @@ private fun AddOrEditDebtDialog(
             onHourChange = { reminderHour = it },
             selectedMinute = reminderMinute,
             onMinuteChange = { reminderMinute = it },
-            title = if (isDebtSide) "یادآور و ساعت هشدار بدهی" else "یادآور و ساعت هشدار طلب",
+            title = stringResource(if (isDebtSide) R.string.debt_dialog_rem_owe_section else R.string.debt_dialog_rem_receivable_section),
             dueDateMillis = dueDateMillis ?: System.currentTimeMillis(),
             onDueDateChange = { dueDateMillis = it }
         )
@@ -1549,7 +1657,7 @@ private fun AddOrEditDebtDialog(
         DodotaTextField(
             value = notes,
             onValueChange = { notes = it },
-            label = "توضیحات",
+            label = stringResource(R.string.common_notes),
             leadingIcon = Icons.Default.Notes,
             singleLine = false,
             minLines = 2,
@@ -1600,7 +1708,7 @@ private fun QuickObligationReminderDialog(
         onDismissRequest = onDismiss,
         title = title,
         icon = Icons.Default.NotificationsActive,
-        confirmText = "ذخیره",
+        confirmText = stringResource(R.string.common_save),
         onConfirm = { onSave(dueDateMillis, enabled, offsetDays, hour, minute) }
     ) {
         OutlinedButton(
@@ -1610,7 +1718,7 @@ private fun QuickObligationReminderDialog(
         ) {
             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("تاریخ سررسید: ${PersianDateHelper.formatToPersianDate(dueDateMillis, currency.isEnglishDigits)}")
+            Text(stringResource(R.string.debt_dialog_due_selected, PersianDateHelper.formatToPersianDate(dueDateMillis, currency.isEnglishDigits)))
         }
 
         ReminderConfigSection(
@@ -1622,7 +1730,7 @@ private fun QuickObligationReminderDialog(
             onHourChange = { hour = it },
             selectedMinute = reminderMinute(minute),
             onMinuteChange = { minute = it },
-            title = "فعال‌سازی آلارم و ساعت هشدار",
+            title = stringResource(R.string.debt_quick_rem_section),
             dueDateMillis = dueDateMillis,
             onDueDateChange = { dueDateMillis = it }
         )

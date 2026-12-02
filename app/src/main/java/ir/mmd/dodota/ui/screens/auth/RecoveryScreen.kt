@@ -4,23 +4,28 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.util.SecurityHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun RecoveryScreen(
@@ -30,6 +35,7 @@ fun RecoveryScreen(
     onRecovered: () -> Unit
 ) {
     var enteredCode by remember { mutableStateOf("") }
+    var isVerifying by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -38,7 +44,7 @@ fun RecoveryScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
-                title = "بازیابی رمز عبور",
+                title = stringResource(R.string.recovery_screen_title),
                 onBackClick = onBack
             )
         }
@@ -71,13 +77,13 @@ fun RecoveryScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "ورود با کد بازیابی اضطراری",
+                        text = stringResource(R.string.recovery_card_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "کد بازیابی که در زمان راه‌اندازی برنامه دریافت کردید را وارد کنید (مانند: DODOTA-XXXX-XXXX).",
+                        text = stringResource(R.string.recovery_card_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.outline,
                         textAlign = TextAlign.Center
@@ -88,40 +94,48 @@ fun RecoveryScreen(
                     DodotaTextField(
                         value = enteredCode,
                         onValueChange = { enteredCode = it.uppercase() },
-                        label = "کد بازیابی",
+                        label = stringResource(R.string.recovery_code_label),
                         leadingIcon = Icons.Default.Key,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("recovery_code_input")
                     )
                 }
             }
 
             Button(
+                enabled = !isVerifying && enteredCode.isNotBlank(),
                 onClick = {
                     val cleanEntered = enteredCode.trim().uppercase()
-                    val cleanStored = userPreferences.recoveryCode.trim().uppercase()
-
-                    if (cleanStored.isNotEmpty() && cleanEntered == cleanStored) {
-                        coroutineScope.launch {
-                            // Disable lock so user can access and set new PIN in Settings
+                    isVerifying = true
+                    coroutineScope.launch {
+                        val isValid = withContext(Dispatchers.Default) {
+                            SecurityHelper.verifyRecoveryCode(cleanEntered, userPreferences.recoveryCode)
+                        }
+                        if (isValid) {
+                            // Disable lock and clear failed attempts so user can access and set new PIN in Settings
                             preferencesRepo.setAppLock(
                                 enabled = false,
                                 pinHash = "",
-                                recoveryCode = cleanStored,
+                                recoveryCode = userPreferences.recoveryCode,
                                 biometric = false
                             )
-                            Toast.makeText(context, "قفل برنامه با موفقیت بازنشانی شد", Toast.LENGTH_SHORT).show()
+                            preferencesRepo.resetFailedPinAttempts()
+                            Toast.makeText(context, context.getString(R.string.recovery_success_toast), Toast.LENGTH_SHORT).show()
                             onRecovered()
+                        } else {
+                            Toast.makeText(context, context.getString(R.string.recovery_invalid_toast), Toast.LENGTH_LONG).show()
                         }
-                    } else {
-                        Toast.makeText(context, "کد بازیابی وارد شده معتبر نیست", Toast.LENGTH_LONG).show()
+                        isVerifying = false
                     }
                 },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
+                    .testTag("recovery_confirm_button")
             ) {
-                Text("تأیید و ورود به برنامه")
+                Text(stringResource(R.string.recovery_confirm_btn))
             }
         }
     }

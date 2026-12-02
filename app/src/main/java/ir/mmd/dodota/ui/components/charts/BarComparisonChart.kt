@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -73,7 +75,7 @@ fun BarComparisonChart(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "داده‌ای برای مقایسه میله‌ای در این دوره وجود ندارد",
+                    text = stringResource(R.string.chart_bar_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline,
                     textAlign = TextAlign.Center
@@ -117,7 +119,7 @@ fun BarComparisonChart(
                 ) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(IncomeGreen))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("درآمد ماهانه", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = IncomeGreen)
+                    Text(stringResource(R.string.chart_bar_income_legend), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = IncomeGreen)
                 }
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -132,7 +134,7 @@ fun BarComparisonChart(
                 ) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(ExpenseRed))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("هزینه ماهانه", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = ExpenseRed)
+                    Text(stringResource(R.string.chart_bar_expense_legend), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = ExpenseRed)
                 }
             }
         }
@@ -280,19 +282,28 @@ fun BarComparisonChart(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "عملکرد ${PersianNumberFormatter.formatDigits(group.label, currency)}",
+                                text = stringResource(
+                                    R.string.chart_bar_perf_title,
+                                    PersianNumberFormatter.formatDigits(group.label, currency)
+                                ),
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "درآمد: +${PersianNumberFormatter.formatCurrency(group.incomeAmount, currency)}",
+                                text = stringResource(
+                                    R.string.chart_bar_income_val,
+                                    PersianNumberFormatter.formatCurrency(group.incomeAmount, currency)
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = IncomeGreen
                             )
                             Text(
-                                text = "هزینه: -${PersianNumberFormatter.formatCurrency(group.expenseAmount, currency)}",
+                                text = stringResource(
+                                    R.string.chart_bar_expense_val,
+                                    PersianNumberFormatter.formatCurrency(group.expenseAmount, currency)
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = ExpenseRed
@@ -300,7 +311,7 @@ fun BarComparisonChart(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "تراز خالص ماه",
+                                text = stringResource(R.string.chart_bar_net_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
