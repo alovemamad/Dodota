@@ -180,7 +180,7 @@ jobs:
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
         IS_RELEASE=false
-        if [[ "${{ github.ref }}" == refs/tags/v* ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+        if [[ "${{ github.ref }}" == "refs/heads/main" ]] || [[ "${{ github.ref }}" == refs/tags/v* ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
           IS_RELEASE=true
         fi
 
@@ -260,7 +260,7 @@ jobs:
         path: app/build/outputs/apk/debug/app-debug.apk
 
     - name: Generate Release Update Manifest (latest.json)
-      if: success() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+      if: success() && steps.signing_check.outputs.is_release == 'true' && steps.signing_check.outputs.has_secrets == 'true'
       run: |
         python3 - << 'EOF'
         import json
@@ -283,8 +283,8 @@ jobs:
             json.dump(manifest, f, ensure_ascii=False, indent=2)
         EOF
 
-    - name: Create GitHub Release (Tag or Manual Release Only)
-      if: success() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    - name: Create GitHub Release
+      if: success() && steps.signing_check.outputs.is_release == 'true' && steps.signing_check.outputs.has_secrets == 'true'
       uses: softprops/action-gh-release@v2
       with:
         tag_name: v${{ env.NEW_VERSION }}

@@ -36,16 +36,22 @@ import ir.mmd.dodota.data.model.TransactionType
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.CategoryIconView
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaDropdownField
+import ir.mmd.dodota.ui.components.DodotaFloatingAddButton
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.DodotaTopBar
+import ir.mmd.dodota.ui.components.DodotaTopBarActionButton
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.GraphicalFormDialog
 import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
@@ -83,25 +89,20 @@ fun AccountsScreen(
                         onClick = { showPrintDialog = true },
                         testTag = "accounts_print_button"
                     )
-                    IconButton(onClick = onNavigateToCardsManager) {
-                        Icon(
-                            Icons.Default.CreditCard,
-                            contentDescription = stringResource(R.string.accounts_manage_cards_cd),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    DodotaTopBarActionButton(
+                        icon = Icons.Default.CreditCard,
+                        contentDescription = stringResource(R.string.accounts_manage_cards_cd),
+                        onClick = onNavigateToCardsManager,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { showAddAccountDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.accounts_add_cd))
-            }
+                contentDescription = stringResource(R.string.accounts_add_cd)
+            )
         }
     ) { paddingValues ->
         LazyColumn(
@@ -230,7 +231,7 @@ fun AccountsScreen(
                             Text(
                                 text = "${stringResource(account.type.titleRes)} • ${account.bankName.ifBlank { stringResource(R.string.accounts_default_bank_label) }}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                             if (account.cardNumber.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(2.dp))
@@ -355,7 +356,7 @@ fun AccountsScreen(
     }
 
     accountToDelete?.let { account ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { accountToDelete = null },
             title = { Text(stringResource(R.string.accounts_delete_title)) },
             text = { Text(stringResource(R.string.accounts_delete_confirm, account.name)) },
@@ -433,7 +434,7 @@ private fun InternalAccountTransferDialog(
     var note by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    DodotaAlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
         title = {
@@ -556,7 +557,7 @@ fun AddAccountDialog(
         // Graphical Bank Selector
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+            color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -607,11 +608,19 @@ fun AddAccountDialog(
             modifier = Modifier.fillMaxWidth()
         ) {
             items(AccountType.values()) { type ->
-                FilterChip(
-                    selected = selectedType == type,
-                    onClick = { selectedType = type },
-                    label = { Text(stringResource(type.titleRes)) }
-                )
+                if (Glass.active) {
+                    GlassChip(
+                        label = stringResource(type.titleRes),
+                        selected = selectedType == type,
+                        onClick = { selectedType = type }
+                    )
+                } else {
+                    FilterChip(
+                        selected = selectedType == type,
+                        onClick = { selectedType = type },
+                        label = { Text(stringResource(type.titleRes)) }
+                    )
+                }
             }
         }
 
@@ -694,7 +703,7 @@ fun EditAccountDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+            color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -745,11 +754,19 @@ fun EditAccountDialog(
             modifier = Modifier.fillMaxWidth()
         ) {
             items(AccountType.values()) { type ->
-                FilterChip(
-                    selected = selectedType == type,
-                    onClick = { selectedType = type },
-                    label = { Text(stringResource(type.titleRes)) }
-                )
+                if (Glass.active) {
+                    GlassChip(
+                        label = stringResource(type.titleRes),
+                        selected = selectedType == type,
+                        onClick = { selectedType = type }
+                    )
+                } else {
+                    FilterChip(
+                        selected = selectedType == type,
+                        onClick = { selectedType = type },
+                        label = { Text(stringResource(type.titleRes)) }
+                    )
+                }
             }
         }
 

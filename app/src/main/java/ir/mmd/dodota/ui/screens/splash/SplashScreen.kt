@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -111,7 +112,7 @@ fun SplashScreen(
             Text(
                 text = stringResource(R.string.splash_tagline),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = dodotaMutedTextColor()
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -119,7 +120,7 @@ fun SplashScreen(
             Text(
                 text = stringResource(R.string.splash_subtagline),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.outline
+                color = dodotaMutedTextColor()
             )
         }
     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,11 +36,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassSwitch
+import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -232,13 +237,12 @@ fun AddEditTransactionScreen(
                 onBackClick = onBack,
                 actions = {
                     if (existingTransaction != null) {
-                        IconButton(onClick = { showDeleteConfirmDialog = true }) {
-                            Icon(
-                                Icons.Outlined.Delete,
-                                contentDescription = stringResource(R.string.tx_trash_cd),
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
+                        DodotaTopBarActionButton(
+                            icon = Icons.Outlined.Delete,
+                            contentDescription = stringResource(R.string.tx_trash_cd),
+                            onClick = { showDeleteConfirmDialog = true },
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             )
@@ -273,7 +277,7 @@ fun AddEditTransactionScreen(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
+                        else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
                         border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -410,7 +414,7 @@ fun AddEditTransactionScreen(
                                         .height(10.dp)
                                         .clip(RoundedCornerShape(5.dp)),
                                     color = statusColor,
-                                    trackColor = MaterialTheme.colorScheme.surface
+                                    trackColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface
                                 )
                             }
 
@@ -424,7 +428,7 @@ fun AddEditTransactionScreen(
                                     Text(
                                         text = if (remaining >= 0) stringResource(R.string.tx_budget_remaining_after) else stringResource(R.string.tx_budget_exceeded_by),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                     Text(
                                         text = PersianNumberFormatter.formatCurrency(kotlin.math.abs(remaining), userPreferences.currency),
@@ -437,7 +441,7 @@ fun AddEditTransactionScreen(
                                     Text(
                                         text = stringResource(R.string.tx_budget_monthly_limit),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                     Text(
                                         text = PersianNumberFormatter.formatCurrency(budget.monthlyAmount, userPreferences.currency),
@@ -474,7 +478,7 @@ fun AddEditTransactionScreen(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
+                        else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
                         border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -499,7 +503,7 @@ fun AddEditTransactionScreen(
                                 Text(
                                     text = stringResource(R.string.debt_account_balance_sub, PersianNumberFormatter.formatCurrency(acc.balance, userPreferences.currency)),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                             if (isSelected) {
@@ -588,7 +592,7 @@ fun AddEditTransactionScreen(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         shadowElevation = 4.dp,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                         border = BorderStroke(
                             1.dp,
                             if (receiptBitmap != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
@@ -727,10 +731,17 @@ fun AddEditTransactionScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Switch(
-                            checked = isPinned,
-                            onCheckedChange = { isPinned = it }
-                        )
+                        if (Glass.active) {
+                            GlassSwitch(
+                                checked = isPinned,
+                                onCheckedChange = { isPinned = it }
+                            )
+                        } else {
+                            Switch(
+                                checked = isPinned,
+                                onCheckedChange = { isPinned = it }
+                            )
+                        }
                     }
                 }
             }
@@ -865,38 +876,63 @@ fun AddEditTransactionScreen(
     }
 
     if (showFullReceiptPreview && receiptBitmap != null) {
-        Dialog(onDismissRequest = { showFullReceiptPreview = false }) {
-            GlassCard(
-                shape = RoundedCornerShape(24.dp),
-                isHighlighted = true,
-                modifier = Modifier.fillMaxWidth()
+        RegisterModalBlur()
+        Dialog(
+            onDismissRequest = { showFullReceiptPreview = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (Glass.active) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showFullReceiptPreview = false }
+                    )
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                GlassCard(
+                    shape = RoundedCornerShape(24.dp),
+                    isHighlighted = true,
+                    isPopup = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
                 ) {
-                    Text(
-                        text = stringResource(R.string.tx_receipt_preview_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Image(
-                        bitmap = receiptBitmap!!.asImageBitmap(),
-                        contentDescription = stringResource(R.string.tx_receipt_preview_cd),
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 220.dp, max = 460.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = { showFullReceiptPreview = false },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(stringResource(R.string.common_close))
+                        Text(
+                            text = stringResource(R.string.tx_receipt_preview_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Image(
+                            bitmap = receiptBitmap!!.asImageBitmap(),
+                            contentDescription = stringResource(R.string.tx_receipt_preview_cd),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 220.dp, max = 460.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = { showFullReceiptPreview = false },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.common_close))
+                        }
                     }
                 }
             }
@@ -915,7 +951,7 @@ fun AddEditTransactionScreen(
     }
 
     if (showDeleteConfirmDialog && existingTransaction != null) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = { Text(stringResource(R.string.tx_trash_dialog_title)) },
             text = { Text(stringResource(R.string.tx_trash_dialog_desc)) },

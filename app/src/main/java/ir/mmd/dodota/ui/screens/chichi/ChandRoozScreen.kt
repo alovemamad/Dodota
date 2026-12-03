@@ -40,14 +40,22 @@ import ir.mmd.dodota.data.model.ChandRoozCategory
 import ir.mmd.dodota.data.model.ChandRoozRecordEntity
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalContext
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
+import ir.mmd.dodota.ui.components.DodotaExtendedFloatingAddButton
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
+import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
@@ -119,16 +127,13 @@ fun ChandRoozScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            DodotaExtendedFloatingAddButton(
                 onClick = {
                     recordToEdit = null
                     showAddEditDialog = true
                 },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.chandrooz_add_cd), fontWeight = FontWeight.Bold) },
+                text = stringResource(R.string.chandrooz_add_cd),
+                icon = Icons.Default.Add,
                 modifier = Modifier
                     .testTag("chand_rooz_add_fab")
                     .padding(bottom = 12.dp)
@@ -203,7 +208,7 @@ fun ChandRoozScreen(
                                 Text(
                                     text = stringResource(R.string.chandrooz_hero_desc),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                         }
@@ -267,8 +272,8 @@ fun ChandRoozScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                            focusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -277,11 +282,15 @@ fun ChandRoozScreen(
 
                     // Dropdown Filter Button (فیلتر کشویی)
                     var isDropdownExpanded by remember { mutableStateOf(false) }
+                    if (isDropdownExpanded) {
+                        RegisterModalBlur()
+                    }
 
                     Box {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = if (selectedFilterCategory != null) MaterialTheme.colorScheme.primaryContainer
+                            else if (Glass.active) Glass.colors.fill2
                             else MaterialTheme.colorScheme.surface,
                             border = BorderStroke(
                                 1.dp,
@@ -302,7 +311,7 @@ fun ChandRoozScreen(
                                     imageVector = Icons.Default.FilterList,
                                     contentDescription = stringResource(R.string.chandrooz_filter_cat_cd),
                                     tint = if (selectedFilterCategory != null) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    else dodotaMutedTextColor(),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
@@ -316,7 +325,7 @@ fun ChandRoozScreen(
                                 Icon(
                                     imageVector = if (isDropdownExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.outline,
+                                    tint = dodotaMutedTextColor(),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -325,9 +334,10 @@ fun ChandRoozScreen(
                         DropdownMenu(
                             expanded = isDropdownExpanded,
                             onDismissRequest = { isDropdownExpanded = false },
-                            modifier = Modifier
-                                .background(MaterialTheme.colorScheme.surface)
-                                .widthIn(min = 210.dp)
+                            shape = RoundedCornerShape(20.dp),
+                            containerColor = if (Glass.active) Glass.colors.menu else MaterialTheme.colorScheme.surface,
+                            border = if (Glass.active) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else null,
+                            modifier = Modifier.widthIn(min = 210.dp)
                         ) {
                             // Option: All categories
                             DropdownMenuItem(
@@ -354,7 +364,7 @@ fun ChandRoozScreen(
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                            color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Text(
                                                 text = PersianNumberFormatter.formatDigits(allRecords.size),
@@ -465,7 +475,7 @@ fun ChandRoozScreen(
                             Text(
                                 text = stringResource(R.string.chandrooz_active_filter_prefix),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                             AssistChip(
                                 onClick = {},
@@ -538,7 +548,7 @@ fun ChandRoozScreen(
                             Text(
                                 text = stringResource(R.string.chandrooz_empty_example),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = dodotaMutedTextColor(),
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(16.dp))
@@ -598,7 +608,7 @@ fun ChandRoozScreen(
     // Delete Confirmation Dialog
     if (recordToDelete != null) {
         val target = recordToDelete!!
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { recordToDelete = null },
             title = { Text(stringResource(R.string.chandrooz_delete_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -686,7 +696,7 @@ private fun StatPill(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = dodotaMutedTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -863,7 +873,7 @@ fun ChandRoozRecordCard(
                     Icon(
                         imageVector = Icons.Outlined.CalendarToday,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline,
+                        tint = dodotaMutedTextColor(),
                         modifier = Modifier
                             .padding(top = 3.dp)
                             .size(15.dp)
@@ -879,12 +889,12 @@ fun ChandRoozRecordCard(
                         selectedDayItems.take(previewLimit).forEach { dayItem ->
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                             ) {
                                 Text(
                                     text = PersianNumberFormatter.formatDigits(dayItem.displayDate),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = dodotaMutedTextColor(),
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                 )
                             }
@@ -916,7 +926,7 @@ fun ChandRoozRecordCard(
                     Icon(
                         imageVector = Icons.Outlined.CalendarToday,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline,
+                        tint = dodotaMutedTextColor(),
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -927,7 +937,7 @@ fun ChandRoozRecordCard(
                             stringResource(R.string.chandrooz_date_colon, startDateFormatted)
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
@@ -942,14 +952,14 @@ fun ChandRoozRecordCard(
                     Icon(
                         imageVector = Icons.Outlined.LocationOn,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline,
+                        tint = dodotaMutedTextColor(),
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.chandrooz_location_colon, record.location),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
@@ -959,13 +969,13 @@ fun ChandRoozRecordCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = record.note,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = dodotaMutedTextColor(),
                         modifier = Modifier.padding(10.dp)
                     )
                 }
@@ -1109,109 +1119,150 @@ fun AddEditChandRoozDialog(
     val sortedSelectedKeys = remember(selectedDateKeys) { selectedDateKeys.sorted() }
     val currentDays = sortedSelectedKeys.size
 
+    RegisterModalBlur()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        GlassCard(
-            shape = RoundedCornerShape(26.dp),
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .fillMaxSize()
+                .background(if (Glass.active) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
+            GlassCard(
+                shape = RoundedCornerShape(26.dp),
+                isHighlighted = true,
+                isPopup = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(if (isEdit) R.string.chandrooz_dialog_edit_title else R.string.chandrooz_add_cd),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold
+                    .widthIn(max = 420.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
                     )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
-                    }
-                }
-
-                // Title Input
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.chandrooz_title_input_label)) },
-                    placeholder = { Text(stringResource(R.string.chandrooz_title_input_ph)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("chand_rooz_title_input")
-                )
-
-                // 5 Categories Selector (ماموریت، مرخصی، استعلاجی، بانک، سایر موارد)
-                Text(
-                    text = stringResource(R.string.chandrooz_cat_colon),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(20.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    ChandRoozCategory.entries.forEach { cat ->
-                        val isSelected = selectedCategory == cat
-                        val catColor = try {
-                            Color(android.graphics.Color.parseColor(cat.defaultColorHex))
-                        } catch (e: Exception) {
-                            Log.w("ChandRoozScreen", "Invalid chip color '${cat.defaultColorHex}'", e)
-                            MaterialTheme.colorScheme.primary
-                        }
-
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(stringResource(cat.titleRes), fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
-                            leadingIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(CircleShape)
-                                        .background(catColor)
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp)
+                    // Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(if (isEdit) R.string.chandrooz_dialog_edit_title else R.string.chandrooz_add_cd),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold
                         )
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
+                        }
                     }
-                }
 
-                // If "سایر موارد" is chosen -> show custom category textfield
-                AnimatedVisibility(visible = selectedCategory == ChandRoozCategory.OTHER) {
+                    // Title Input
                     OutlinedTextField(
-                        value = customCategory,
-                        onValueChange = { customCategory = it },
-                        label = { Text(stringResource(R.string.chandrooz_custom_cat_label)) },
-                        placeholder = { Text(stringResource(R.string.chandrooz_custom_cat_ph)) },
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text(stringResource(R.string.chandrooz_title_input_label)) },
+                        placeholder = { Text(stringResource(R.string.chandrooz_title_input_ph)) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        leadingIcon = {
-                            Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
+                            unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("chand_rooz_custom_category_input")
+                            .testTag("chand_rooz_title_input")
                     )
-                }
+
+                    // 5 Categories Selector (ماموریت، مرخصی، استعلاجی، بانک، سایر موارد)
+                    Text(
+                        text = stringResource(R.string.chandrooz_cat_colon),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ChandRoozCategory.entries.forEach { cat ->
+                            val isSelected = selectedCategory == cat
+                            val catColor = try {
+                                Color(android.graphics.Color.parseColor(cat.defaultColorHex))
+                            } catch (e: Exception) {
+                                Log.w("ChandRoozScreen", "Invalid chip color '${cat.defaultColorHex}'", e)
+                                MaterialTheme.colorScheme.primary
+                            }
+
+                            if (Glass.active) {
+                                GlassChip(
+                                    label = stringResource(cat.titleRes),
+                                    selected = isSelected,
+                                    onClick = { selectedCategory = cat }
+                                )
+                            } else {
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { selectedCategory = cat },
+                                    label = { Text(stringResource(cat.titleRes), fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                                    leadingIcon = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(12.dp)
+                                                .clip(CircleShape)
+                                                .background(catColor)
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // If "سایر موارد" is chosen -> show custom category textfield
+                    AnimatedVisibility(visible = selectedCategory == ChandRoozCategory.OTHER) {
+                        OutlinedTextField(
+                            value = customCategory,
+                            onValueChange = { customCategory = it },
+                            label = { Text(stringResource(R.string.chandrooz_custom_cat_label)) },
+                            placeholder = { Text(stringResource(R.string.chandrooz_custom_cat_ph)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
+                                unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            ),
+                            leadingIcon = {
+                                Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("chand_rooz_custom_category_input")
+                        )
+                    }
 
                 // Clean Calendar Multi-Day Selector Card
                 Row(
@@ -1245,7 +1296,7 @@ fun AddEditChandRoozDialog(
 
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1296,7 +1347,7 @@ fun AddEditChandRoozDialog(
                                     Text(
                                         text = stringResource(R.string.chandrooz_tap_calendar_hint),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                             }
@@ -1361,8 +1412,13 @@ fun AddEditChandRoozDialog(
                     placeholder = { Text(stringResource(R.string.chandrooz_location_ph)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    ),
                     leadingIcon = {
-                        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+                        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = dodotaMutedTextColor())
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1376,6 +1432,11 @@ fun AddEditChandRoozDialog(
                     minLines = 2,
                     maxLines = 4,
                     shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1463,6 +1524,7 @@ fun AddEditChandRoozDialog(
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -1504,23 +1566,46 @@ fun PersianMultiDateCalendarDialog(
     }
     val sortedTempKeys = remember(tempSelectedKeys) { tempSelectedKeys.sorted() }
 
+    RegisterModalBlur()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        GlassCard(
-            shape = RoundedCornerShape(26.dp),
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .fillMaxSize()
+                .background(if (Glass.active) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
+            GlassCard(
+                shape = RoundedCornerShape(26.dp),
+                isHighlighted = true,
+                isPopup = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .widthIn(max = 420.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 // Dialog Title & Close
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1571,7 +1656,7 @@ fun PersianMultiDateCalendarDialog(
                                 Text(
                                     text = stringResource(R.string.chandrooz_tap_calendar_days),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                             Row(
@@ -1610,7 +1695,7 @@ fun PersianMultiDateCalendarDialog(
                                 sortedTempKeys.forEach { key ->
                                     Surface(
                                         shape = RoundedCornerShape(9.dp),
-                                        color = MaterialTheme.colorScheme.surface,
+                                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                                         modifier = Modifier.clickable { tempSelectedKeys = tempSelectedKeys - key }
                                     ) {
@@ -1665,6 +1750,7 @@ fun PersianMultiDateCalendarDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isYearPickerOpen) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        else if (Glass.active) Glass.colors.fill2
                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                         modifier = Modifier.clickable { isYearPickerOpen = !isYearPickerOpen }
@@ -1741,6 +1827,7 @@ fun PersianMultiDateCalendarDialog(
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
                                             color = if (isSelected) MaterialTheme.colorScheme.primary
+                                            else if (Glass.active) Glass.colors.fill2
                                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                             modifier = Modifier
                                                 .weight(1f)
@@ -1787,7 +1874,7 @@ fun PersianMultiDateCalendarDialog(
                                 text = dayName,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isFriday) Color(0xFFEF4444) else MaterialTheme.colorScheme.outline,
+                                color = if (isFriday) Color(0xFFEF4444) else dodotaMutedTextColor(),
                                 modifier = Modifier.width(38.dp),
                                 textAlign = TextAlign.Center
                             )
@@ -1895,6 +1982,7 @@ fun PersianMultiDateCalendarDialog(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                }
                 }
             }
         }

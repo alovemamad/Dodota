@@ -5,9 +5,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -53,6 +58,7 @@ data class GlassColors(
     val dim: Color,
     val sheet: Color,
     val menu: Color,
+    val popup: Color,
     val green: Color,
     val red: Color,
     val orange: Color,
@@ -134,13 +140,28 @@ object GlassPalette {
             highlight = if (dark) Color(0x38FFFFFF) else Color(0xF2FFFFFF),
             platter = if (dark) Color(0x1CFFFFFF) else Color(0x12000000),
             thumb = if (dark) Color(0x38FFFFFF) else Color(0xF5FFFFFF),
-            dim = if (dark) Color(0x6B000000) else Color(0x2E000000),
-            sheet = if (dark) Color(0xF51E1E20) else Color(0xF5F9F9FB),
-            menu = if (dark) Color(0xF528282A) else Color(0xF5FCFCFD),
+            dim = if (dark) Color(0x8A000000) else Color(0x47000000),
+            sheet = when {
+                reduced -> chromeSolid
+                dark -> Color(0xF01C1C20)
+                else -> Color(0xF2F7F7FB)
+            },
+            menu = when {
+                reduced -> chromeSolid
+                dark -> Color(0xF2242429)
+                else -> Color(0xF5FCFCFE)
+            },
+            popup = when {
+                reduced -> chromeSolid
+                dark && tinted -> Color(0xF21E1E24)
+                dark -> Color(0xE6222227)
+                tinted -> Color(0xF7FFFFFF)
+                else -> Color(0xEDFAFBFD)
+            },
             green = IosColors.green(dark),
             red = IosColors.red(dark),
             orange = IosColors.orange(dark),
-            shadow = if (dark) Color(0x80000000) else Color(0x1F000000),
+            shadow = if (dark) Color(0x99000000) else Color(0x2B000000),
             translucent = prefs.glassLists && !reduced,
             reduced = reduced,
             wallpaper = prefs.wallpaper,
@@ -295,11 +316,35 @@ fun glassColorScheme(c: GlassColors): ColorScheme {
 @Immutable
 class GlassLook(val colors: GlassColors, val prefs: GlassPrefs, val latin: Boolean = false)
 
+@Stable
+class ModalBlurController {
+    private var activeCount by mutableIntStateOf(0)
+    val isBlurred: Boolean get() = activeCount > 0
+
+    fun acquire() {
+        activeCount += 1
+    }
+
+    fun release() {
+        if (activeCount > 0) activeCount -= 1
+    }
+}
+
 val LocalAppDesignMode = staticCompositionLocalOf { AppDesignMode.CLASSIC }
 val LocalGlassLook = staticCompositionLocalOf { GlassLook(GlassPalette.of(false, GlassPrefs()), GlassPrefs(), latin = false) }
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 val LocalGlassTilt = staticCompositionLocalOf<State<Float>?> { null }
 val LocalGlassBottomPadding = staticCompositionLocalOf { 0.dp }
+val LocalModalBlurController = staticCompositionLocalOf<ModalBlurController?> { null }
+
+@Composable
+fun RegisterModalBlur() {
+    val controller = LocalModalBlurController.current
+    DisposableEffect(controller) {
+        controller?.acquire()
+        onDispose { controller?.release() }
+    }
+}
 
 object Glass {
     val colors: GlassColors

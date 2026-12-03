@@ -30,9 +30,13 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.data.repository.BackupRepository
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.FeatureToggleCard
+import ir.mmd.dodota.ui.components.GlassCard
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
@@ -109,10 +113,11 @@ fun BackupRestoreScreen(
         ) {
             // Security Card
             item {
-                Card(
+                GlassCard(
                     shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                    elevation = 3.dp,
+                    isHighlighted = true,
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -136,7 +141,7 @@ fun BackupRestoreScreen(
                             Text(
                                 text = stringResource(R.string.backup_privacy_desc),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                         }
                     }
@@ -172,9 +177,8 @@ fun BackupRestoreScreen(
 
             // Export to File Card
             item {
-                Card(
+                GlassCard(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -191,7 +195,7 @@ fun BackupRestoreScreen(
                         Text(
                             text = stringResource(R.string.backup_export_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = dodotaMutedTextColor()
                         )
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -244,9 +248,8 @@ fun BackupRestoreScreen(
 
             // Restore from File Card
             item {
-                Card(
+                GlassCard(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -259,7 +262,7 @@ fun BackupRestoreScreen(
                         Text(
                             text = stringResource(R.string.backup_restore_card_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = dodotaMutedTextColor()
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -307,22 +310,21 @@ fun BackupRestoreScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = stringResource(R.string.backup_files_empty),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
+                            color = dodotaMutedTextColor(),
                             modifier = Modifier.padding(16.dp)
                         )
                     }
                 }
             } else {
                 items(backupFiles) { file ->
-                    Card(
+                    GlassCard(
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -351,7 +353,7 @@ fun BackupRestoreScreen(
                                         sizeKb
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
 
@@ -383,7 +385,7 @@ fun BackupRestoreScreen(
 
     // Confirm Restore Dialog
     showRestoreConfirmDialog?.let { file ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showRestoreConfirmDialog = null },
             title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
             text = {
@@ -417,7 +419,7 @@ fun BackupRestoreScreen(
 
     // Confirm Delete Dialog
     showDeleteConfirmDialog?.let { file ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = null },
             title = { Text(stringResource(R.string.backup_delete_confirm_title)) },
             text = {
@@ -448,7 +450,7 @@ fun BackupRestoreScreen(
 
     // Paste text JSON restore dialog
     if (showRestoreDialog) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showRestoreDialog = false },
             title = { Text(stringResource(R.string.backup_paste_dialog_title)) },
             text = {

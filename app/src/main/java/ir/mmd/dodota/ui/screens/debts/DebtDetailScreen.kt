@@ -36,7 +36,9 @@ import ir.mmd.dodota.data.model.DebtPaymentEntity
 import ir.mmd.dodota.data.model.DebtType
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaDropdownField
+import ir.mmd.dodota.ui.components.DodotaFloatingAddButton
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTextField
@@ -47,6 +49,8 @@ import ir.mmd.dodota.ui.components.GraphicalFormDialog
 import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -97,15 +101,11 @@ fun DebtDetailScreen(
         },
         floatingActionButton = {
             if (debt != null && (debt!!.totalAmount - debt!!.paidAmount) > 0) {
-                FloatingActionButton(
+                DodotaFloatingAddButton(
                     onClick = { showPaymentDialog = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(18.dp),
+                    contentDescription = stringResource(R.string.debt_detail_add_cd),
                     modifier = Modifier.navigationBarsPadding()
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.debt_detail_add_cd))
-                }
+                )
             }
         }
     ) { paddingValues ->
@@ -148,13 +148,11 @@ fun DebtDetailScreen(
             ) {
                 // Iconic Financial Outlook Header Card
                 item {
-                    Surface(
+                    val isGlass = Glass.active
+                    GlassCard(
                         shape = RoundedCornerShape(26.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(
-                            1.5.dp,
-                            Brush.linearGradient(colors = listOf(accentColor, IncomeGreen.copy(alpha = 0.7f)))
-                        ),
+                        borderColor = accentColor.copy(alpha = 0.55f),
+                        isHighlighted = true,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -162,10 +160,17 @@ fun DebtDetailScreen(
                                 .fillMaxWidth()
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(
-                                            accentColor.copy(alpha = 0.15f),
-                                            MaterialTheme.colorScheme.surfaceContainer
-                                        )
+                                        colors = if (isGlass) {
+                                            listOf(
+                                                accentColor.copy(alpha = 0.14f),
+                                                Color.Transparent
+                                            )
+                                        } else {
+                                            listOf(
+                                                accentColor.copy(alpha = 0.15f),
+                                                MaterialTheme.colorScheme.surfaceContainer
+                                            )
+                                        }
                                     )
                                 )
                                 .padding(18.dp)
@@ -220,7 +225,7 @@ fun DebtDetailScreen(
                                         Text(
                                             text = stringResource(R.string.debt_detail_settled_pct),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                 }
@@ -254,7 +259,7 @@ fun DebtDetailScreen(
                                     Text(
                                         text = stringResource(R.string.debt_detail_total_amount, PersianNumberFormatter.formatCurrency(d.totalAmount, userPreferences.currency)),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                             }
@@ -344,7 +349,7 @@ fun DebtDetailScreen(
                                     .height(8.dp)
                                     .clip(RoundedCornerShape(4.dp)),
                                 color = if (percentPaid >= 100) IncomeGreen else accentColor,
-                                trackColor = MaterialTheme.colorScheme.surface
+                                trackColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface
                             )
                         }
                     }
@@ -388,7 +393,7 @@ fun DebtDetailScreen(
                                     Text(
                                         text = PersianDateHelper.formatToPersianDate(payment.dateMillis, userPreferences.currency.isEnglishDigits),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -497,7 +502,7 @@ fun DebtDetailScreen(
     }
 
     paymentToDelete?.let { payment ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { paymentToDelete = null },
             title = { Text(stringResource(R.string.debt_detail_delete_payment_title)) },
             text = { Text(stringResource(R.string.debt_detail_delete_payment_confirm, PersianNumberFormatter.formatCurrency(payment.amount, userPreferences.currency))) },

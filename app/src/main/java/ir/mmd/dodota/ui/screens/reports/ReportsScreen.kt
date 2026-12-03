@@ -35,12 +35,16 @@ import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
+import ir.mmd.dodota.ui.components.DodotaSegmentedTabs
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
 import ir.mmd.dodota.ui.components.charts.*
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.components.parseHexColorCached
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassSegmented
 import ir.mmd.dodota.ui.glass.glassBottomExtraPadding
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
@@ -298,41 +302,12 @@ fun ReportsScreen(
         ) {
             // 1. Timeframe Segmented Control
             item {
-                GlassCard(
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        ReportPeriod.entries.forEach { period ->
-                            val isSelected = selectedPeriod == period
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { selectedPeriod = period }
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 9.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = stringResource(period.titleRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                val periodTitles = ReportPeriod.entries.map { stringResource(it.titleRes) }
+                DodotaSegmentedTabs(
+                    options = periodTitles,
+                    selectedIndex = ReportPeriod.entries.indexOf(selectedPeriod).coerceAtLeast(0),
+                    onSelect = { selectedPeriod = ReportPeriod.entries[it] }
+                )
             }
 
             // 2. Iconic Financial Health & Balance Outlook Hero Card
@@ -407,7 +382,7 @@ fun ReportsScreen(
                                     Text(
                                         text = stringResource(R.string.reports_savings_short),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                             }
@@ -446,7 +421,7 @@ fun ReportsScreen(
                                         PersianNumberFormatter.formatDigits(filteredTransactions.size, userPreferences.currency)
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                         }
@@ -537,7 +512,7 @@ fun ReportsScreen(
                                 Text(
                                     text = stringResource(R.string.reports_expense_ratio_label),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                                 Text(
                                     text = stringResource(
@@ -598,7 +573,7 @@ fun ReportsScreen(
                                     Text(
                                         text = stringResource(R.string.reports_daily_avg_card),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                     Text(
                                         text = PersianNumberFormatter.formatCurrency(dailyAvgExpense, userPreferences.currency),
@@ -638,7 +613,7 @@ fun ReportsScreen(
                                     Text(
                                         text = stringResource(R.string.reports_biggest_expense_card),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                     Text(
                                         text = PersianNumberFormatter.formatCurrency(biggestExpenseTx?.amount ?: 0L, userPreferences.currency),
@@ -657,44 +632,52 @@ fun ReportsScreen(
 
             // 4. Graphical Chart Type Switcher Tabs
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ChartViewType.entries.forEach { chartType ->
-                        val isSelected = selectedChartType == chartType
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { selectedChartType = chartType }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
+                if (Glass.active) {
+                    GlassSegmented(
+                        options = ChartViewType.entries.map { stringResource(it.titleRes) },
+                        selected = ChartViewType.entries.indexOf(selectedChartType).coerceAtLeast(0),
+                        onSelect = { selectedChartType = ChartViewType.entries[it] }
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ChartViewType.entries.forEach { chartType ->
+                            val isSelected = selectedChartType == chartType
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { selectedChartType = chartType }
                             ) {
-                                Icon(
-                                    imageVector = chartType.icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = stringResource(chartType.titleRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
+                                Row(
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = chartType.icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = stringResource(chartType.titleRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -728,7 +711,7 @@ fun ReportsScreen(
                                         Text(
                                             text = stringResource(R.string.reports_pie_tap_hint),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
 
@@ -736,7 +719,7 @@ fun ReportsScreen(
                                     Row(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                                            .background(if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
                                             .padding(3.dp),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -791,7 +774,7 @@ fun ReportsScreen(
                                 Text(
                                     text = stringResource(R.string.reports_bar_hint),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
                                 BarComparisonChart(
@@ -809,7 +792,7 @@ fun ReportsScreen(
                                 Text(
                                     text = stringResource(R.string.reports_line_hint),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
                                 TrendLineChart(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -68,6 +69,7 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.ApkDownloadState
 import ir.mmd.dodota.util.ApkInstallResult
@@ -205,6 +207,8 @@ fun UpdateDialog(
     val isGlass = Glass.active
     val accentColor = if (isGlass) MaterialTheme.colorScheme.primary else IncomeGreen
 
+    RegisterModalBlur()
+
     Dialog(
         onDismissRequest = {
             val currentAvail = updateState as? GitHubUpdateResult.UpdateAvailable
@@ -216,14 +220,21 @@ fun UpdateDialog(
         },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (isGlass) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.Center
+        ) {
         GlassCard(
             shape = RoundedCornerShape(28.dp),
             elevation = 12.dp,
             isHighlighted = true,
+            isPopup = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .navigationBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -274,7 +285,7 @@ fun UpdateDialog(
                                     )
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                         }
                     }
@@ -297,7 +308,7 @@ fun UpdateDialog(
                     GitHubUpdateResult.Idle, GitHubUpdateResult.Loading -> {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isGlass) 0.35f else 0.5f),
+                            color = if (isGlass) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -396,13 +407,13 @@ fun UpdateDialog(
                                 if (rel.notes.isNotBlank()) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isGlass) 0.45f else 0.75f),
+                                        color = if (isGlass) Glass.colors.solidCell.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
                                             text = rel.notes,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = if (isGlass) Glass.colors.label else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(max = 160.dp)
@@ -520,7 +531,7 @@ fun UpdateDialog(
                                                             userPreferences.currency
                                                         ),
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.outline
+                                                        color = dodotaMutedTextColor()
                                                     )
                                                 }
                                                 TextButton(
@@ -743,7 +754,7 @@ fun UpdateDialog(
                                     Text(
                                         text = stringResource(R.string.update_tag_howto),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                     Button(
                                         onClick = { GitHubUpdateHelper.openUrlInBrowser(context, result.releasesPageUrl) },
@@ -762,7 +773,7 @@ fun UpdateDialog(
                     is GitHubUpdateResult.NoReleaseYet -> {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            color = if (isGlass) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -859,6 +870,7 @@ fun UpdateDialog(
                     }
                 }
             }
+        }
         }
     }
 }

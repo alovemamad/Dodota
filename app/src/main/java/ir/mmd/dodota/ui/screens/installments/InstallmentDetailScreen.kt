@@ -42,9 +42,11 @@ import ir.mmd.dodota.data.model.InstallmentEntity
 import ir.mmd.dodota.data.model.ReminderTargetType
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTopBar
+import ir.mmd.dodota.ui.components.DodotaTopBarActionButton
 import ir.mmd.dodota.ui.components.ExactAlarmPermissionDialog
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.GraphicalFormDialog
@@ -53,6 +55,9 @@ import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.PersianDatePickerDialog
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassSwitch
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -108,20 +113,18 @@ fun InstallmentDetailScreen(
                             onClick = { showPrintDialog = true },
                             testTag = "installment_detail_print_button"
                         )
-                        IconButton(onClick = { showEditPlanDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = stringResource(R.string.inst_detail_edit_cd),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        IconButton(onClick = { showDeletePlanDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Delete,
-                                contentDescription = stringResource(R.string.inst_detail_delete_cd),
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
+                        DodotaTopBarActionButton(
+                            icon = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.inst_detail_edit_cd),
+                            onClick = { showEditPlanDialog = true },
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        DodotaTopBarActionButton(
+                            icon = Icons.Outlined.Delete,
+                            contentDescription = stringResource(R.string.inst_detail_delete_cd),
+                            onClick = { showDeletePlanDialog = true },
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             )
@@ -180,15 +183,11 @@ fun InstallmentDetailScreen(
             ) {
                 // Iconic Graphical Outlook Header Card
                 item {
-                    Surface(
+                    val isGlass = Glass.active
+                    GlassCard(
                         shape = RoundedCornerShape(26.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(
-                            1.5.dp,
-                            Brush.linearGradient(
-                                colors = listOf(accentColor, IncomeGreen.copy(alpha = 0.7f))
-                            )
-                        ),
+                        borderColor = accentColor.copy(alpha = 0.55f),
+                        isHighlighted = true,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -196,10 +195,17 @@ fun InstallmentDetailScreen(
                                 .fillMaxWidth()
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(
-                                            accentColor.copy(alpha = 0.16f),
-                                            MaterialTheme.colorScheme.surfaceContainer
-                                        )
+                                        colors = if (isGlass) {
+                                            listOf(
+                                                accentColor.copy(alpha = 0.14f),
+                                                Color.Transparent
+                                            )
+                                        } else {
+                                            listOf(
+                                                accentColor.copy(alpha = 0.16f),
+                                                MaterialTheme.colorScheme.surfaceContainer
+                                            )
+                                        }
                                     )
                                 )
                                 .padding(18.dp)
@@ -256,7 +262,7 @@ fun InstallmentDetailScreen(
                                         Text(
                                             text = stringResource(R.string.debt_paid_label),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                 }
@@ -272,7 +278,7 @@ fun InstallmentDetailScreen(
                                     Text(
                                         text = stringResource(R.string.inst_detail_creditor, p.creditorOrCompany.ifBlank { stringResource(R.string.inst_detail_creditor_unknown) }),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = dodotaMutedTextColor()
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -317,7 +323,7 @@ fun InstallmentDetailScreen(
                             val displayLoanTotal = if (p.totalLoanAmount > 0L) p.totalLoanAmount else totalPlanAmount
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
                                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -339,7 +345,7 @@ fun InstallmentDetailScreen(
                                         Text(
                                             text = stringResource(R.string.inst_detail_total_loan_colon),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = dodotaMutedTextColor(),
                                             fontWeight = FontWeight.Bold
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -353,7 +359,7 @@ fun InstallmentDetailScreen(
                                     Text(
                                         text = stringResource(R.string.inst_per_installment, PersianNumberFormatter.formatCurrency(p.installmentAmount, userPreferences.currency)),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = dodotaMutedTextColor(),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -477,13 +483,13 @@ fun InstallmentDetailScreen(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = p.notes,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = dodotaMutedTextColor(),
                                         modifier = Modifier.padding(10.dp)
                                     )
                                 }
@@ -632,21 +638,21 @@ fun InstallmentDetailScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                         textDecoration = if (inst.isPaid) TextDecoration.LineThrough else TextDecoration.None,
-                                        color = if (inst.isPaid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                        color = if (inst.isPaid) dodotaMutedTextColor() else MaterialTheme.colorScheme.onSurface
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             Icons.Outlined.CalendarMonth,
                                             contentDescription = null,
-                                            tint = if (isOverdue) ExpenseRed.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline,
+                                            tint = if (isOverdue) ExpenseRed.copy(alpha = 0.8f) else dodotaMutedTextColor(),
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = stringResource(R.string.inst_due_dated, PersianDateHelper.formatToPersianDate(inst.dueDateMillis, userPreferences.currency.isEnglishDigits)),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (isOverdue) ExpenseRed.copy(alpha = 0.85f) else MaterialTheme.colorScheme.outline
+                                            color = if (isOverdue) ExpenseRed.copy(alpha = 0.85f) else dodotaMutedTextColor()
                                         )
                                     }
                                     if (isOverdue) {
@@ -697,7 +703,7 @@ fun InstallmentDetailScreen(
                                         Icon(
                                             Icons.Outlined.Edit,
                                             contentDescription = stringResource(R.string.inst_detail_edit_single_cd),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = dodotaMutedTextColor(),
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -847,7 +853,7 @@ fun InstallmentDetailScreen(
             }
 
             if (showDeletePlanDialog) {
-                AlertDialog(
+                DodotaAlertDialog(
                     onDismissRequest = { showDeletePlanDialog = false },
                     title = { Text(stringResource(R.string.inst_delete_title)) },
                     text = { Text(stringResource(R.string.inst_delete_confirm, p.title)) },
@@ -984,7 +990,7 @@ private fun EditSingleInstallmentDialog(
         }
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -999,10 +1005,17 @@ private fun EditSingleInstallmentDialog(
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold
                 )
-                Switch(
-                    checked = isPaid,
-                    onCheckedChange = { isPaid = it }
-                )
+                if (Glass.active) {
+                    GlassSwitch(
+                        checked = isPaid,
+                        onCheckedChange = { isPaid = it }
+                    )
+                } else {
+                    Switch(
+                        checked = isPaid,
+                        onCheckedChange = { isPaid = it }
+                    )
+                }
             }
         }
     }

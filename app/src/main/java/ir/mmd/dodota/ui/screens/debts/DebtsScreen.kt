@@ -44,6 +44,7 @@ import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassBottomExtraPadding
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
@@ -177,54 +178,27 @@ fun DebtsScreen(
                         onClick = { showPrintDialog = true },
                         testTag = "debts_print_button"
                     )
-                    // Item 12: Only a small filter icon in the top bar
-                    Box(modifier = Modifier.padding(end = 6.dp)) {
-                        IconButton(
-                            onClick = { showFilterBottomSheet = true },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isFilterCustomized) sideAccentColor.copy(alpha = 0.2f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                )
-                                .testTag("debts_filter_icon_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FilterList,
-                                contentDescription = stringResource(R.string.debt_filter_cd),
-                                tint = if (isFilterCustomized) sideAccentColor else MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        if (isFilterCustomized) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(sideAccentColor)
-                                    .align(Alignment.TopEnd)
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    DodotaTopBarActionButton(
+                        icon = Icons.Default.FilterList,
+                        contentDescription = stringResource(R.string.debt_filter_cd),
+                        onClick = { showFilterBottomSheet = true },
+                        hasBadge = isFilterCustomized,
+                        tint = if (isFilterCustomized) sideAccentColor else null,
+                        badgeColor = sideAccentColor,
+                        modifier = Modifier.testTag("debts_filter_icon_button")
+                    )
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { showAddDialog = true },
-                containerColor = sideAccentColor,
-                contentColor = if (isDebtSide) Color.White else Color.Black,
-                shape = RoundedCornerShape(18.dp),
+                contentDescription = stringResource(if (isDebtSide) R.string.debt_add_owe_cd else R.string.debt_add_receivable_cd),
                 modifier = Modifier
                     .padding(bottom = effectiveBottomInset)
                     .testTag("add_debt_or_receivable_fab")
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = stringResource(if (isDebtSide) R.string.debt_add_owe_cd else R.string.debt_add_receivable_cd)
-                )
-            }
+            )
         }
     ) { paddingValues ->
         LazyColumn(
@@ -238,36 +212,49 @@ fun DebtsScreen(
         ) {
             // 1. Two-Sided Switcher: Only «بدهی» and «طلب» (Item 8)
             item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                if (Glass.active) {
+                    DodotaSegmentedTabs(
+                        options = listOf(
+                            stringResource(R.string.debt_side_owe),
+                            stringResource(R.string.debt_side_receivable)
+                        ),
+                        selectedIndex = if (isDebtSide) 0 else 1,
+                        onSelect = { idx ->
+                            selectedSide = if (idx == 0) DebtType.DEBT_I_OWE else DebtType.RECEIVABLE_OWED_TO_ME
+                        }
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        SideTabButton(
-                            title = stringResource(R.string.debt_side_owe),
-                            selected = isDebtSide,
-                            accentColor = DebtSideRedColor,
-                            onClick = { selectedSide = DebtType.DEBT_I_OWE },
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("tab_side_debt")
-                        )
-                        SideTabButton(
-                            title = stringResource(R.string.debt_side_receivable),
-                            selected = !isDebtSide,
-                            accentColor = ReceivableSideGreenColor,
-                            onClick = { selectedSide = DebtType.RECEIVABLE_OWED_TO_ME },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("tab_side_receivable")
-                        )
+                                .fillMaxWidth()
+                                .padding(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SideTabButton(
+                                title = stringResource(R.string.debt_side_owe),
+                                selected = isDebtSide,
+                                accentColor = DebtSideRedColor,
+                                onClick = { selectedSide = DebtType.DEBT_I_OWE },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("tab_side_debt")
+                            )
+                            SideTabButton(
+                                title = stringResource(R.string.debt_side_receivable),
+                                selected = !isDebtSide,
+                                accentColor = ReceivableSideGreenColor,
+                                onClick = { selectedSide = DebtType.RECEIVABLE_OWED_TO_ME },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("tab_side_receivable")
+                            )
+                        }
                     }
                 }
             }
@@ -318,10 +305,8 @@ fun DebtsScreen(
     // FILTER POPUP / BOTTOM SHEET (Item 11 & Item 12)
     // ---------------------------------------------------------
     if (showFilterBottomSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showFilterBottomSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        DodotaModalBottomSheet(
+            onDismissRequest = { showFilterBottomSheet = false }
         ) {
             Column(
                 modifier = Modifier
@@ -364,7 +349,7 @@ fun DebtsScreen(
                     text = stringResource(R.string.debt_filter_status_label),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = dodotaMutedTextColor()
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,10 +358,10 @@ fun DebtsScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (selected) sideAccentColor.copy(alpha = 0.16f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) sideAccentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                color = if (selected) sideAccentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -411,7 +396,7 @@ fun DebtsScreen(
                     text = stringResource(R.string.debt_filter_sort_label),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = dodotaMutedTextColor()
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -420,10 +405,10 @@ fun DebtsScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (selected) sideAccentColor.copy(alpha = 0.16f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) sideAccentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                color = if (selected) sideAccentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -439,7 +424,7 @@ fun DebtsScreen(
                                     Icon(
                                         imageVector = sortOption.icon,
                                         contentDescription = null,
-                                        tint = if (selected) sideAccentColor else MaterialTheme.colorScheme.outline,
+                                        tint = if (selected) sideAccentColor else dodotaMutedTextColor(),
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -774,7 +759,7 @@ fun DebtsScreen(
     // ---------------------------------------------------------
     itemToDelete?.let { debt ->
         val isOwe = debt.type == DebtType.DEBT_I_OWE
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { itemToDelete = null },
             title = { Text(stringResource(if (isOwe) R.string.debt_delete_owe_title else R.string.debt_delete_receivable_title)) },
             text = {
@@ -955,7 +940,7 @@ private fun CircularProgressGauge(
                 Text(
                     text = subLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = dodotaMutedTextColor()
                 )
             }
         }
@@ -1201,7 +1186,7 @@ private fun DebtOrReceivableCard(
                         Icon(
                             imageVector = if (activeReminder != null) Icons.Default.NotificationsActive else Icons.Outlined.Notifications,
                             contentDescription = stringResource(R.string.debt_rem_cd),
-                            tint = if (activeReminder != null) accentColor else MaterialTheme.colorScheme.outline,
+                            tint = if (activeReminder != null) accentColor else dodotaMutedTextColor(),
                             modifier = Modifier.size(18.dp)
                         )
                     }

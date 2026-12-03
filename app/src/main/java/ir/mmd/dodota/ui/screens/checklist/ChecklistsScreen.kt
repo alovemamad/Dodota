@@ -53,6 +53,8 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
+import ir.mmd.dodota.ui.components.DodotaExtendedFloatingAddButton
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTextField
@@ -62,6 +64,9 @@ import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.GraphicalFormDialog
 import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -143,13 +148,10 @@ fun ChecklistsScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            DodotaExtendedFloatingAddButton(
                 onClick = { showCreateDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-                icon = { Icon(Icons.Default.AddTask, contentDescription = null) },
-                text = { Text(stringResource(R.string.checklist_add_cd), fontWeight = FontWeight.ExtraBold) }
+                text = stringResource(R.string.checklist_add_cd),
+                icon = Icons.Default.AddTask
             )
         }
     ) { paddingValues ->
@@ -177,6 +179,7 @@ fun ChecklistsScreen(
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = if (isSelected) catStyle.accentColor.copy(alpha = 0.22f)
+                            else if (Glass.active) Glass.colors.fill2
                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
@@ -213,13 +216,15 @@ fun ChecklistsScreen(
                                 if (count > 0) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isSelected) catStyle.accentColor else MaterialTheme.colorScheme.surface
+                                        color = if (isSelected) catStyle.accentColor
+                                        else if (Glass.active) Glass.colors.fill2
+                                        else MaterialTheme.colorScheme.surface
                                     ) {
                                         Text(
                                             text = PersianNumberFormatter.formatDigits(count, userPreferences.currency),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isSelected) Color.White else dodotaMutedTextColor(),
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -593,7 +598,7 @@ fun ChecklistCard(
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (percentPaid >= 100 && totalCount > 0) IncomeGreen else MaterialTheme.colorScheme.outline
+                                color = if (percentPaid >= 100 && totalCount > 0) IncomeGreen else dodotaMutedTextColor()
                             )
                         }
                     }
@@ -605,7 +610,7 @@ fun ChecklistCard(
                         Icon(
                             imageVector = if (checklist.isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
                             contentDescription = stringResource(R.string.checklist_pin_cd),
-                            tint = if (checklist.isPinned) parsedColor else MaterialTheme.colorScheme.outline,
+                            tint = if (checklist.isPinned) parsedColor else dodotaMutedTextColor(),
                             modifier = Modifier.size(17.dp)
                         )
                     }
@@ -694,7 +699,7 @@ fun ChecklistCard(
                     // Well-proportioned Quick Add Item Box
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
                         border = BorderStroke(1.dp, parsedColor.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -813,13 +818,13 @@ fun ChecklistCard(
                         if (allChecklistItems.isNotEmpty()) {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = stringResource(R.string.checklist_no_item_found),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline,
+                                    color = dodotaMutedTextColor(),
                                     modifier = Modifier.padding(10.dp)
                                 )
                             }
@@ -871,7 +876,7 @@ fun ChecklistCard(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text(stringResource(R.string.checklist_delete_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.checklist_delete_confirm_card, checklist.title)) },
@@ -909,6 +914,7 @@ private fun ChecklistItemRowCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (item.isChecked) IncomeGreen.copy(alpha = 0.10f)
+        else if (Glass.active) Glass.colors.fill2
         else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
         border = BorderStroke(
             width = 1.dp,
@@ -955,7 +961,7 @@ private fun ChecklistItemRowCard(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
-                        color = if (item.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        color = if (item.isChecked) dodotaMutedTextColor() else MaterialTheme.colorScheme.onSurface
                     )
                     if (item.estimatedAmount > 0L) {
                         Spacer(modifier = Modifier.height(3.dp))
@@ -1019,7 +1025,7 @@ private fun ChecklistItemRowCard(
                     Icon(
                         Icons.Outlined.Edit,
                         contentDescription = stringResource(R.string.checklist_item_edit_cd),
-                        tint = MaterialTheme.colorScheme.outline,
+                        tint = dodotaMutedTextColor(),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -1116,6 +1122,7 @@ private fun CreateOrEditChecklistDialog(
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (isSel) style.accentColor.copy(alpha = 0.2f)
+                    else if (Glass.active) Glass.colors.fill2
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     border = BorderStroke(
                         1.dp,
@@ -1290,22 +1297,40 @@ fun ConvertToExpenseDialog(
         Text(stringResource(R.string.checklist_convert_acc_colon), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(activeAccounts) { acc ->
-                FilterChip(
-                    selected = selectedAccountId == acc.id,
-                    onClick = { selectedAccountId = acc.id },
-                    label = { Text(acc.name) }
-                )
+                val isAccSelected = selectedAccountId == acc.id
+                if (Glass.active) {
+                    GlassChip(
+                        label = acc.name,
+                        selected = isAccSelected,
+                        onClick = { selectedAccountId = acc.id }
+                    )
+                } else {
+                    FilterChip(
+                        selected = isAccSelected,
+                        onClick = { selectedAccountId = acc.id },
+                        label = { Text(acc.name) }
+                    )
+                }
             }
         }
 
         Text(stringResource(R.string.checklist_convert_cat_colon), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(categories.filter { it.type == TransactionType.EXPENSE }) { cat ->
-                FilterChip(
-                    selected = selectedCategoryId == cat.id,
-                    onClick = { selectedCategoryId = cat.id },
-                    label = { Text(cat.name) }
-                )
+                val isCatSelected = selectedCategoryId == cat.id
+                if (Glass.active) {
+                    GlassChip(
+                        label = cat.name,
+                        selected = isCatSelected,
+                        onClick = { selectedCategoryId = cat.id }
+                    )
+                } else {
+                    FilterChip(
+                        selected = isCatSelected,
+                        onClick = { selectedCategoryId = cat.id },
+                        label = { Text(cat.name) }
+                    )
+                }
             }
         }
     }

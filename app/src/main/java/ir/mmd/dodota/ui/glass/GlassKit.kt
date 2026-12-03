@@ -74,6 +74,7 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -155,21 +156,21 @@ fun Modifier.glassChrome(
     shape: Shape,
     backdrop: Backdrop? = null,
     surface: Color = c.chrome,
-    blurRadius: Dp = 12.dp,
+    blurRadius: Dp = 18.dp,
     refraction: Boolean = true,
     elevated: Boolean = true,
     tilt: State<Float>? = null,
 ): Modifier {
     if (backdrop == null || c.reduced) {
-        val fill = if (c.reduced) c.chromeSolid else lerp(c.chromeSolid, surface, 0.35f).copy(alpha = maxOf(surface.alpha, 0.9f))
+        val fill = if (c.reduced) c.chromeSolid else lerp(c.chromeSolid, surface, 0.35f).copy(alpha = maxOf(surface.alpha, 0.94f))
         return this
-            .then(if (elevated) Modifier.shadow(8.dp, shape, clip = false, ambientColor = c.shadow, spotColor = c.shadow) else Modifier)
+            .then(if (elevated) Modifier.shadow(10.dp, shape, clip = false, ambientColor = c.shadow, spotColor = c.shadow) else Modifier)
             .clip(shape)
             .background(fill)
             .glassHighlight(shape, c.highlight)
             .glassRim(shape, c)
     }
-    val fill = if (isRenderEffectSupported()) surface else c.chromeSolid.copy(alpha = 0.94f)
+    val fill = if (isRenderEffectSupported()) surface else c.chromeSolid.copy(alpha = 0.96f)
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -183,6 +184,16 @@ fun Modifier.glassChrome(
         onDrawSurface = { drawRect(fill) },
     )
 }
+
+fun Modifier.glassPopup(
+    c: GlassColors,
+    shape: Shape = GlassShapes.cell,
+): Modifier = this
+    .shadow(18.dp, shape, clip = false, ambientColor = c.shadow, spotColor = c.shadow)
+    .clip(shape)
+    .background(c.popup)
+    .glassHighlight(shape, c.highlight)
+    .glassRim(shape, c)
 
 fun glassHighlightOf(tilt: State<Float>?): Highlight =
     if (tilt == null) Highlight.Default else Highlight(style = HighlightStyle.Default(angle = tilt.value))
@@ -546,7 +557,9 @@ fun GlassPageBar(
                 onClick = onBack,
                 backdrop = backdrop,
                 tilt = tilt,
-                modifier = Modifier.align(Alignment.CenterStart),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .testTag("top_bar_back_button"),
             )
         }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = actions)
@@ -771,11 +784,13 @@ fun <T> GlassListRow(
             onClick = { open = true },
         )
         Box(Modifier.align(Alignment.BottomEnd)) {
+            if (open && enabled) RegisterModalBlur()
             DropdownMenu(
                 expanded = open && enabled,
                 onDismissRequest = { open = false },
                 shape = RoundedCornerShape(24.dp),
                 containerColor = c.menu,
+                border = androidx.compose.foundation.BorderStroke(1.dp, glassRimBrush(c)),
             ) {
                 options.forEach { (value, label) ->
                     DropdownMenuItem(

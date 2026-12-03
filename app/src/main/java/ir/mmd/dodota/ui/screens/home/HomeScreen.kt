@@ -40,6 +40,7 @@ import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.components.parseHexColorCached
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassDodotaHome
@@ -213,7 +214,7 @@ fun HomeScreen(
                         Text(
                             text = formattedToday,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = dodotaMutedTextColor()
                         )
                     }
 
@@ -634,7 +635,7 @@ fun HomeScreen(
                                         Text(
                                             text = stringResource(account.type.titleRes),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(12.dp))
@@ -649,7 +650,7 @@ fun HomeScreen(
                                         Text(
                                             text = account.bankName,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline,
+                                            color = dodotaMutedTextColor(),
                                             maxLines = 1
                                         )
                                     }

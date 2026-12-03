@@ -36,6 +36,9 @@ import ir.mmd.dodota.MainActivity
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
+import ir.mmd.dodota.ui.components.GlassCard
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.theme.DodotaTheme
 import ir.mmd.dodota.util.AlarmHelper
 import ir.mmd.dodota.util.AlarmSoundManager
@@ -94,23 +97,31 @@ class AlarmLockActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                            if (Glass.active) {
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Glass.colors.page,
+                                        Glass.colors.dim
+                                    )
                                 )
-                            )
+                            } else {
+                                Brush.verticalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                                    )
+                                )
+                            }
                         )
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Card(
+                    GlassCard(
                         shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
+                        isHighlighted = true,
+                        isPopup = true,
+                        elevation = 12.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
@@ -157,7 +168,7 @@ class AlarmLockActivity : ComponentActivity() {
                                     text = displayDesc,
                                     style = MaterialTheme.typography.bodyMedium,
                                     textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = dodotaMutedTextColor()
                                 )
                             }
 

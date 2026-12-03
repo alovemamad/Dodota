@@ -38,6 +38,9 @@ import androidx.compose.ui.res.stringResource
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.ui.components.CategoryIconView
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.util.PersianNumberFormatter
 import kotlin.math.atan2
 
@@ -61,8 +64,8 @@ fun InteractiveDonutChart(
     if (slices.isEmpty() || totalAmount <= 0) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+            color = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+            border = if (Glass.active) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
             modifier = modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
@@ -83,7 +86,7 @@ fun InteractiveDonutChart(
                 Text(
                     text = stringResource(R.string.chart_pie_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = dodotaMutedTextColor(),
                     textAlign = TextAlign.Center
                 )
             }
@@ -111,6 +114,8 @@ fun InteractiveDonutChart(
                 .height(235.dp),
             contentAlignment = Alignment.Center
         ) {
+            val outerRingColor = if (Glass.active) Glass.colors.separator else Color.White.copy(alpha = 0.04f)
+            val innerRingColor = if (Glass.active) Glass.colors.separator else Color.White.copy(alpha = 0.06f)
             Canvas(
                 modifier = Modifier
                     .size(205.dp)
@@ -151,7 +156,7 @@ fun InteractiveDonutChart(
 
                 // Outer subtle decorative ring
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.04f),
+                    color = outerRingColor,
                     radius = radius + (selectedStrokeWidth / 2f) + 4.dp.toPx(),
                     center = centerOffset,
                     style = Stroke(width = 1.dp.toPx())
@@ -159,7 +164,7 @@ fun InteractiveDonutChart(
 
                 // Inner subtle track ring
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.06f),
+                    color = innerRingColor,
                     radius = radius - (strokeWidth / 2f) - 4.dp.toPx(),
                     center = centerOffset,
                     style = Stroke(width = 1.5.dp.toPx())
@@ -233,7 +238,7 @@ fun InteractiveDonutChart(
                         text = PersianNumberFormatter.formatNumber(s.amount, currency),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = dodotaMutedTextColor(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -258,7 +263,7 @@ fun InteractiveDonutChart(
                     Text(
                         text = currency.unitName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
@@ -279,6 +284,7 @@ fun InteractiveDonutChart(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = if (isSelected) slice.color.copy(alpha = 0.14f)
+                    else if (Glass.active) Glass.colors.fill2
                     else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                     border = BorderStroke(
                         width = if (isSelected) 1.5.dp else 1.dp,
@@ -318,7 +324,7 @@ fun InteractiveDonutChart(
                                         PersianNumberFormatter.formatDigits(slice.transactionCount, currency)
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
 

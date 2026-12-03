@@ -43,6 +43,7 @@ import ir.mmd.dodota.data.model.*
 import androidx.compose.ui.platform.LocalContext
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -288,6 +289,9 @@ fun FinancialCalendarScreen(
                             FilledTonalIconButton(
                                 onClick = { if (selectedYear > yearsList.first()) selectedYear-- },
                                 shape = RoundedCornerShape(12.dp),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.secondaryContainer
+                                ),
                                 modifier = Modifier.size(38.dp)
                             ) {
                                 Icon(
@@ -351,7 +355,7 @@ fun FinancialCalendarScreen(
                             if (selectedYear != currentPDate.year) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                                     modifier = Modifier.clickable { selectedYear = currentPDate.year }
                                 ) {
@@ -368,6 +372,9 @@ fun FinancialCalendarScreen(
                             FilledTonalIconButton(
                                 onClick = { if (selectedYear < yearsList.last()) selectedYear++ },
                                 shape = RoundedCornerShape(12.dp),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.secondaryContainer
+                                ),
                                 modifier = Modifier.size(38.dp)
                             ) {
                                 Icon(
@@ -391,7 +398,7 @@ fun FinancialCalendarScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -443,6 +450,7 @@ fun FinancialCalendarScreen(
                                                     shape = RoundedCornerShape(12.dp),
                                                     color = if (isSelected) MaterialTheme.colorScheme.primary
                                                     else if (isCurrentYear) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                                    else if (Glass.active) Glass.colors.fill2
                                                     else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                                                     border = BorderStroke(
                                                         if (isSelected) 1.5.dp else if (isCurrentYear) 1.2.dp else 1.dp,
@@ -538,7 +546,7 @@ fun FinancialCalendarScreen(
                                     PersianNumberFormatter.formatDigits(selectedYear, userPreferences.currency)
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = dodotaMutedTextColor(),
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -552,7 +560,7 @@ fun FinancialCalendarScreen(
                                     stringResource(R.string.calendar_year_no_ob)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (yearObligations.isNotEmpty()) CalendarCheckGold else MaterialTheme.colorScheme.outline,
+                                color = if (yearObligations.isNotEmpty()) CalendarCheckGold else dodotaMutedTextColor(),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -571,6 +579,7 @@ fun FinancialCalendarScreen(
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (isMonthSelected) MaterialTheme.colorScheme.primary
+                                    else if (Glass.active) Glass.colors.fill2
                                     else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                                     border = BorderStroke(
                                         1.dp,
@@ -868,7 +877,7 @@ fun FinancialCalendarScreen(
                                 Text(
                                     text = stringResource(tx.type.titleRes),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                             val amountColor = when (tx.type) {
@@ -1169,7 +1178,7 @@ private fun ObligationCalendarCard(
                     Text(
                         text = event.subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = dodotaMutedTextColor(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

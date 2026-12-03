@@ -3,6 +3,7 @@ package ir.mmd.dodota.ui.screens.auth
 import android.util.Log
 import android.widget.Toast
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,7 +31,10 @@ import androidx.fragment.app.FragmentActivity
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
 import kotlinx.coroutines.Dispatchers
@@ -210,7 +214,7 @@ fun LockScreen(
                         else -> stringResource(R.string.lock_subtitle_safe)
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isLockedOut || isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                    color = if (isLockedOut || isError) MaterialTheme.colorScheme.error else dodotaMutedTextColor(),
                     modifier = Modifier.testTag(if (isLockedOut) "lock_lockout_banner" else "lock_pin_error_text")
                 )
 
@@ -232,7 +236,7 @@ fun LockScreen(
                                     when {
                                         isError || isLockedOut -> MaterialTheme.colorScheme.error
                                         isFilled -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                        else -> if (Glass.active) Glass.colors.fill else MaterialTheme.colorScheme.surfaceVariant
                                     }
                                 )
                         )
@@ -356,7 +360,8 @@ private fun KeypadButton(
 ) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        border = if (Glass.active) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else null,
         modifier = Modifier
             .size(68.dp)
             .alpha(if (enabled) 1f else 0.4f)

@@ -53,11 +53,16 @@ import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.AccountType
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
+import ir.mmd.dodota.ui.components.DodotaExtendedFloatingAddButton
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.DodotaTopBar
+import ir.mmd.dodota.ui.components.DodotaTopBarActionButton
 import ir.mmd.dodota.ui.components.EmptyStateCard
 import ir.mmd.dodota.ui.components.GraphicalFormDialog
 import ir.mmd.dodota.ui.components.PersianAmountInput
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import kotlinx.coroutines.launch
@@ -94,32 +99,26 @@ fun CardsManagerScreen(
                 title = stringResource(R.string.cards_title),
                 onBackClick = onBack,
                 actions = {
-                    IconButton(
+                    DodotaTopBarActionButton(
+                        icon = Icons.Default.AddCard,
+                        contentDescription = stringResource(R.string.cards_add_btn),
                         onClick = {
                             editingAccount = null
                             showAddOrEditDialog = true
-                        }
-                    ) {
-                        Icon(
-                            Icons.Default.AddCard,
-                            contentDescription = stringResource(R.string.cards_add_btn),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                        },
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            DodotaExtendedFloatingAddButton(
                 onClick = {
                     editingAccount = null
                     showAddOrEditDialog = true
                 },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-                icon = { Icon(Icons.Default.AddCard, contentDescription = null) },
-                text = { Text(stringResource(R.string.cards_add_btn), fontWeight = FontWeight.ExtraBold) }
+                text = stringResource(R.string.cards_add_btn),
+                icon = Icons.Default.AddCard
             )
         }
     ) { paddingValues ->
@@ -203,7 +202,7 @@ fun CardsManagerScreen(
     }
 
     deletingAccount?.let { acc ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { deletingAccount = null },
             title = { Text(stringResource(R.string.cards_delete_title), fontWeight = FontWeight.ExtraBold) },
             text = { Text(stringResource(R.string.cards_delete_confirm, acc.name)) },
@@ -897,8 +896,11 @@ private fun RealisticIranianBankCardItem(
         // Sleek Action & Balance Bar Underneath Card (Balance + Copy All + Edit + Delete)
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+            color = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+            border = BorderStroke(
+                if (Glass.active) 0.75.dp else 1.dp,
+                if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+            ),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -915,7 +917,7 @@ private fun RealisticIranianBankCardItem(
                     Text(
                         text = stringResource(R.string.cards_balance_colon),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                     Text(
                         text = PersianNumberFormatter.formatCurrency(account.balance, currency),
@@ -1095,7 +1097,7 @@ fun AddOrEditBankCardDialog(
         // Graphical Bank Selector Row (opens full 33-bank logo pack)
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+            color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
             border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.55f)),
             modifier = Modifier
                 .fillMaxWidth()

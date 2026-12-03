@@ -40,6 +40,8 @@ import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.AlarmHelper
@@ -108,17 +110,13 @@ fun ChecksScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { showAddDialog = true },
-                containerColor = accentColor,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
+                contentDescription = stringResource(R.string.checks_add_cd),
                 modifier = Modifier
                     .navigationBarsPadding()
                     .testTag("add_check_fab")
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.checks_add_cd))
-            }
+            )
         }
     ) { paddingValues ->
         LazyColumn(
@@ -136,13 +134,11 @@ fun ChecksScreen(
                     animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
                     label = "check_gauge"
                 )
-                Surface(
+                val isGlass = Glass.active
+                GlassCard(
                     shape = RoundedCornerShape(26.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(
-                        1.5.dp,
-                        Brush.linearGradient(colors = listOf(accentColor, IncomeGreen.copy(alpha = 0.7f)))
-                    ),
+                    borderColor = accentColor.copy(alpha = 0.55f),
+                    isHighlighted = true,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -150,10 +146,17 @@ fun ChecksScreen(
                             .fillMaxWidth()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(
-                                        accentColor.copy(alpha = 0.15f),
-                                        MaterialTheme.colorScheme.surfaceContainer
-                                    )
+                                    colors = if (isGlass) {
+                                        listOf(
+                                            accentColor.copy(alpha = 0.14f),
+                                            Color.Transparent
+                                        )
+                                    } else {
+                                        listOf(
+                                            accentColor.copy(alpha = 0.15f),
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        )
+                                    }
                                 )
                             )
                             .padding(18.dp)
@@ -381,7 +384,7 @@ fun ChecksScreen(
                                     .height(7.dp)
                                     .clip(RoundedCornerShape(4.dp)),
                                 color = if (remaining == 0L) IncomeGreen else accentColor,
-                                trackColor = MaterialTheme.colorScheme.surface
+                                trackColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface
                             )
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -614,7 +617,7 @@ fun ChecksScreen(
     }
 
     checkToDelete?.let { check ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { checkToDelete = null },
             title = { Text(stringResource(R.string.checks_delete_title)) },
             text = { Text(stringResource(R.string.checks_delete_confirm, check.personOrCompanyName)) },
@@ -754,18 +757,33 @@ private fun AddOrEditCheckDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
-                selected = selectedType == DebtType.DEBT_I_OWE,
-                onClick = { selectedType = DebtType.DEBT_I_OWE },
-                label = { Text(stringResource(R.string.checks_type_pay)) },
-                modifier = Modifier.weight(1f)
-            )
-            FilterChip(
-                selected = selectedType == DebtType.RECEIVABLE_OWED_TO_ME,
-                onClick = { selectedType = DebtType.RECEIVABLE_OWED_TO_ME },
-                label = { Text(stringResource(R.string.checks_type_receive)) },
-                modifier = Modifier.weight(1f)
-            )
+            if (Glass.active) {
+                GlassChip(
+                    label = stringResource(R.string.checks_type_pay),
+                    selected = selectedType == DebtType.DEBT_I_OWE,
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedType = DebtType.DEBT_I_OWE }
+                )
+                GlassChip(
+                    label = stringResource(R.string.checks_type_receive),
+                    selected = selectedType == DebtType.RECEIVABLE_OWED_TO_ME,
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedType = DebtType.RECEIVABLE_OWED_TO_ME }
+                )
+            } else {
+                FilterChip(
+                    selected = selectedType == DebtType.DEBT_I_OWE,
+                    onClick = { selectedType = DebtType.DEBT_I_OWE },
+                    label = { Text(stringResource(R.string.checks_type_pay)) },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = selectedType == DebtType.RECEIVABLE_OWED_TO_ME,
+                    onClick = { selectedType = DebtType.RECEIVABLE_OWED_TO_ME },
+                    label = { Text(stringResource(R.string.checks_type_receive)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         DodotaTextField(

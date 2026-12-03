@@ -9,12 +9,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -68,6 +70,8 @@ import ir.mmd.dodota.ui.glass.LocalGlassBackdrop
 import ir.mmd.dodota.ui.glass.LocalGlassBottomPadding
 import ir.mmd.dodota.ui.glass.LocalGlassSearch
 import ir.mmd.dodota.ui.glass.LocalGlassTilt
+import ir.mmd.dodota.ui.glass.LocalModalBlurController
+import ir.mmd.dodota.ui.glass.ModalBlurController
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.glass.rememberGlassChrome
 import ir.mmd.dodota.ui.glass.rememberGlassTilt
@@ -105,7 +109,9 @@ import ir.mmd.dodota.ui.screens.trash.TrashScreen
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.mmd.dodota.ui.components.BatteryOptimizationGuideDialog
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.UpdateDialog
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
 import ir.mmd.dodota.util.AlarmHelper
@@ -158,6 +164,12 @@ fun DodotaApp(
     val currentRoute = navBackStackEntry?.destination?.route
     val coroutineScope = rememberCoroutineScope()
     val glassStyle = LocalDodotaGlassStyle.current
+    val modalBlurController = remember { ModalBlurController() }
+    val modalBlurRadius by animateDpAsState(
+        targetValue = if (modalBlurController.isBlurred && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 18.dp else 0.dp,
+        animationSpec = tween(durationMillis = 200),
+        label = "modal_root_blur"
+    )
 
     // ---------------------------------------------------------
     // 1. AUTOMATIC STARTUP PERMISSIONS REQUEST (Notifications, Reminders & Backup)
@@ -237,13 +249,14 @@ fun DodotaApp(
         }
     }
 
+    CompositionLocalProvider(LocalModalBlurController provides modalBlurController) {
     if (showPermissionsGuideDialog) {
         val notifGranted = AlarmHelper.isNotificationPermissionGranted(context)
         val exactAlarmGranted = AlarmHelper.canScheduleExactAlarms(context)
         val fullScreenGranted = AlarmHelper.canUseFullScreenIntent(context)
         val backupGranted = AlarmHelper.isBackupPermissionGranted(context)
 
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showPermissionsGuideDialog = false },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -265,7 +278,7 @@ fun DodotaApp(
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -292,7 +305,7 @@ fun DodotaApp(
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -320,7 +333,7 @@ fun DodotaApp(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -348,7 +361,7 @@ fun DodotaApp(
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -450,7 +463,7 @@ fun DodotaApp(
     // Active Reminder Alarm Full Dialog
     if (activeAlarm != null) {
         val currentAlarm = activeAlarm!!
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { /* Require user to click Stop or Snooze */ },
             icon = {
                 Icon(
@@ -482,7 +495,7 @@ fun DodotaApp(
                         Text(
                             text = currentAlarm.desc,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = dodotaMutedTextColor()
                         )
                     }
                     Surface(
@@ -600,7 +613,11 @@ fun DodotaApp(
         LocalGlassTilt provides glassTilt,
         LocalGlassBottomPadding provides bottomBarExtraPad,
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (modalBlurRadius > 0.dp) Modifier.blur(modalBlurRadius) else Modifier)
+        ) {
             if (glassActive) {
                 GlassWallpaperLayer(backdrop = glassChrome.wall, modifier = Modifier.fillMaxSize())
             }
@@ -758,6 +775,7 @@ fun DodotaApp(
                 OnboardingScreen(
                     repository = repository,
                     preferencesRepo = preferencesRepo,
+                    userPreferences = userPreferences,
                     onFinished = {
                         navController.navigate(Screen.Home.route) {
                             popUpTo(Screen.Onboarding.route) { inclusive = true }
@@ -1236,5 +1254,6 @@ fun DodotaApp(
                 )
             }
         }
+    }
     }
 }

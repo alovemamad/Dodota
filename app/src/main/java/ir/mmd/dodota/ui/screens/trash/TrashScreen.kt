@@ -24,8 +24,12 @@ import ir.mmd.dodota.data.model.TransactionEntity
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.CategoryIconView
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaTopBar
+import ir.mmd.dodota.ui.components.DodotaTopBarActionButton
 import ir.mmd.dodota.ui.components.EmptyStateCard
+import ir.mmd.dodota.ui.components.GlassCard
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
@@ -55,13 +59,12 @@ fun TrashScreen(
                 onBackClick = onBack,
                 actions = {
                     if (trashList.isNotEmpty()) {
-                        IconButton(onClick = { showEmptyTrashConfirm = true }) {
-                            Icon(
-                                Icons.Default.DeleteForever,
-                                contentDescription = stringResource(R.string.trash_empty_cd),
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
+                        DodotaTopBarActionButton(
+                            icon = Icons.Default.DeleteForever,
+                            contentDescription = stringResource(R.string.trash_empty_cd),
+                            tint = MaterialTheme.colorScheme.error,
+                            onClick = { showEmptyTrashConfirm = true }
+                        )
                     }
                 }
             )
@@ -87,10 +90,9 @@ fun TrashScreen(
             } else {
                 items(trashList, key = { it.id }) { tx ->
                     val cat = tx.categoryId?.let { categoryMap[it] }
-                    Card(
+                    GlassCard(
                         shape = RoundedCornerShape(16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        elevation = 3.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -114,7 +116,7 @@ fun TrashScreen(
                                 Text(
                                     text = "${PersianNumberFormatter.formatCurrency(tx.amount, userPreferences.currency)} • ${PersianDateHelper.formatToPersianDate(tx.dateMillis, userPreferences.currency.isEnglishDigits)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                             IconButton(
@@ -139,7 +141,7 @@ fun TrashScreen(
     }
 
     if (showEmptyTrashConfirm) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showEmptyTrashConfirm = false },
             title = { Text(stringResource(R.string.trash_confirm_empty_title)) },
             text = {

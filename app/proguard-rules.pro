@@ -24,6 +24,7 @@
 
 # Retrofit & OkHttp
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
+-keep interface ir.mmd.dodota.util.GitHubApiService { *; }
 -keepclassmembers,allowshrinking,allowobfuscation interface * {
     @retrofit2.http.* <methods>;
 }

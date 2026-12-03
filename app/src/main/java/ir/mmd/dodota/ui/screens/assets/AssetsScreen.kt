@@ -25,7 +25,11 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
@@ -64,14 +68,10 @@ fun AssetsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.assets_add_cd))
-            }
+                contentDescription = stringResource(R.string.assets_add_cd)
+            )
         }
     ) { paddingValues ->
         LazyColumn(
@@ -85,24 +85,36 @@ fun AssetsScreen(
         ) {
             // Net Worth Hero Card
             item {
-                Card(
+                GlassCard(
                     shape = RoundedCornerShape(22.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    elevation = 4.dp,
+                    isHighlighted = true,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                            .padding(20.dp)
+                    ) {
                         Text(
                             text = stringResource(R.string.assets_hero_networth_label),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = dodotaMutedTextColor()
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = PersianNumberFormatter.formatCurrency(netWorth, userPreferences.currency),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
@@ -111,7 +123,7 @@ fun AssetsScreen(
                                 PersianNumberFormatter.formatCurrency(totalAssetsValue, userPreferences.currency)
                             ),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = dodotaMutedTextColor()
                         )
                     }
                 }
@@ -127,13 +139,11 @@ fun AssetsScreen(
                 }
             } else {
                 items(assets, key = { it.id }) { asset ->
-                    Card(
+                    GlassCard(
                         shape = RoundedCornerShape(18.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { assetToEdit = asset }
+                        elevation = 3.dp,
+                        onClick = { assetToEdit = asset },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
@@ -152,7 +162,7 @@ fun AssetsScreen(
                                 Text(
                                     text = "${stringResource(asset.type.titleRes)}${if (asset.notes.isNotBlank()) " • " + asset.notes else ""}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
 
@@ -241,7 +251,7 @@ fun AssetsScreen(
     }
 
     assetToDelete?.let { asset ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { assetToDelete = null },
             title = { Text(stringResource(R.string.assets_delete_title)) },
             text = { Text(stringResource(R.string.assets_delete_confirm, asset.name)) },
@@ -310,7 +320,7 @@ fun AddAssetDialog(
     var valueText by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
 
-    AlertDialog(
+    DodotaAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.assets_dialog_add_title), fontWeight = FontWeight.Bold) },
         text = {
@@ -332,11 +342,19 @@ fun AddAssetDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(AssetType.values()) { type ->
-                        FilterChip(
-                            selected = selectedType == type,
-                            onClick = { selectedType = type },
-                            label = { Text(stringResource(type.titleRes)) }
-                        )
+                        if (Glass.active) {
+                            GlassChip(
+                                label = stringResource(type.titleRes),
+                                selected = selectedType == type,
+                                onClick = { selectedType = type }
+                            )
+                        } else {
+                            FilterChip(
+                                selected = selectedType == type,
+                                onClick = { selectedType = type },
+                                label = { Text(stringResource(type.titleRes)) }
+                            )
+                        }
                     }
                 }
 
@@ -393,7 +411,7 @@ fun EditAssetDialog(
     var valueText by remember { mutableStateOf(asset.estimatedValue.toString()) }
     var notes by remember { mutableStateOf(asset.notes) }
 
-    AlertDialog(
+    DodotaAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.assets_dialog_edit_title), fontWeight = FontWeight.Bold) },
         text = {
@@ -415,11 +433,19 @@ fun EditAssetDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(AssetType.values()) { type ->
-                        FilterChip(
-                            selected = selectedType == type,
-                            onClick = { selectedType = type },
-                            label = { Text(stringResource(type.titleRes)) }
-                        )
+                        if (Glass.active) {
+                            GlassChip(
+                                label = stringResource(type.titleRes),
+                                selected = selectedType == type,
+                                onClick = { selectedType = type }
+                            )
+                        } else {
+                            FilterChip(
+                                selected = selectedType == type,
+                                onClick = { selectedType = type },
+                                label = { Text(stringResource(type.titleRes)) }
+                            )
+                        }
                     }
                 }
 

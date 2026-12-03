@@ -230,7 +230,27 @@ object GitHubUpdateHelper {
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
                     .header("Accept", "application/vnd.github+json")
-                    .header("Cache-Control", "no-cache")
+                    .header("Cache-Control", "no-cache, no-store, max-age=0")
+                    .header("Pragma", "no-cache")
+                    .header("User-Agent", "Dodota-Android/${BuildConfig.VERSION_NAME}")
+                    .build()
+                chain.proceed(request)
+            }
+            .build()
+    }
+
+    private val rawAssetHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .cache(null)
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("Accept", "application/json, text/plain, */*")
+                    .header("Cache-Control", "no-cache, no-store, max-age=0")
+                    .header("Pragma", "no-cache")
                     .header("User-Agent", "Dodota-Android/${BuildConfig.VERSION_NAME}")
                     .build()
                 chain.proceed(request)
@@ -242,6 +262,15 @@ object GitHubUpdateHelper {
         Retrofit.Builder()
             .baseUrl("https://api.github.com/")
             .client(okHttpClient)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(GitHubApiService::class.java)
+    }
+
+    private val manifestService: GitHubApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://github.com/")
+            .client(rawAssetHttpClient)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(GitHubApiService::class.java)
@@ -390,23 +419,67 @@ object GitHubUpdateHelper {
         val actionsUrl = "https://github.com/$normalized/actions"
 
         try {
-            val releasesResponse = apiService.getReleases(owner, repo, perPage = 10)
+            suspend fun tryDirectManifestFallback(): GitHubUpdateResult? {
+                return try {
+                    val manifestUrl = "https://github.com/$normalized/releases/latest/download/latest.json"
+                    val resp = manifestService.downloadLatestManifest(manifestUrl)
+                    val dto = if (resp.isSuccessful) resp.body() else null
+                    if (dto != null && (dto.versionName.isNotBlank() || dto.tagName.isNotBlank())) {
+                        val tag = dto.tagName.ifBlank { "v${cleanVersionName(dto.versionName)}" }
+                        val cleanVer = cleanVersionName(dto.versionName.ifBlank { tag })
+                        val apkName = dto.apkFileName.ifBlank { "Dodota-v$cleanVer-release.apk" }
+                        val apkUrl = "https://github.com/$normalized/releases/download/$tag/$apkName"
+                        val info = GitHubReleaseInfo(
+                            repoSlug = normalized,
+                            versionTag = tag,
+                            cleanVersion = cleanVer,
+                            versionCode = dto.versionCode,
+                            title = "Release $tag",
+                            notes = dto.releaseNotes.trim(),
+                            publishedPersianDate = "",
+                            releasePageUrl = "$releasesUrl/tag/$tag",
+                            apkDownloadUrl = apkUrl,
+                            apkFileName = apkName,
+                            apkSizeBytes = dto.apkSizeBytes
+                        )
+                        if (isRemoteUpdateNewer(cleanVer, dto.versionCode)) {
+                            GitHubUpdateResult.UpdateAvailable(info)
+                        } else {
+                            GitHubUpdateResult.UpToDate(info)
+                        }
+                    } else {
+                        null
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Direct latest.json fallback failed for $normalized", e)
+                    null
+                }
+            }
+
+            val releasesResponse = apiService.getReleases(owner, repo, perPage = 30)
             val releaseDto: GitHubReleaseDto? = when {
                 releasesResponse.isSuccessful -> {
                     val candidates = releasesResponse.body().orEmpty().filter { !it.draft && it.tagName.isNotBlank() }
                     val stable = candidates.filter { !it.prerelease }
                     val pool = stable.ifEmpty { candidates }
-                    pool.maxWithOrNull { a, b ->
+                    val bestFromList = pool.maxWithOrNull { a, b ->
                         val cmp = compareSemanticVersions(a.tagName, b.tagName)
-                        if (cmp != 0) cmp
-                        else {
-                            val aHasApk = a.assets.any { it.name.endsWith(".apk", ignoreCase = true) }
-                            val bHasApk = b.assets.any { it.name.endsWith(".apk", ignoreCase = true) }
-                            aHasApk.compareTo(bHasApk)
-                        }
+                        if (cmp != 0) return@maxWithOrNull cmp
+                        val aCode = extractVersionCodeFromBody(a.body)
+                        val bCode = extractVersionCodeFromBody(b.body)
+                        if (aCode != bCode) return@maxWithOrNull aCode.compareTo(bCode)
+                        val aHasApk = a.assets.any { it.name.endsWith(".apk", ignoreCase = true) }
+                        val bHasApk = b.assets.any { it.name.endsWith(".apk", ignoreCase = true) }
+                        if (aHasApk != bHasApk) return@maxWithOrNull aHasApk.compareTo(bHasApk)
+                        (a.publishedAt ?: "").compareTo(b.publishedAt ?: "")
+                    }
+                    bestFromList ?: run {
+                        val latestResp = apiService.getLatestRelease(owner, repo)
+                        if (latestResp.isSuccessful) latestResp.body() else null
                     }
                 }
                 releasesResponse.code() == 403 || releasesResponse.code() == 429 -> {
+                    tryDirectManifestFallback()?.let { return@withContext it }
                     return@withContext GitHubUpdateResult.Error(
                         message = appContext.getString(R.string.update_err_rate_limit),
                         isRateLimit = true
@@ -417,6 +490,7 @@ object GitHubUpdateHelper {
                     when {
                         latestResponse.isSuccessful -> latestResponse.body()
                         latestResponse.code() == 403 || latestResponse.code() == 429 -> {
+                            tryDirectManifestFallback()?.let { return@withContext it }
                             return@withContext GitHubUpdateResult.Error(
                                 message = appContext.getString(R.string.update_err_rate_limit),
                                 isRateLimit = true
@@ -424,6 +498,7 @@ object GitHubUpdateHelper {
                         }
                         latestResponse.code() == 404 -> null
                         else -> {
+                            tryDirectManifestFallback()?.let { return@withContext it }
                             return@withContext GitHubUpdateResult.Error(
                                 message = appContext.getString(
                                     R.string.update_err_github_code,
@@ -448,7 +523,7 @@ object GitHubUpdateHelper {
                 }
                 val manifestDto: LatestUpdateManifestDto? = if (manifestAsset?.browserDownloadUrl?.isNotBlank() == true) {
                     try {
-                        val resp = apiService.downloadLatestManifest(manifestAsset.browserDownloadUrl)
+                        val resp = manifestService.downloadLatestManifest(manifestAsset.browserDownloadUrl)
                         if (resp.isSuccessful) resp.body() else null
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed fetching latest.json manifest; falling back to release metadata", e)
@@ -515,8 +590,13 @@ object GitHubUpdateHelper {
                 )
             }
 
-            val tagsResp = apiService.getTags(owner, repo)
-            val latestTag = if (tagsResp.isSuccessful) tagsResp.body()?.firstOrNull()?.name else null
+            val tagsResp = apiService.getTags(owner, repo, perPage = 20)
+            val latestTag = if (tagsResp.isSuccessful) {
+                tagsResp.body().orEmpty()
+                    .map { it.name }
+                    .filter { it.isNotBlank() }
+                    .maxWithOrNull { a, b -> compareSemanticVersions(a, b) }
+            } else null
             if (!latestTag.isNullOrBlank()) {
                 val isNewer = compareSemanticVersions(latestTag, BuildConfig.VERSION_NAME) > 0
                 return@withContext GitHubUpdateResult.TagOnlyInfo(

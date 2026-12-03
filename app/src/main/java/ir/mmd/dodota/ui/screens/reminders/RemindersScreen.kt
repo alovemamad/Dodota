@@ -32,6 +32,7 @@ import ir.mmd.dodota.data.model.ReminderTargetType
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import androidx.compose.ui.platform.testTag
@@ -106,14 +107,10 @@ fun RemindersScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.reminders_add_cd))
-            }
+                contentDescription = stringResource(R.string.reminders_add_cd)
+            )
         }
     ) { paddingValues ->
         LazyColumn(
@@ -128,51 +125,103 @@ fun RemindersScreen(
             // Active Ringing Alarm Quick-Dismiss Banner
             if (activeAlarm != null) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("active_alarm_banner")
-                    ) {
-                        Row(
+                    if (Glass.active) {
+                        GlassCard(
+                            shape = RoundedCornerShape(16.dp),
+                            borderColor = MaterialTheme.colorScheme.error,
+                            isHighlighted = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .testTag("active_alarm_banner")
                         ) {
-                            Icon(
-                                Icons.Default.NotificationsActive,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    stringResource(R.string.reminders_ringing_title),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                                Text(
-                                    activeAlarm!!.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
-                                    maxLines = 1
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Button(
-                                onClick = { AlarmSoundManager.stopAlarm(context, activeAlarm?.notifId) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.error,
-                                    contentColor = MaterialTheme.colorScheme.onError
-                                ),
-                                modifier = Modifier.testTag("banner_stop_alarm_button")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.AlarmOff, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.reminders_stop_alarm))
+                                Icon(
+                                    Icons.Default.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        stringResource(R.string.reminders_ringing_title),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Glass.colors.label
+                                    )
+                                    Text(
+                                        activeAlarm!!.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Glass.colors.label2,
+                                        maxLines = 1
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Button(
+                                    onClick = { AlarmSoundManager.stopAlarm(context, activeAlarm?.notifId) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    ),
+                                    modifier = Modifier.testTag("banner_stop_alarm_button")
+                                ) {
+                                    Icon(Icons.Default.AlarmOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.reminders_stop_alarm))
+                                }
+                            }
+                        }
+                    } else {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("active_alarm_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        stringResource(R.string.reminders_ringing_title),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                    Text(
+                                        activeAlarm!!.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                        maxLines = 1
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Button(
+                                    onClick = { AlarmSoundManager.stopAlarm(context, activeAlarm?.notifId) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    ),
+                                    modifier = Modifier.testTag("banner_stop_alarm_button")
+                                ) {
+                                    Icon(Icons.Default.AlarmOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.reminders_stop_alarm))
+                                }
                             }
                         }
                     }
@@ -198,7 +247,9 @@ fun RemindersScreen(
                 ) { closeSelector ->
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selectedTypeFilter == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        color = if (selectedTypeFilter == null) MaterialTheme.colorScheme.primaryContainer
+                        else if (Glass.active) Glass.colors.fill2
+                        else MaterialTheme.colorScheme.surface,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -211,7 +262,9 @@ fun RemindersScreen(
                     ReminderTargetType.values().filter { it != ReminderTargetType.RECURRING }.forEach { type ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selectedTypeFilter == type) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            color = if (selectedTypeFilter == type) MaterialTheme.colorScheme.primaryContainer
+                            else if (Glass.active) Glass.colors.fill2
+                            else MaterialTheme.colorScheme.surface,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -291,7 +344,7 @@ fun RemindersScreen(
                                     Text(
                                         text = reminder.description,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -440,7 +493,7 @@ fun RemindersScreen(
     }
 
     reminderToDelete?.let { rem ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { reminderToDelete = null },
             title = { Text(stringResource(R.string.reminders_delete_title)) },
             text = { Text(stringResource(R.string.reminders_delete_confirm, rem.title)) },
@@ -562,7 +615,9 @@ fun AddReminderDialog(
             ReminderTargetType.values().filter { it != ReminderTargetType.RECURRING }.forEach { type ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (selectedType == type) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    color = if (selectedType == type) MaterialTheme.colorScheme.primaryContainer
+                    else if (Glass.active) Glass.colors.fill2
+                    else MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -697,7 +752,9 @@ fun EditReminderDialog(
             ReminderTargetType.values().filter { it != ReminderTargetType.RECURRING }.forEach { type ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (selectedType == type) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    color = if (selectedType == type) MaterialTheme.colorScheme.primaryContainer
+                    else if (Glass.active) Glass.colors.fill2
+                    else MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {

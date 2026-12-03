@@ -1,31 +1,83 @@
 package ir.mmd.dodota.ui.screens.onboarding
 
 import android.widget.Toast
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,12 +89,23 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.AccountType
 import ir.mmd.dodota.data.model.AppCurrency
+import ir.mmd.dodota.data.model.AppDesignMode
 import ir.mmd.dodota.data.model.AppThemeMode
+import ir.mmd.dodota.data.model.GlassAppearanceMode
+import ir.mmd.dodota.data.model.GlassMaterial
+import ir.mmd.dodota.data.model.GlassTint
+import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.PersianAmountInput
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.DodotaDesignPicker
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChoices
+import ir.mmd.dodota.ui.glass.GlassSwitch
+import ir.mmd.dodota.ui.glass.IosColors
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
@@ -50,21 +113,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
     repository: DodotaRepository,
     preferencesRepo: UserPreferencesRepository,
+    userPreferences: UserPreferences,
     onFinished: () -> Unit
 ) {
-    var step by remember { mutableIntStateOf(1) } // Steps 1 to 5
+    val totalSteps = 6
+    var step by remember { mutableIntStateOf(1) } // Steps 1 to 6
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
     // State collected across steps
+    var selectedDesignMode by remember(userPreferences.designMode) { mutableStateOf(userPreferences.designMode) }
+    var selectedTheme by remember(userPreferences.themeMode) { mutableStateOf(userPreferences.themeMode) }
     var selectedCurrency by remember { mutableStateOf(AppCurrency.TOMAN) }
     var useEnglishDigits by remember { mutableStateOf(false) }
-    var selectedTheme by remember { mutableStateOf(AppThemeMode.VIP_RED) }
     var accountName by remember { mutableStateOf(context.getString(R.string.onboarding_default_acc_name)) }
     var selectedAccountType by remember { mutableStateOf(AccountType.BANK_CARD) }
     var initialBalanceText by remember { mutableStateOf("") }
@@ -96,6 +163,7 @@ fun OnboardingScreen(
     val completeFast = {
         coroutineScope.launch {
             PersianNumberFormatter.globalUseEnglishDigits = selectedCurrency.isEnglishDigits
+            preferencesRepo.setDesignMode(selectedDesignMode)
             preferencesRepo.setCurrency(selectedCurrency)
             preferencesRepo.setThemeMode(selectedTheme)
             val balance = PersianNumberFormatter.parseAmount(initialBalanceText)
@@ -139,13 +207,16 @@ fun OnboardingScreen(
                     text = stringResource(
                         R.string.onboarding_step_progress,
                         PersianNumberFormatter.formatDigits(step, useEnglishDigits),
-                        PersianNumberFormatter.formatDigits(5, useEnglishDigits)
+                        PersianNumberFormatter.formatDigits(totalSteps, useEnglishDigits)
                     ),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
-                TextButton(onClick = { completeFast() }) {
+                TextButton(
+                    onClick = { completeFast() },
+                    modifier = Modifier.testTag("onboarding_skip_button")
+                ) {
                     Text(stringResource(R.string.onboarding_skip))
                 }
             }
@@ -157,7 +228,7 @@ fun OnboardingScreen(
                     .padding(bottom = 20.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
-                (1..5).forEach { i ->
+                (1..totalSteps).forEach { i ->
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 4.dp)
@@ -166,7 +237,7 @@ fun OnboardingScreen(
                             .clip(RoundedCornerShape(3.dp))
                             .background(
                                 if (i <= step) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant
+                                else if (Glass.active) Glass.colors.fill else MaterialTheme.colorScheme.surfaceVariant
                             )
                     )
                 }
@@ -187,10 +258,10 @@ fun OnboardingScreen(
                 ) {
                     when (currentStep) {
                         1 -> {
-                            // Step 1: Welcome, Digit Language & Currency
+                            // Step 1: Welcome + Design Mode & Theme Selection
                             Box(
                                 modifier = Modifier
-                                    .size(84.dp)
+                                    .size(80.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
                                     .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape),
@@ -200,23 +271,246 @@ fun OnboardingScreen(
                                     painter = painterResource(id = R.drawable.dodota_app_icon_v2),
                                     contentDescription = stringResource(R.string.app_name),
                                     modifier = Modifier
-                                        .size(64.dp)
+                                        .size(62.dp)
                                         .clip(CircleShape)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = stringResource(R.string.onboarding_welcome_title),
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.onboarding_theme_step_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
+                                color = dodotaMutedTextColor()
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            DodotaDesignPicker(
+                                selected = selectedDesignMode,
+                                onSelect = { mode ->
+                                    selectedDesignMode = mode
+                                    coroutineScope.launch {
+                                        preferencesRepo.setDesignMode(mode)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            if (selectedDesignMode == AppDesignMode.CLASSIC) {
+                                GlassCard(
+                                    shape = RoundedCornerShape(22.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.onboarding_theme_classic_colors),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        FlowRow(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .selectableGroup(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            AppThemeMode.entries.forEach { mode ->
+                                                val selected = selectedTheme == mode
+                                                val swatchBrush = when (mode) {
+                                                    AppThemeMode.LIGHT -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFDE68A)))
+                                                    AppThemeMode.DARK -> Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B)))
+                                                    AppThemeMode.SYSTEM -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFF0F172A)))
+                                                    AppThemeMode.VIP_RED -> Brush.linearGradient(listOf(Color(0xFFFF1E42), Color(0xFF881337)))
+                                                    AppThemeMode.BLUBANK -> Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8)))
+                                                    AppThemeMode.EMERALD -> Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF065F46)))
+                                                    AppThemeMode.SUNSET -> Brush.linearGradient(listOf(Color(0xFF9333EA), Color(0xFFF97316)))
+                                                    AppThemeMode.GOLD -> Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFF92400E)))
+                                                    AppThemeMode.PURPLE -> Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF581C87)))
+                                                    AppThemeMode.BLACK -> Brush.linearGradient(listOf(Color(0xFF09090B), Color(0xFF27272A)))
+                                                }
+                                                val modeTitle = stringResource(mode.titleRes)
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(
+                                                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                                        )
+                                                        .border(
+                                                            width = if (selected) 1.5.dp else 0.75.dp,
+                                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
+                                                            shape = RoundedCornerShape(14.dp)
+                                                        )
+                                                        .selectable(
+                                                            selected = selected,
+                                                            role = Role.RadioButton,
+                                                            onClick = {
+                                                                selectedTheme = mode
+                                                                coroutineScope.launch {
+                                                                    preferencesRepo.setThemeMode(mode)
+                                                                }
+                                                            }
+                                                        )
+                                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                                        .testTag("onboarding_classic_theme_${mode.name.lowercase()}"),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(20.dp)
+                                                            .clip(CircleShape)
+                                                            .background(swatchBrush)
+                                                            .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (selected) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Check,
+                                                                contentDescription = null,
+                                                                tint = if (mode == AppThemeMode.LIGHT) Color.Black else Color.White,
+                                                                modifier = Modifier.size(12.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = modeTitle,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                val prefs = userPreferences.glassPrefs
+                                val isDark = Glass.colors.dark
+                                GlassCard(
+                                    shape = RoundedCornerShape(22.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.glass_appearance_header),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        GlassChoices(
+                                            options = listOf(
+                                                GlassAppearanceMode.Automatic to stringResource(R.string.glass_appearance_auto),
+                                                GlassAppearanceMode.Light to stringResource(R.string.glass_appearance_light),
+                                                GlassAppearanceMode.Dark to stringResource(R.string.glass_appearance_dark)
+                                            ),
+                                            selected = prefs.appearance,
+                                            onSelected = { appMode ->
+                                                coroutineScope.launch {
+                                                    preferencesRepo.updateGlassPrefs { it.copy(appearance = appMode) }
+                                                }
+                                            }
+                                        )
+
+                                        Text(
+                                            text = stringResource(R.string.glass_material_header),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        GlassChoices(
+                                            options = listOf(
+                                                GlassMaterial.Clear to stringResource(R.string.glass_material_clear),
+                                                GlassMaterial.Tinted to stringResource(R.string.glass_material_tinted)
+                                            ),
+                                            selected = prefs.material,
+                                            onSelected = { mat ->
+                                                coroutineScope.launch {
+                                                    preferencesRepo.updateGlassPrefs { it.copy(material = mat) }
+                                                }
+                                            }
+                                        )
+
+                                        Text(
+                                            text = stringResource(R.string.glass_accent_label),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        FlowRow(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .selectableGroup(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            GlassTint.entries.forEach { tint ->
+                                                val color = IosColors.tint(tint, isDark)
+                                                val on = prefs.tint == tint
+                                                val label = stringResource(tint.titleRes)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .then(if (on) Modifier.border(2.5.dp, color, CircleShape) else Modifier)
+                                                        .padding(4.dp)
+                                                        .clip(CircleShape)
+                                                        .background(color)
+                                                        .semantics { contentDescription = label }
+                                                        .selectable(
+                                                            selected = on,
+                                                            role = Role.RadioButton,
+                                                            onClick = {
+                                                                coroutineScope.launch {
+                                                                    preferencesRepo.updateGlassPrefs { it.copy(tint = tint) }
+                                                                }
+                                                            }
+                                                        )
+                                                        .testTag("onboarding_glass_tint_${tint.name.lowercase()}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        2 -> {
+                            // Step 2: Digit Language & Currency
+                            Icon(
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(52.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(R.string.onboarding_lang_currency_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = stringResource(R.string.onboarding_welcome_desc),
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = stringResource(R.string.onboarding_lang_currency_desc),
+                                style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(20.dp))
 
@@ -313,8 +607,8 @@ fun OnboardingScreen(
                             }
                         }
 
-                        2 -> {
-                            // Step 2: First Account & Initial Balance
+                        3 -> {
+                            // Step 3: First Account & Initial Balance
                             Icon(
                                 imageVector = Icons.Default.AccountBalanceWallet,
                                 contentDescription = null,
@@ -332,7 +626,7 @@ fun OnboardingScreen(
                                 text = stringResource(R.string.onboarding_acc_step_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(20.dp))
 
@@ -367,8 +661,8 @@ fun OnboardingScreen(
                             }
                         }
 
-                        3 -> {
-                            // Step 3: Security & PIN
+                        4 -> {
+                            // Step 4: Security & PIN
                             Icon(
                                 imageVector = Icons.Default.Security,
                                 contentDescription = null,
@@ -386,7 +680,7 @@ fun OnboardingScreen(
                                 text = stringResource(R.string.onboarding_sec_step_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(20.dp))
 
@@ -412,13 +706,20 @@ fun OnboardingScreen(
                                         Text(
                                             text = stringResource(R.string.onboarding_sec_toggle_desc),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
-                                    Switch(
-                                        checked = enableAppLock,
-                                        onCheckedChange = { enableAppLock = it }
-                                    )
+                                    if (Glass.active) {
+                                        GlassSwitch(
+                                            checked = enableAppLock,
+                                            onCheckedChange = { enableAppLock = it }
+                                        )
+                                    } else {
+                                        Switch(
+                                            checked = enableAppLock,
+                                            onCheckedChange = { enableAppLock = it }
+                                        )
+                                    }
                                 }
                             }
 
@@ -468,8 +769,8 @@ fun OnboardingScreen(
                             }
                         }
 
-                        4 -> {
-                            // Step 4: Recovery Code
+                        5 -> {
+                            // Step 5: Recovery Code
                             Icon(
                                 imageVector = Icons.Default.Key,
                                 contentDescription = null,
@@ -487,20 +788,20 @@ fun OnboardingScreen(
                                 text = stringResource(R.string.onboarding_recovery_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(24.dp))
 
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                shadowElevation = 6.dp,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp))
+                            GlassCard(
+                                shape = RoundedCornerShape(20.dp),
+                                elevation = 6.dp,
+                                isHighlighted = true,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(20.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
@@ -526,8 +827,8 @@ fun OnboardingScreen(
                             }
                         }
 
-                        5 -> {
-                            // Step 5: Optional Features & Finish
+                        6 -> {
+                            // Step 6: Optional Features & Finish
                             Text(
                                 text = stringResource(R.string.onboarding_extras_title),
                                 style = MaterialTheme.typography.headlineSmall,
@@ -538,7 +839,7 @@ fun OnboardingScreen(
                                 text = stringResource(R.string.onboarding_extras_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(20.dp))
 
@@ -587,7 +888,7 @@ fun OnboardingScreen(
 
                 Button(
                     onClick = {
-                        if (step == 3 && enableAppLock) {
+                        if (step == 4 && enableAppLock) {
                             if (pinText.length < 4) {
                                 Toast.makeText(
                                     context,
@@ -605,12 +906,13 @@ fun OnboardingScreen(
                             }
                         }
 
-                        if (step < 5) {
+                        if (step < totalSteps) {
                             step += 1
                         } else {
                             // Finish Onboarding
                             coroutineScope.launch {
                                 PersianNumberFormatter.globalUseEnglishDigits = selectedCurrency.isEnglishDigits
+                                preferencesRepo.setDesignMode(selectedDesignMode)
                                 preferencesRepo.setCurrency(selectedCurrency)
                                 preferencesRepo.setThemeMode(selectedTheme)
 
@@ -658,7 +960,7 @@ fun OnboardingScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("onboarding_next_button")
                 ) {
-                    Text(if (step == 5) stringResource(R.string.onboarding_finish_btn) else stringResource(R.string.common_next))
+                    Text(if (step == totalSteps) stringResource(R.string.onboarding_finish_btn) else stringResource(R.string.common_next))
                 }
             }
         }
@@ -673,15 +975,12 @@ fun CurrencyOptionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    GlassCard(
         shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 6.dp else 2.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant
-        ),
-        border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-        modifier = modifier.clickable { onClick() }
+        elevation = if (isSelected) 6.dp else 2.dp,
+        isHighlighted = isSelected,
+        onClick = onClick,
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier
@@ -693,13 +992,13 @@ fun CurrencyOptionCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = dodotaMutedTextColor(),
                 textAlign = TextAlign.Center
             )
         }
@@ -708,7 +1007,7 @@ fun CurrencyOptionCard(
 
 @Composable
 fun FeatureToggleCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     description: String,
     isChecked: Boolean,
@@ -738,10 +1037,14 @@ fun FeatureToggleCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(text = description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Text(text = description, style = MaterialTheme.typography.bodySmall, color = dodotaMutedTextColor())
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Switch(checked = isChecked, onCheckedChange = onCheckedChange)
+            if (Glass.active) {
+                GlassSwitch(checked = isChecked, onCheckedChange = onCheckedChange)
+            } else {
+                Switch(checked = isChecked, onCheckedChange = onCheckedChange)
+            }
         }
     }
 }

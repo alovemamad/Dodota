@@ -2194,4 +2194,9 @@
     <string name="bahesab_field_loan_count_long">تعداد اقساط وام</string>
     <string name="bahesab_field_inst_amount_short">مبلغ قسط (%1$s)</string>
     <string name="bahesab_field_paid_count_long">تعداد اقساط پرداخت‌شده</string>
+    <string name="onboarding_theme_step_title">ظاهر و تم برنامه رو انتخاب کن</string>
+    <string name="onboarding_theme_step_desc">هر مدلی که بیشتر به دلت می‌شینه رو بردار؛ بعداً هم از تنظیمات می‌تونی عوضش کنی.</string>
+    <string name="onboarding_theme_classic_colors">رنگ تم کلاسیک</string>
+    <string name="onboarding_lang_currency_title">مدل عددها و واحد پول</string>
+    <string name="onboarding_lang_currency_desc">مشخص کن مبالغ و عددها تو کل برنامه چطوری نشون داده بشن.</string>
 </resources>

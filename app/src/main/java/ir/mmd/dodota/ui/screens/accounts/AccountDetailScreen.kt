@@ -25,10 +25,12 @@ import ir.mmd.dodota.ui.components.CategoryIconView
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTopBar
+import ir.mmd.dodota.ui.components.DodotaTopBarActionButton
 import ir.mmd.dodota.ui.components.EmptyStateCard
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -73,13 +75,12 @@ fun AccountDetailScreen(
                             onClick = { showPrintDialog = true },
                             testTag = "account_detail_print_button"
                         )
-                        IconButton(onClick = { showEditAccountDialog = true }) {
-                            Icon(
-                                Icons.Outlined.Edit,
-                                contentDescription = stringResource(R.string.acc_detail_edit_cd),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        DodotaTopBarActionButton(
+                            icon = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.acc_detail_edit_cd),
+                            onClick = { showEditAccountDialog = true },
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             )
@@ -122,7 +123,7 @@ fun AccountDetailScreen(
                                     Text(
                                         text = "${stringResource(account!!.type.titleRes)} • ${account!!.bankName}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                                 IconButton(onClick = { showEditAccountDialog = true }) {
@@ -188,7 +189,7 @@ fun AccountDetailScreen(
                                     Text(
                                         text = PersianDateHelper.formatToPersianDate(tx.dateMillis),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                                 val amountColor = when (tx.type) {

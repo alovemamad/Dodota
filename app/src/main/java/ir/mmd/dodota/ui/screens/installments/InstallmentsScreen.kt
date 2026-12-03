@@ -55,7 +55,12 @@ import ir.mmd.dodota.data.model.ReminderTargetType
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
+import ir.mmd.dodota.ui.glass.GlassSwitch
+import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.AlarmHelper
@@ -254,14 +259,10 @@ fun InstallmentsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { showAddDialog = true },
-                containerColor = accentColor,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.inst_add_cd))
-            }
+                contentDescription = stringResource(R.string.inst_add_cd)
+            )
         }
     ) { paddingValues ->
         LazyColumn(
@@ -295,7 +296,7 @@ fun InstallmentsScreen(
                                     colors = listOf(
                                         accentColor.copy(alpha = 0.16f),
                                         accentLight.copy(alpha = 0.05f),
-                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                                        if (Glass.active) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
                                     )
                                 )
                             )
@@ -323,11 +324,14 @@ fun InstallmentsScreen(
                                         text = stringResource(R.string.inst_sum_title),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = dodotaMutedTextColor()
                                     )
 
                                     // کلید کشویی کوچک و شیک انتخاب ماه (Dropdown)
                                     var isMonthDropdownOpen by remember { mutableStateOf(false) }
+                                    if (isMonthDropdownOpen) {
+                                        RegisterModalBlur()
+                                    }
                                     Box {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
@@ -358,9 +362,10 @@ fun InstallmentsScreen(
                                         DropdownMenu(
                                             expanded = isMonthDropdownOpen,
                                             onDismissRequest = { isMonthDropdownOpen = false },
-                                            modifier = Modifier
-                                                .background(MaterialTheme.colorScheme.surface)
-                                                .heightIn(max = 380.dp)
+                                            shape = RoundedCornerShape(20.dp),
+                                            containerColor = if (Glass.active) Glass.colors.menu else MaterialTheme.colorScheme.surface,
+                                            border = if (Glass.active) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else null,
+                                            modifier = Modifier.heightIn(max = 380.dp)
                                         ) {
                                             // انتخابگر سال در بالای منو برای جابجایی بین سال‌ها
                                             Row(
@@ -472,12 +477,12 @@ fun InstallmentsScreen(
                                                                 if (countInM > 0) {
                                                                     Surface(
                                                                         shape = RoundedCornerShape(4.dp),
-                                                                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.surfaceVariant
+                                                                        color = if (isSelected) accentColor else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant
                                                                     ) {
                                                                         Text(
                                                                             text = stringResource(R.string.inst_month_chip_count, PersianNumberFormatter.formatDigits(countInM)),
                                                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                            color = if (isSelected) Color.White else dodotaMutedTextColor(),
                                                                             fontWeight = FontWeight.Bold,
                                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                                         )
@@ -529,7 +534,7 @@ fun InstallmentsScreen(
                                     Icon(
                                         imageVector = if (selectedMonthPaidAmount > 0) Icons.Default.CheckCircle else Icons.Default.HourglassEmpty,
                                         contentDescription = null,
-                                        tint = if (selectedMonthPaidAmount > 0) IncomeGreen else MaterialTheme.colorScheme.outline,
+                                        tint = if (selectedMonthPaidAmount > 0) IncomeGreen else dodotaMutedTextColor(),
                                         modifier = Modifier.size(15.dp)
                                     )
                                     AnimatedContent(
@@ -544,7 +549,7 @@ fun InstallmentsScreen(
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (paidAmt > 0) IncomeGreen else MaterialTheme.colorScheme.outline
+                                            color = if (paidAmt > 0) IncomeGreen else dodotaMutedTextColor()
                                         )
                                     }
                                     if (selectedMonthRemainingAmount > 0L) {
@@ -555,7 +560,7 @@ fun InstallmentsScreen(
                                             Text(
                                                 text = stringResource(R.string.inst_month_remaining_paren, PersianNumberFormatter.formatCurrency(remAmt, userPreferences.currency)),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = dodotaMutedTextColor()
                                             )
                                         }
                                     }
@@ -667,7 +672,7 @@ fun InstallmentsScreen(
                                     Text(
                                         text = stringResource(R.string.inst_overall_settled),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                             }
@@ -688,7 +693,9 @@ fun InstallmentsScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selectedMonthPaidAmount > 0) IncomeGreen.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                color = if (selectedMonthPaidAmount > 0) IncomeGreen.copy(alpha = 0.12f)
+                                else if (Glass.active) Glass.colors.fill2
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                                 border = BorderStroke(1.dp, if (selectedMonthPaidAmount > 0) IncomeGreen.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
                                 modifier = Modifier
                                     .weight(1f)
@@ -707,13 +714,13 @@ fun InstallmentsScreen(
                                         Icon(
                                             Icons.Default.CheckCircle,
                                             contentDescription = null,
-                                            tint = if (selectedMonthPaidAmount > 0) IncomeGreen else MaterialTheme.colorScheme.outline,
+                                            tint = if (selectedMonthPaidAmount > 0) IncomeGreen else dodotaMutedTextColor(),
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Text(
                                             text = if (isCurrentMonthSelected) stringResource(R.string.inst_paid_this_month) else stringResource(R.string.inst_paid_in_month, selectedMonthName),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (selectedMonthPaidAmount > 0) IncomeGreen else MaterialTheme.colorScheme.outline,
+                                            color = if (selectedMonthPaidAmount > 0) IncomeGreen else dodotaMutedTextColor(),
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -722,7 +729,7 @@ fun InstallmentsScreen(
                                         text = PersianNumberFormatter.formatCurrency(selectedMonthPaidAmount, userPreferences.currency),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (selectedMonthPaidAmount > 0) IncomeGreen else MaterialTheme.colorScheme.outline,
+                                        color = if (selectedMonthPaidAmount > 0) IncomeGreen else dodotaMutedTextColor(),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -784,12 +791,12 @@ fun InstallmentsScreen(
                             Text(
                                 text = stringResource(R.string.inst_total_paid_all, PersianNumberFormatter.formatCurrency(totalPaidSoFarAmount, userPreferences.currency)),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                color = dodotaMutedTextColor()
                             )
                             Text(
                                 text = stringResource(R.string.inst_total_rem_all, PersianNumberFormatter.formatCurrency(totalRemainingAmount, userPreferences.currency)),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                color = dodotaMutedTextColor()
                             )
                         }
                     }
@@ -798,94 +805,105 @@ fun InstallmentsScreen(
 
             // Top Tab Selector: اقساط جاری vs بایگانی
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                if (Glass.active) {
+                    DodotaSegmentedTabs(
+                        options = listOf(
+                            stringResource(R.string.inst_tab_active, PersianNumberFormatter.formatDigits(activePlans.size)),
+                            stringResource(R.string.inst_tab_archive, PersianNumberFormatter.formatDigits(archivedPlans.size))
+                        ),
+                        selectedIndex = selectedTab,
+                        onSelect = { selectedTab = it }
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        val activeTab0Bg by animateColorAsState(
-                            targetValue = if (selectedTab == 0) accentColor else Color.Transparent,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "tab0_bg"
-                        )
-                        val activeTab0Fg by animateColorAsState(
-                            targetValue = if (selectedTab == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "tab0_fg"
-                        )
-                        val activeTab1Bg by animateColorAsState(
-                            targetValue = if (selectedTab == 1) accentColor else Color.Transparent,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "tab1_bg"
-                        )
-                        val activeTab1Fg by animateColorAsState(
-                            targetValue = if (selectedTab == 1) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "tab1_fg"
-                        )
-
-                        // Tab 0: Active Installments
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = activeTab0Bg,
-                            contentColor = activeTab0Fg,
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { selectedTab = 0 }
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 10.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
+                            val activeTab0Bg by animateColorAsState(
+                                targetValue = if (selectedTab == 0) accentColor else Color.Transparent,
+                                animationSpec = tween(durationMillis = 200),
+                                label = "tab0_bg"
+                            )
+                            val activeTab0Fg by animateColorAsState(
+                                targetValue = if (selectedTab == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(durationMillis = 200),
+                                label = "tab0_fg"
+                            )
+                            val activeTab1Bg by animateColorAsState(
+                                targetValue = if (selectedTab == 1) accentColor else Color.Transparent,
+                                animationSpec = tween(durationMillis = 200),
+                                label = "tab1_bg"
+                            )
+                            val activeTab1Fg by animateColorAsState(
+                                targetValue = if (selectedTab == 1) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(durationMillis = 200),
+                                label = "tab1_fg"
+                            )
+
+                            // Tab 0: Active Installments
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = activeTab0Bg,
+                                contentColor = activeTab0Fg,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { selectedTab = 0 }
                             ) {
-                                Icon(
-                                    Icons.Default.ReceiptLong,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.inst_tab_active, PersianNumberFormatter.formatDigits(activePlans.size)),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selectedTab == 0) FontWeight.ExtraBold else FontWeight.Medium
-                                )
+                                Row(
+                                    modifier = Modifier.padding(vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.ReceiptLong,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.inst_tab_active, PersianNumberFormatter.formatDigits(activePlans.size)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selectedTab == 0) FontWeight.ExtraBold else FontWeight.Medium
+                                    )
+                                }
                             }
-                        }
 
-                        // Tab 1: Archive (Completed Installments)
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = activeTab1Bg,
-                            contentColor = activeTab1Fg,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { selectedTab = 1 }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 10.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
+                            // Tab 1: Archive (Completed Installments)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = activeTab1Bg,
+                                contentColor = activeTab1Fg,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { selectedTab = 1 }
                             ) {
-                                Icon(
-                                    Icons.Default.Archive,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.inst_tab_archive, PersianNumberFormatter.formatDigits(archivedPlans.size)),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selectedTab == 1) FontWeight.ExtraBold else FontWeight.Medium
-                                )
+                                Row(
+                                    modifier = Modifier.padding(vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Archive,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.inst_tab_archive, PersianNumberFormatter.formatDigits(archivedPlans.size)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selectedTab == 1) FontWeight.ExtraBold else FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }
@@ -895,95 +913,106 @@ fun InstallmentsScreen(
             // Two-state switch for "اقساط جاری": 0 = اقساط پرداخت‌نشده این ماه | 1 = همه وام‌ها و طرح‌ها
             if (selectedTab == 0) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    val selectedMonthUnpaidCount = selectedMonthUnpaidInstallments.size + fallbackPlansForSelectedMonth.size
+                    if (Glass.active) {
+                        DodotaSegmentedTabs(
+                            options = listOf(
+                                stringResource(R.string.inst_sub_unpaid, PersianNumberFormatter.formatDigits(selectedMonthUnpaidCount)),
+                                stringResource(R.string.inst_sub_all, PersianNumberFormatter.formatDigits(selectedMonthTotalCount))
+                            ),
+                            selectedIndex = currentInstallmentsSubMode,
+                            onSelect = { currentInstallmentsSubMode = it }
+                        )
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            val sub0Bg by animateColorAsState(
-                                targetValue = if (currentInstallmentsSubMode == 0) accentColor else Color.Transparent,
-                                animationSpec = tween(durationMillis = 200),
-                                label = "sub0_bg"
-                            )
-                            val sub0Fg by animateColorAsState(
-                                targetValue = if (currentInstallmentsSubMode == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                animationSpec = tween(durationMillis = 200),
-                                label = "sub0_fg"
-                            )
-                            val sub1Bg by animateColorAsState(
-                                targetValue = if (currentInstallmentsSubMode == 1) accentColor else Color.Transparent,
-                                animationSpec = tween(durationMillis = 200),
-                                label = "sub1_bg"
-                            )
-                            val sub1Fg by animateColorAsState(
-                                targetValue = if (currentInstallmentsSubMode == 1) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                animationSpec = tween(durationMillis = 200),
-                                label = "sub1_fg"
-                            )
-
-                            // Sub-mode 0: Unpaid of selected month
-                            val selectedMonthUnpaidCount = selectedMonthUnpaidInstallments.size + fallbackPlansForSelectedMonth.size
-                            Surface(
-                                shape = RoundedCornerShape(11.dp),
-                                color = sub0Bg,
-                                contentColor = sub0Fg,
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .clickable { currentInstallmentsSubMode = 0 }
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
+                                val sub0Bg by animateColorAsState(
+                                    targetValue = if (currentInstallmentsSubMode == 0) accentColor else Color.Transparent,
+                                    animationSpec = tween(durationMillis = 200),
+                                    label = "sub0_bg"
+                                )
+                                val sub0Fg by animateColorAsState(
+                                    targetValue = if (currentInstallmentsSubMode == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = tween(durationMillis = 200),
+                                    label = "sub0_fg"
+                                )
+                                val sub1Bg by animateColorAsState(
+                                    targetValue = if (currentInstallmentsSubMode == 1) accentColor else Color.Transparent,
+                                    animationSpec = tween(durationMillis = 200),
+                                    label = "sub1_bg"
+                                )
+                                val sub1Fg by animateColorAsState(
+                                    targetValue = if (currentInstallmentsSubMode == 1) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = tween(durationMillis = 200),
+                                    label = "sub1_fg"
+                                )
+
+                                // Sub-mode 0: Unpaid of selected month
+                                Surface(
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = sub0Bg,
+                                    contentColor = sub0Fg,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .clickable { currentInstallmentsSubMode = 0 }
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.EventBusy,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(R.string.inst_sub_unpaid, PersianNumberFormatter.formatDigits(selectedMonthUnpaidCount)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (currentInstallmentsSubMode == 0) FontWeight.ExtraBold else FontWeight.Medium
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.EventBusy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.inst_sub_unpaid, PersianNumberFormatter.formatDigits(selectedMonthUnpaidCount)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (currentInstallmentsSubMode == 0) FontWeight.ExtraBold else FontWeight.Medium
+                                        )
+                                    }
                                 }
-                            }
 
-                            // Sub-mode 1: Installments of the selected month at the top
-                            Surface(
-                                shape = RoundedCornerShape(11.dp),
-                                color = sub1Bg,
-                                contentColor = sub1Fg,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .clickable { currentInstallmentsSubMode = 1 }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
+                                // Sub-mode 1: Installments of the selected month at the top
+                                Surface(
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = sub1Bg,
+                                    contentColor = sub1Fg,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .clickable { currentInstallmentsSubMode = 1 }
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.FormatListBulleted,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(R.string.inst_sub_all, PersianNumberFormatter.formatDigits(selectedMonthTotalCount)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (currentInstallmentsSubMode == 1) FontWeight.ExtraBold else FontWeight.Medium
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.FormatListBulleted,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.inst_sub_all, PersianNumberFormatter.formatDigits(selectedMonthTotalCount)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (currentInstallmentsSubMode == 1) FontWeight.ExtraBold else FontWeight.Medium
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1078,7 +1107,7 @@ fun InstallmentsScreen(
                                                 Text(
                                                     text = stringResource(R.string.inst_installment_no_of, PersianNumberFormatter.formatDigits(inst.installmentIndex), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    color = dodotaMutedTextColor(),
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
@@ -1135,7 +1164,7 @@ fun InstallmentsScreen(
                                                 Text(
                                                     text = stringResource(R.string.inst_amount_label),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.outline
+                                                    color = dodotaMutedTextColor()
                                                 )
                                                 Text(
                                                     text = PersianNumberFormatter.formatCurrency(inst.amount, userPreferences.currency),
@@ -1204,7 +1233,7 @@ fun InstallmentsScreen(
                                     text = stringResource(R.string.inst_month_due_section, selectedMonthName, PersianNumberFormatter.formatDigits(selectedYear)),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = dodotaMutedTextColor(),
                                     modifier = Modifier.padding(top = 4.dp)
                                 )
                             }
@@ -1246,7 +1275,7 @@ fun InstallmentsScreen(
                                                 Text(
                                                     text = stringResource(R.string.inst_installment_no_of, PersianNumberFormatter.formatDigits(inst.installmentIndex), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    color = dodotaMutedTextColor(),
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
@@ -1304,7 +1333,7 @@ fun InstallmentsScreen(
                                                 Text(
                                                     text = stringResource(R.string.inst_amount_label),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.outline
+                                                    color = dodotaMutedTextColor()
                                                 )
                                                 Text(
                                                     text = PersianNumberFormatter.formatCurrency(inst.amount, userPreferences.currency),
@@ -1393,7 +1422,7 @@ fun InstallmentsScreen(
                                         Text(
                                             text = stringResource(R.string.inst_due_day_month, PersianNumberFormatter.formatDigits(plan.dueDayOfMonth), selectedMonthName),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
@@ -1406,7 +1435,7 @@ fun InstallmentsScreen(
                                         Text(
                                             text = stringResource(R.string.inst_index_of, PersianNumberFormatter.formatDigits(plan.paidInstallments), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                 }
@@ -1443,7 +1472,7 @@ fun InstallmentsScreen(
                                 text = stringResource(R.string.inst_month_header_summary, PersianNumberFormatter.formatDigits(selectedMonthPaidInstallments.size), PersianNumberFormatter.formatDigits(selectedMonthUnpaidInstallments.size)),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                         }
                     }
@@ -1485,14 +1514,14 @@ fun InstallmentsScreen(
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 textDecoration = if (inst.isPaid) TextDecoration.LineThrough else TextDecoration.None,
-                                                color = if (inst.isPaid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                                color = if (inst.isPaid) dodotaMutedTextColor() else MaterialTheme.colorScheme.onSurface
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = stringResource(R.string.inst_installment_no_of, PersianNumberFormatter.formatDigits(inst.installmentIndex), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)) +
                                                     if (plan.creditorOrCompany.isNotBlank()) " • ${plan.creditorOrCompany}" else "",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = dodotaMutedTextColor(),
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -1562,7 +1591,7 @@ fun InstallmentsScreen(
                                             Text(
                                                 text = stringResource(R.string.inst_amount_label),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.outline
+                                                color = dodotaMutedTextColor()
                                             )
                                             Text(
                                                 text = PersianNumberFormatter.formatCurrency(inst.amount, userPreferences.currency),
@@ -1686,7 +1715,7 @@ fun InstallmentsScreen(
                                         Text(
                                             text = stringResource(R.string.inst_due_day_month, PersianNumberFormatter.formatDigits(plan.dueDayOfMonth), selectedMonthName),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
@@ -1699,7 +1728,7 @@ fun InstallmentsScreen(
                                         Text(
                                             text = stringResource(R.string.inst_index_of, PersianNumberFormatter.formatDigits(plan.paidInstallments), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                 }
@@ -1851,7 +1880,7 @@ fun InstallmentsScreen(
                                     Text(
                                         text = stringResource(R.string.inst_date_range, PersianDateHelper.formatToPersianDate(plan.startDateMillis), PersianDateHelper.formatToPersianDate(endDateMillis)),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = dodotaMutedTextColor(),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -2048,7 +2077,7 @@ fun InstallmentsScreen(
                                     text = stringResource(R.string.inst_per_installment, PersianNumberFormatter.formatCurrency(plan.installmentAmount, userPreferences.currency)),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = dodotaMutedTextColor()
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
@@ -2250,7 +2279,7 @@ fun InstallmentsScreen(
     }
 
     planToDelete?.let { plan ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { planToDelete = null },
             title = { Text(stringResource(R.string.inst_delete_title)) },
             text = { Text(stringResource(R.string.inst_delete_confirm, plan.title)) },
@@ -2509,7 +2538,7 @@ fun AddInstallmentDialog(
                         text = stringResource(R.string.inst_summary_rem, PersianNumberFormatter.formatDigits(parsedCount - parsedPaid, currency)),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
@@ -2749,7 +2778,7 @@ fun EditInstallmentPlanDialog(
                         text = stringResource(R.string.inst_summary_rem, PersianNumberFormatter.formatDigits(remainingCount, currency)),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (remainingCount == 0) IncomeGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (remainingCount == 0) IncomeGreen else dodotaMutedTextColor()
                     )
                 }
             }
@@ -2807,7 +2836,7 @@ private fun InstallmentAccountAndNotesSection(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -2831,20 +2860,27 @@ private fun InstallmentAccountAndNotesSection(
                     Text(
                         text = stringResource(R.string.inst_auto_expense_desc),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
-                Switch(
-                    checked = autoCreateExpense,
-                    onCheckedChange = onAutoCreateExpenseChange
-                )
+                if (Glass.active) {
+                    GlassSwitch(
+                        checked = autoCreateExpense,
+                        onCheckedChange = onAutoCreateExpenseChange
+                    )
+                } else {
+                    Switch(
+                        checked = autoCreateExpense,
+                        onCheckedChange = onAutoCreateExpenseChange
+                    )
+                }
             }
 
             if (autoCreateExpense && activeAccounts.isNotEmpty()) {
                 Text(
                     text = stringResource(R.string.inst_default_pay_account),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = dodotaMutedTextColor(),
                     fontWeight = FontWeight.Bold
                 )
                 Row(
@@ -2855,17 +2891,25 @@ private fun InstallmentAccountAndNotesSection(
                 ) {
                     activeAccounts.forEach { acc ->
                         val isSel = selectedAccountId == acc.id
-                        FilterChip(
-                            selected = isSel,
-                            onClick = { onAccountSelected(acc.id) },
-                            label = {
-                                Text(
-                                    text = acc.name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
-                                )
-                            }
-                        )
+                        if (Glass.active) {
+                            GlassChip(
+                                label = acc.name,
+                                selected = isSel,
+                                onClick = { onAccountSelected(acc.id) }
+                            )
+                        } else {
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { onAccountSelected(acc.id) },
+                                label = {
+                                    Text(
+                                        text = acc.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }

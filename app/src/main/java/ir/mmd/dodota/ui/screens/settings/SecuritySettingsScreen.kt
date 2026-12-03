@@ -24,9 +24,13 @@ import androidx.compose.ui.unit.dp
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.FeatureToggleCard
+import ir.mmd.dodota.ui.components.GlassCard
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
@@ -108,10 +112,9 @@ fun SecuritySettingsScreen(
                 }
 
                 item {
-                    Card(
+                    GlassCard(
                         shape = RoundedCornerShape(18.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        elevation = 4.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -124,7 +127,7 @@ fun SecuritySettingsScreen(
                             Text(
                                 text = stringResource(R.string.sec_manage_desc),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Row(
@@ -172,7 +175,7 @@ fun SecuritySettingsScreen(
         var confirmPinInput by remember { mutableStateOf("") }
         var isSaving by remember { mutableStateOf(false) }
 
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { if (!isSaving) showSetPinDialog = false },
             title = {
                 Text(
@@ -253,7 +256,7 @@ fun SecuritySettingsScreen(
     }
 
     if (generatedRecoveryCode != null) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { generatedRecoveryCode = null },
             title = { Text(stringResource(R.string.sec_recovery_dialog_title)) },
             text = {
@@ -265,14 +268,14 @@ fun SecuritySettingsScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = generatedRecoveryCode!!,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (Glass.active) Glass.colors.tint else MaterialTheme.colorScheme.onPrimaryContainer,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(16.dp)
                         )

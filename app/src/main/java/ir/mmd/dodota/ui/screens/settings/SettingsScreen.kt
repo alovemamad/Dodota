@@ -52,13 +52,16 @@ import ir.mmd.dodota.data.model.AppThemeMode
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.components.BatteryOptimizationGuideDialog
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.UpdateDialog
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.DodotaDesignPicker
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassAppearanceSection
 import ir.mmd.dodota.ui.glass.GlassBadge
+import ir.mmd.dodota.ui.glass.GlassChip
 import ir.mmd.dodota.ui.glass.GlassGroup
 import ir.mmd.dodota.ui.glass.GlassLargeTitle
 import ir.mmd.dodota.ui.glass.GlassLookSection
@@ -770,7 +773,7 @@ fun SettingsScreen(
     }
 
     if (showCurrencyDialog) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showCurrencyDialog = false },
             title = { Text(stringResource(R.string.settings_currency_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -781,7 +784,7 @@ fun SettingsScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -836,7 +839,7 @@ fun SettingsScreen(
     }
 
     if (showThemeModeDialog) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showThemeModeDialog = false },
             title = { Text(stringResource(R.string.settings_theme_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -864,7 +867,7 @@ fun SettingsScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = if (isSelected) BorderStroke(1.5.dp, accentBorderColor) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -894,7 +897,7 @@ fun SettingsScreen(
                                         Text(
                                             text = sub,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                 }
@@ -922,7 +925,7 @@ fun SettingsScreen(
 
     if (showSnoozeDurationDialog) {
         val snoozeOptions = listOf(5, 10, 15, 30)
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showSnoozeDurationDialog = false },
             title = { Text(stringResource(R.string.settings_snooze_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -932,7 +935,7 @@ fun SettingsScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -981,7 +984,7 @@ fun SettingsScreen(
 
     if (showRingDurationDialog) {
         val durationOptions = listOf(30, 60, 120)
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showRingDurationDialog = false },
             title = { Text(stringResource(R.string.settings_ring_duration_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -991,7 +994,7 @@ fun SettingsScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1059,18 +1062,27 @@ private fun TypographyCustomizationDialog(
     val currentFont = activeFont
     val previewFontFamily = getDodotaFontFamily(currentFont)
 
+    ir.mmd.dodota.ui.glass.RegisterModalBlur()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (Glass.active) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.Center
+        ) {
         GlassCard(
             shape = RoundedCornerShape(28.dp),
             elevation = 10.dp,
             isHighlighted = true,
+            isPopup = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .navigationBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -1107,7 +1119,7 @@ private fun TypographyCustomizationDialog(
                             Text(
                                 text = stringResource(R.string.settings_font_dialog_sub),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                         }
                     }
@@ -1121,7 +1133,7 @@ private fun TypographyCustomizationDialog(
                 // Live Preview Card
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    color = if (Glass.active) Glass.colors.solidCell.copy(alpha = 0.9f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1190,7 +1202,7 @@ private fun TypographyCustomizationDialog(
                                     ),
                                     fontFamily = previewFontFamily,
                                     fontSize = (12f * currentScale).sp,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                             Text(
@@ -1217,8 +1229,8 @@ private fun TypographyCustomizationDialog(
                     // 1. Font Size Section
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
@@ -1314,51 +1326,62 @@ private fun TypographyCustomizationDialog(
                              ) {
                                  AppFontSizePreset.entries.forEach { preset ->
                                      val isPresetSelected = kotlin.math.abs(activeScale - preset.scale) < 0.03f
-                                     FilterChip(
-                                         selected = isPresetSelected,
-                                         onClick = {
-                                             activeScale = preset.scale
-                                             onChangeFontScale(preset.scale)
-                                         },
-                                        label = {
-                                            Text(
-                                                text = stringResource(preset.titleRes),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (isPresetSelected) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
+                                     if (Glass.active) {
+                                         GlassChip(
+                                             label = stringResource(preset.titleRes),
+                                             selected = isPresetSelected,
+                                             onClick = {
+                                                 activeScale = preset.scale
+                                                 onChangeFontScale(preset.scale)
+                                             }
+                                         )
+                                     } else {
+                                         FilterChip(
+                                             selected = isPresetSelected,
+                                             onClick = {
+                                                 activeScale = preset.scale
+                                                 onChangeFontScale(preset.scale)
+                                             },
+                                             label = {
+                                                 Text(
+                                                     text = stringResource(preset.titleRes),
+                                                     style = MaterialTheme.typography.labelSmall,
+                                                     fontWeight = if (isPresetSelected) FontWeight.Bold else FontWeight.Normal
+                                                 )
+                                             }
+                                         )
+                                     }
+                                 }
+                             }
+                         }
+                     }
 
-                    // 2. Font Family List Section
-                    Text(
-                        text = PersianNumberFormatter.formatDigits(
-                            stringResource(
-                                R.string.settings_font_list_header,
-                                PersianNumberFormatter.formatDigits(AppFontFamilyOption.entries.size, userPreferences.currency)
-                            ),
-                            userPreferences.currency
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                     // 2. Font Family List Section
+                     Text(
+                         text = PersianNumberFormatter.formatDigits(
+                             stringResource(
+                                 R.string.settings_font_list_header,
+                                 PersianNumberFormatter.formatDigits(AppFontFamilyOption.entries.size, userPreferences.currency)
+                             ),
+                             userPreferences.currency
+                         ),
+                         style = MaterialTheme.typography.bodyMedium,
+                         fontWeight = FontWeight.ExtraBold,
+                         color = MaterialTheme.colorScheme.primary
+                     )
 
-                    AppFontFamilyOption.entries.forEach { fontOption ->
-                        val isSelected = currentFont == fontOption
-                        val optionFontFamily = getDodotaFontFamily(fontOption)
+                     AppFontFamilyOption.entries.forEach { fontOption ->
+                         val isSelected = currentFont == fontOption
+                         val optionFontFamily = getDodotaFontFamily(fontOption)
 
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
+                         Surface(
+                             shape = RoundedCornerShape(16.dp),
+                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                             else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                             border = BorderStroke(
+                                 width = if (isSelected) 1.5.dp else 1.dp,
+                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
@@ -1425,7 +1448,7 @@ private fun TypographyCustomizationDialog(
                                         text = stringResource(fontOption.subtitleRes),
                                         fontFamily = optionFontFamily,
                                         fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
@@ -1464,6 +1487,7 @@ private fun TypographyCustomizationDialog(
                     Text(stringResource(R.string.settings_font_apply_btn), fontWeight = FontWeight.Bold)
                 }
             }
+        }
         }
     }
 }
@@ -1653,7 +1677,7 @@ fun SettingsItemCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = dodotaMutedTextColor()
                 )
             }
             Surface(
@@ -1730,16 +1754,24 @@ fun SettingsSwitchCard(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.testTag(if (testTag != null) "${testTag}_switch" else "settings_switch")
-            )
+            if (Glass.active) {
+                ir.mmd.dodota.ui.glass.GlassSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    modifier = Modifier.testTag(if (testTag != null) "${testTag}_switch" else "settings_switch")
+                )
+            } else {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    modifier = Modifier.testTag(if (testTag != null) "${testTag}_switch" else "settings_switch")
+                )
+            }
         }
     }
 }

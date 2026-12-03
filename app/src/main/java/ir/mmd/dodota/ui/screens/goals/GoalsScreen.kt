@@ -48,6 +48,9 @@ import ir.mmd.dodota.data.model.FinancialGoalEntity
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassSwitch
+import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -98,13 +101,10 @@ fun GoalsScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            DodotaExtendedFloatingAddButton(
                 onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.goals_add_cd), fontWeight = FontWeight.Bold) }
+                text = stringResource(R.string.goals_add_cd),
+                icon = Icons.Default.Add
             )
         }
     ) { paddingValues ->
@@ -216,7 +216,7 @@ fun GoalsScreen(
                                         Text(
                                             text = goal.note,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline,
+                                            color = dodotaMutedTextColor(),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -292,8 +292,8 @@ fun GoalsScreen(
 
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                                    border = BorderStroke(1.dp, if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Column(modifier = Modifier.padding(10.dp)) {
@@ -308,7 +308,7 @@ fun GoalsScreen(
                                             Text(
                                                 text = stringResource(R.string.goals_remaining_header),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.outline,
+                                                color = dodotaMutedTextColor(),
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -349,7 +349,7 @@ fun GoalsScreen(
                                             PersianNumberFormatter.formatCurrency(goal.targetAmount, userPreferences.currency)
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
@@ -360,7 +360,7 @@ fun GoalsScreen(
                                         .height(8.dp)
                                         .clip(RoundedCornerShape(4.dp)),
                                     color = accentColor,
-                                    trackColor = MaterialTheme.colorScheme.surface
+                                    trackColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface
                                 )
                             }
 
@@ -473,7 +473,7 @@ fun GoalsScreen(
     }
 
     goalToDelete?.let { goal ->
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { goalToDelete = null },
             title = { Text(stringResource(R.string.goals_delete_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.goals_delete_confirm, goal.title)) },
@@ -628,7 +628,7 @@ private fun SavingsGoalsOutlookHeroCard(
                             PersianNumberFormatter.formatDigits(goalsCount, currency)
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
@@ -641,14 +641,14 @@ private fun SavingsGoalsOutlookHeroCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
                             text = stringResource(R.string.goals_hero_total_target),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = dodotaMutedTextColor()
                         )
                         Text(
                             text = PersianNumberFormatter.formatCurrency(totalTarget, currency),
@@ -659,14 +659,14 @@ private fun SavingsGoalsOutlookHeroCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
                             text = stringResource(R.string.goals_hero_total_remaining),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = dodotaMutedTextColor()
                         )
                         Text(
                             text = PersianNumberFormatter.formatCurrency(totalRemaining, currency),
@@ -891,21 +891,32 @@ fun GoalDepositDialog(
 
     val activeColor = if (isDeposit) IncomeGreen else ExpenseRed
 
+    RegisterModalBlur()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        GlassCard(
-            shape = RoundedCornerShape(28.dp),
-            elevation = 10.dp,
-            isHighlighted = true,
-            borderColor = activeColor.copy(alpha = 0.65f),
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .imePadding()
+                .fillMaxSize()
+                .background(if (Glass.active) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            contentAlignment = Alignment.Center
         ) {
+            GlassCard(
+                shape = RoundedCornerShape(28.dp),
+                elevation = 10.dp,
+                isHighlighted = true,
+                isPopup = true,
+                borderColor = activeColor.copy(alpha = 0.65f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp)
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -949,7 +960,7 @@ fun GoalDepositDialog(
                             Text(
                                 text = goal.title,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = dodotaMutedTextColor(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -965,8 +976,8 @@ fun GoalDepositDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                        .background(if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                        .border(1.dp, if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -1059,7 +1070,7 @@ fun GoalDepositDialog(
                                     else R.string.goals_preview_now
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
@@ -1108,7 +1119,7 @@ fun GoalDepositDialog(
                     Text(
                         text = stringResource(R.string.goals_quick_amount_label),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = dodotaMutedTextColor(),
                         fontWeight = FontWeight.Bold
                     )
                     LazyRow(
@@ -1203,8 +1214,8 @@ fun GoalDepositDialog(
                 if (activeAccounts.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -1236,14 +1247,21 @@ fun GoalDepositDialog(
                                                 else R.string.goals_sync_disabled_sub
                                             ),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                 }
-                                Switch(
-                                    checked = linkToAccount,
-                                    onCheckedChange = { linkToAccount = it }
-                                )
+                                if (Glass.active) {
+                                    GlassSwitch(
+                                        checked = linkToAccount,
+                                        onCheckedChange = { linkToAccount = it }
+                                    )
+                                } else {
+                                    Switch(
+                                        checked = linkToAccount,
+                                        onCheckedChange = { linkToAccount = it }
+                                    )
+                                }
                             }
 
                             AnimatedVisibility(visible = linkToAccount) {
@@ -1324,6 +1342,7 @@ fun GoalDepositDialog(
                     }
                 }
             }
+        }
         }
     }
 }

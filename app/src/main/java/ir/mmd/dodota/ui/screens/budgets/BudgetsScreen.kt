@@ -26,6 +26,7 @@ import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
@@ -81,14 +82,10 @@ fun BudgetsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.budgets_add_cd))
-            }
+                contentDescription = stringResource(R.string.budgets_add_cd)
+            )
         }
     ) { paddingValues ->
         LazyColumn(
@@ -155,7 +152,7 @@ fun BudgetsScreen(
                                                 PersianNumberFormatter.formatDigits(budget.warningThresholdPercent)
                                             ),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = dodotaMutedTextColor()
                                         )
                                     }
                                 }
@@ -224,7 +221,7 @@ fun BudgetsScreen(
                                     isWarning -> WarningAmber
                                     else -> IncomeGreen
                                 },
-                                trackColor = MaterialTheme.colorScheme.surface
+                                trackColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface
                             )
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -311,7 +308,7 @@ fun BudgetsScreen(
 
     budgetToDelete?.let { budget ->
         val cat = categoryMap[budget.categoryId]
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { budgetToDelete = null },
             title = { Text(stringResource(R.string.budgets_delete_title)) },
             text = {
@@ -424,7 +421,8 @@ fun AddBudgetDialog(
                 val isSelected = cat.id == selectedCatId
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                    else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {

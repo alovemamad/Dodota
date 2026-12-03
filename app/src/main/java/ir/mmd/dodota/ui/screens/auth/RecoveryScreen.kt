@@ -21,6 +21,7 @@ import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.util.SecurityHelper
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +86,7 @@ fun RecoveryScreen(
                     Text(
                         text = stringResource(R.string.recovery_card_desc),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = dodotaMutedTextColor(),
                         textAlign = TextAlign.Center
                     )
 

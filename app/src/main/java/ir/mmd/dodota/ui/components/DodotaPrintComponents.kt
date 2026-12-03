@@ -33,6 +33,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
+import ir.mmd.dodota.ui.glass.GlassCircleButton
+import ir.mmd.dodota.ui.glass.LocalGlassBackdrop
+import ir.mmd.dodota.ui.glass.LocalGlassTilt
+import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
 
@@ -73,6 +79,18 @@ fun DodotaPrintIconButton(
     tint: Color = MaterialTheme.colorScheme.primary,
     testTag: String = "print_icon_button"
 ) {
+    if (Glass.active) {
+        GlassCircleButton(
+            icon = Icons.Outlined.Print,
+            label = stringResource(R.string.print_icon_cd),
+            onClick = onClick,
+            tint = Glass.colors.label,
+            backdrop = LocalGlassBackdrop.current,
+            tilt = LocalGlassTilt.current,
+            modifier = modifier.testTag(testTag)
+        )
+        return
+    }
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
@@ -230,19 +248,39 @@ fun DodotaPrintDialog(
         )
     }
 
+    val isGlass = Glass.active
+    RegisterModalBlur()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (isGlass) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.Center
+        ) {
         GlassCard(
             shape = RoundedCornerShape(26.dp),
             elevation = 10.dp,
             isHighlighted = true,
+            isPopup = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
-                .padding(horizontal = 16.dp, vertical = 20.dp)
-                .navigationBarsPadding()
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -287,7 +325,7 @@ fun DodotaPrintDialog(
                             Text(
                                 text = stringResource(R.string.print_dialog_subtitle),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                         }
                     }
@@ -300,8 +338,8 @@ fun DodotaPrintDialog(
                 if (supportsDateRange) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
+                        color = if (isGlass) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, if (isGlass) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -334,17 +372,25 @@ fun DodotaPrintDialog(
                             ) {
                                 PrintDatePreset.entries.forEach { preset ->
                                     val isSelected = selectedPreset == preset
-                                    FilterChip(
-                                        selected = isSelected,
-                                        onClick = { selectedPreset = preset },
-                                        label = {
-                                            Text(
-                                                text = stringResource(preset.titleRes),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                        }
-                                    )
+                                    if (isGlass) {
+                                        GlassChip(
+                                            label = stringResource(preset.titleRes),
+                                            selected = isSelected,
+                                            onClick = { selectedPreset = preset }
+                                        )
+                                    } else {
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = { selectedPreset = preset },
+                                            label = {
+                                                Text(
+                                                    text = stringResource(preset.titleRes),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
 
@@ -417,10 +463,12 @@ fun DodotaPrintDialog(
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                else if (isGlass) Glass.colors.fill2
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                                 border = BorderStroke(
                                     width = if (isChecked) 1.2.dp else 1.dp,
                                     color = if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
+                                    else if (isGlass) Glass.colors.separator
                                     else MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
                                 ),
                                 modifier = Modifier
@@ -450,7 +498,7 @@ fun DodotaPrintDialog(
                                             Text(
                                                 text = sec.subtitle,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.outline
+                                                color = dodotaMutedTextColor()
                                             )
                                         }
                                     }
@@ -458,6 +506,7 @@ fun DodotaPrintDialog(
                                         Surface(
                                             shape = CircleShape,
                                             color = if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                            else if (isGlass) Glass.colors.fill
                                             else MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Text(
@@ -467,7 +516,7 @@ fun DodotaPrintDialog(
                                                 ),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                                color = if (isChecked) MaterialTheme.colorScheme.primary else dodotaMutedTextColor(),
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
@@ -481,8 +530,8 @@ fun DodotaPrintDialog(
                 // 3. Layout & Frame toggles
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                    color = if (isGlass) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    border = BorderStroke(1.dp, if (isGlass) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -561,6 +610,7 @@ fun DodotaPrintDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -574,10 +624,11 @@ private fun DateSelectChipCard(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        color = if (Glass.active) Glass.colors.fill else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
         border = BorderStroke(
             1.dp,
             if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            else if (Glass.active) Glass.colors.separator
             else MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
         ),
         modifier = modifier
@@ -595,13 +646,13 @@ private fun DateSelectChipCard(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = dodotaMutedTextColor()
                 )
                 Text(
                     text = if (isActive) dateText else stringResource(R.string.common_select_date),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                    color = if (isActive) MaterialTheme.colorScheme.onSurface else dodotaMutedTextColor()
                 )
             }
             Icon(

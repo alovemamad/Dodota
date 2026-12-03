@@ -30,15 +30,21 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.CategoryIconView
+import ir.mmd.dodota.ui.components.DodotaAlertDialog
 import ir.mmd.dodota.ui.components.DodotaExpandableSelector
+import ir.mmd.dodota.ui.components.DodotaFloatingAddButton
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.DodotaTopBar
+import ir.mmd.dodota.ui.components.DodotaTopBarActionButton
 import ir.mmd.dodota.ui.components.EmptyStateCard
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.PrintDatePreset
 import ir.mmd.dodota.ui.components.PrintableSubSection
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.GlassChip
 import ir.mmd.dodota.ui.glass.LocalGlassSearch
 import ir.mmd.dodota.ui.glass.glassBottomExtraPadding
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
@@ -157,39 +163,26 @@ fun TransactionsScreen(
                         onClick = { showPrintDialog = true },
                         testTag = "transactions_print_button"
                     )
-                    BadgedBox(
-                        badge = {
-                            if (hasActiveFilterOrSort) {
-                                Badge(containerColor = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    ) {
-                        IconButton(
-                            onClick = { showSortAndFilterDialog = true },
-                            modifier = Modifier.testTag("sort_filter_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = stringResource(R.string.tx_sort_filter_cd),
-                                tint = if (hasActiveFilterOrSort) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    DodotaTopBarActionButton(
+                        icon = Icons.AutoMirrored.Filled.Sort,
+                        contentDescription = stringResource(R.string.tx_sort_filter_cd),
+                        onClick = { showSortAndFilterDialog = true },
+                        hasBadge = hasActiveFilterOrSort,
+                        tint = if (hasActiveFilterOrSort) MaterialTheme.colorScheme.primary else null,
+                        modifier = Modifier.testTag("sort_filter_button")
+                    )
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            DodotaFloatingAddButton(
                 onClick = { onNavigateToAdd(selectedTypeFilter ?: TransactionType.EXPENSE) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
+                contentDescription = stringResource(R.string.tx_add_cd),
                 modifier = Modifier
                     .padding(bottom = effectiveBottomInset)
                     .testTag("add_transaction_fab")
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.tx_add_cd))
-            }
+            )
         }
     ) { paddingValues ->
         Column(
@@ -279,31 +272,55 @@ fun TransactionsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 item {
-                    FilterChip(
-                        selected = selectedTypeFilter == null,
-                        onClick = { selectedTypeFilter = null },
-                        label = { Text(stringResource(R.string.tx_chip_all)) }
-                    )
+                    if (Glass.active) {
+                        GlassChip(
+                            label = stringResource(R.string.tx_chip_all),
+                            selected = selectedTypeFilter == null,
+                            onClick = { selectedTypeFilter = null }
+                        )
+                    } else {
+                        FilterChip(
+                            selected = selectedTypeFilter == null,
+                            onClick = { selectedTypeFilter = null },
+                            label = { Text(stringResource(R.string.tx_chip_all)) }
+                        )
+                    }
                 }
                 item {
-                    FilterChip(
-                        selected = selectedTypeFilter == TransactionType.EXPENSE,
-                        onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.EXPENSE) null else TransactionType.EXPENSE },
-                        label = { Text(stringResource(R.string.tx_chip_expenses)) },
-                        leadingIcon = {
-                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(ExpenseRed))
-                        }
-                    )
+                    if (Glass.active) {
+                        GlassChip(
+                            label = stringResource(R.string.tx_chip_expenses),
+                            selected = selectedTypeFilter == TransactionType.EXPENSE,
+                            onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.EXPENSE) null else TransactionType.EXPENSE }
+                        )
+                    } else {
+                        FilterChip(
+                            selected = selectedTypeFilter == TransactionType.EXPENSE,
+                            onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.EXPENSE) null else TransactionType.EXPENSE },
+                            label = { Text(stringResource(R.string.tx_chip_expenses)) },
+                            leadingIcon = {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(ExpenseRed))
+                            }
+                        )
+                    }
                 }
                 item {
-                    FilterChip(
-                        selected = selectedTypeFilter == TransactionType.INCOME,
-                        onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.INCOME) null else TransactionType.INCOME },
-                        label = { Text(stringResource(R.string.tx_chip_incomes)) },
-                        leadingIcon = {
-                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(IncomeGreen))
-                        }
-                    )
+                    if (Glass.active) {
+                        GlassChip(
+                            label = stringResource(R.string.tx_chip_incomes),
+                            selected = selectedTypeFilter == TransactionType.INCOME,
+                            onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.INCOME) null else TransactionType.INCOME }
+                        )
+                    } else {
+                        FilterChip(
+                            selected = selectedTypeFilter == TransactionType.INCOME,
+                            onClick = { selectedTypeFilter = if (selectedTypeFilter == TransactionType.INCOME) null else TransactionType.INCOME },
+                            label = { Text(stringResource(R.string.tx_chip_incomes)) },
+                            leadingIcon = {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(IncomeGreen))
+                            }
+                        )
+                    }
                 }
             }
 
@@ -403,7 +420,7 @@ fun TransactionsScreen(
                                     Text(
                                         text = subtitle,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = dodotaMutedTextColor()
                                     )
                                 }
 
@@ -451,7 +468,7 @@ fun TransactionsScreen(
     }
 
     if (showSortAndFilterDialog) {
-        AlertDialog(
+        DodotaAlertDialog(
             onDismissRequest = { showSortAndFilterDialog = false },
             title = { Text(stringResource(R.string.tx_filter_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -471,7 +488,7 @@ fun TransactionsScreen(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { sortOrder = order }
@@ -504,7 +521,8 @@ fun TransactionsScreen(
                     ) { closeSelector ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selectedAccountId == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            color = if (selectedAccountId == null) MaterialTheme.colorScheme.primaryContainer
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -517,7 +535,8 @@ fun TransactionsScreen(
                         accounts.forEach { acc ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selectedAccountId == acc.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                color = if (selectedAccountId == acc.id) MaterialTheme.colorScheme.primaryContainer
+                                else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -545,7 +564,8 @@ fun TransactionsScreen(
                     ) { closeSelector ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selectedCategoryId == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            color = if (selectedCategoryId == null) MaterialTheme.colorScheme.primaryContainer
+                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -558,7 +578,8 @@ fun TransactionsScreen(
                         availableCategoriesForFilter.forEach { cat ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selectedCategoryId == cat.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                color = if (selectedCategoryId == cat.id) MaterialTheme.colorScheme.primaryContainer
+                                else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {

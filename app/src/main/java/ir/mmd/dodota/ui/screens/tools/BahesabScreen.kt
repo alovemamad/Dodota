@@ -31,10 +31,13 @@ import androidx.compose.ui.unit.dp
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.DodotaExpandableSection
+import ir.mmd.dodota.ui.components.DodotaSegmentedTabs
 import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.GraphicalFormDialog
 import ir.mmd.dodota.ui.components.PersianAmountInput
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
@@ -498,50 +501,61 @@ fun BahesabScreen(
         ) {
             // 1. Segmented Top Tabs: وام | سپرده (Matching Bahesab header tabs)
             item {
-                GlassCard(
-                    shape = RoundedCornerShape(22.dp),
-                    borderColor = primaryColor.copy(alpha = 0.45f)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                if (Glass.active) {
+                    DodotaSegmentedTabs(
+                        options = listOf(
+                            stringResource(BahesabMainTab.LOAN.titleRes),
+                            stringResource(BahesabMainTab.DEPOSIT.titleRes)
+                        ),
+                        selectedIndex = selectedTab.ordinal,
+                        onSelect = { selectedTab = BahesabMainTab.entries[it] }
+                    )
+                } else {
+                    GlassCard(
+                        shape = RoundedCornerShape(22.dp),
+                        borderColor = primaryColor.copy(alpha = 0.45f)
                     ) {
-                        BahesabMainTab.values().forEach { tab ->
-                            val isSelected = selectedTab == tab
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (isSelected) primaryColor else Color.Transparent,
-                                border = if (isSelected) null else BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { selectedTab = tab }
-                                    .testTag("bahesab_tab_${tab.name.lowercase()}")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BahesabMainTab.values().forEach { tab ->
+                                val isSelected = selectedTab == tab
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSelected) primaryColor else Color.Transparent,
+                                    border = if (isSelected) null else BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { selectedTab = tab }
+                                        .testTag("bahesab_tab_${tab.name.lowercase()}")
                                 ) {
-                                    val tabTitle = stringResource(tab.titleRes)
-                                    Icon(
-                                        imageVector = if (tab == BahesabMainTab.LOAN) Icons.Default.AccountBalance else Icons.Default.Savings,
-                                        contentDescription = tabTitle,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = tabTitle,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val tabTitle = stringResource(tab.titleRes)
+                                        Icon(
+                                            imageVector = if (tab == BahesabMainTab.LOAN) Icons.Default.AccountBalance else Icons.Default.Savings,
+                                            contentDescription = tabTitle,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = tabTitle,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -772,7 +786,7 @@ fun BahesabScreen(
                             Text(
                                 text = stringResource(R.string.bahesab_qarz_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = dodotaMutedTextColor(),
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -830,7 +844,7 @@ fun BahesabScreen(
                             Text(
                                 text = stringResource(R.string.bahesab_loan_guide_body),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = dodotaMutedTextColor(),
                                 lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
                             )
                             Text(
@@ -977,7 +991,7 @@ fun BahesabScreen(
                             Text(
                                 text = stringResource(R.string.bahesab_dep_guide_intro),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = dodotaMutedTextColor()
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
                             Text(
@@ -1075,7 +1089,7 @@ private fun BahesabPillSelectorField(
         )
         Surface(
             shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+            color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
             border = BorderStroke(1.2.dp, primaryColor.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1145,7 +1159,7 @@ private fun BahesabAmountField(
                 Text(
                     text = PersianNumberFormatter.formatDigits(placeholder, isEnglishDigits),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                    color = dodotaMutedTextColor().copy(alpha = 0.72f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1160,8 +1174,8 @@ private fun BahesabAmountField(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = primaryColor,
                 unfocusedBorderColor = primaryColor.copy(alpha = 0.38f),
-                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.4f)
+                focusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                unfocusedContainerColor = if (Glass.active) Glass.colors.fill else MaterialTheme.colorScheme.surface.copy(alpha = 0.4f)
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -1203,7 +1217,7 @@ private fun BahesabNumericField(
                 Text(
                     text = PersianNumberFormatter.formatDigits(placeholder, isEnglishDigits),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                    color = dodotaMutedTextColor().copy(alpha = 0.72f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1220,8 +1234,8 @@ private fun BahesabNumericField(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = primaryColor,
                 unfocusedBorderColor = primaryColor.copy(alpha = 0.38f),
-                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.4f)
+                focusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                unfocusedContainerColor = if (Glass.active) Glass.colors.fill else MaterialTheme.colorScheme.surface.copy(alpha = 0.4f)
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -1324,6 +1338,8 @@ private fun BahesabResultsCard(
                     shape = RoundedCornerShape(16.dp),
                     color = if (item.isHighlighted) {
                         primaryColor.copy(alpha = 0.14f)
+                    } else if (Glass.active) {
+                        Glass.colors.fill2
                     } else {
                         MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
                     },
@@ -1345,7 +1361,7 @@ private fun BahesabResultsCard(
                             text = item.label,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (item.isHighlighted) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = dodotaMutedTextColor()
                         )
                         Text(
                             text = item.value,
@@ -1420,6 +1436,8 @@ private fun <T> BahesabRadioPickerDialog(
                     shape = RoundedCornerShape(16.dp),
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    } else if (Glass.active) {
+                        Glass.colors.fill2
                     } else {
                         MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
                     },

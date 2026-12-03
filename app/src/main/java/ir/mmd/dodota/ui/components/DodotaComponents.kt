@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -71,9 +72,18 @@ import ir.mmd.dodota.data.model.TransactionType
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassCircleButton
 import ir.mmd.dodota.ui.glass.GlassIcons
+import ir.mmd.dodota.ui.glass.GlassLargeTitle
+import ir.mmd.dodota.ui.glass.GlassPageBar
+import ir.mmd.dodota.ui.glass.GlassSegmented
+import ir.mmd.dodota.ui.glass.GlassShapes
+import ir.mmd.dodota.ui.glass.GlassSwitch
 import ir.mmd.dodota.ui.glass.GlassType
 import ir.mmd.dodota.ui.glass.LocalGlassBackdrop
 import ir.mmd.dodota.ui.glass.LocalGlassTilt
+import ir.mmd.dodota.ui.glass.RegisterModalBlur
+import ir.mmd.dodota.ui.glass.glassChrome
+import ir.mmd.dodota.ui.glass.glassHighlight
+import ir.mmd.dodota.ui.glass.glassPopup
 import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.ui.theme.*
 import ir.mmd.dodota.util.AlarmHelper
@@ -84,6 +94,11 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+
+@Composable
+@ReadOnlyComposable
+fun dodotaMutedTextColor(): Color =
+    if (Glass.active) Glass.colors.label2 else MaterialTheme.colorScheme.onSurfaceVariant
 
 private val parsedHexColorCache = ConcurrentHashMap<String, Color>()
 
@@ -111,53 +126,38 @@ fun DodotaTopBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     if (Glass.active) {
-        val c = Glass.colors
-        val backdrop = LocalGlassBackdrop.current
-        val tilt = LocalGlassTilt.current
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(top = 6.dp)
-        ) {
+        if (onBackClick == null) {
             Row(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .padding(horizontal = 16.dp),
+                    .statusBarsPadding()
+                    .padding(top = 8.dp, bottom = 6.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (onBackClick != null) {
-                    GlassCircleButton(
-                        icon = GlassIcons.ChevronLeft,
-                        label = stringResource(R.string.common_back),
-                        onClick = onBackClick,
-                        backdrop = backdrop,
-                        tilt = tilt,
-                        modifier = Modifier.testTag("top_bar_back_button")
-                    )
-                }
-                Text(
+                GlassLargeTitle(
                     text = title,
-                    style = GlassType.title2().copy(fontSize = 19.sp),
-                    color = c.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     content = actions
                 )
             }
+        } else {
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxWidth()
-                    .height(0.75.dp)
-                    .background(c.separator)
-            )
+                    .statusBarsPadding()
+                    .padding(top = 6.dp, bottom = 4.dp)
+            ) {
+                GlassPageBar(
+                    title = title,
+                    onBack = onBackClick,
+                    actions = actions
+                )
+            }
         }
         return
     }
@@ -266,24 +266,36 @@ fun GlassCard(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     borderColor: Color? = null,
     isHighlighted: Boolean = false,
+    isPopup: Boolean = false,
     elevation: Dp? = null,
-    shadowElevation: Dp = elevation ?: if (isHighlighted) 8.dp else 4.dp,
+    shadowElevation: Dp = elevation ?: if (isHighlighted || isPopup) 8.dp else 4.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (Glass.active) {
         val c = Glass.colors
         val glassBorder = when {
-            borderColor != null -> BorderStroke(if (isHighlighted) 1.5.dp else 1.dp, borderColor.copy(alpha = if (isHighlighted) 0.75f else 0.45f))
-            c.translucent -> BorderStroke(1.dp, glassRimBrush(c))
+            borderColor != null -> BorderStroke(if (isHighlighted) 1.5.dp else 1.dp, borderColor.copy(alpha = if (isHighlighted) 0.8f else 0.5f))
+            c.translucent || isPopup -> BorderStroke(1.dp, glassRimBrush(c))
             else -> BorderStroke(0.5.dp, c.separator)
         }
+        val bgColor = if (isPopup) c.popup else c.cell
+        val baseGlassMod = modifier
+            .then(
+                if (isPopup) {
+                    Modifier.shadow(18.dp, shape, clip = false, ambientColor = c.shadow, spotColor = c.shadow)
+                } else {
+                    Modifier
+                }
+            )
+            .let { if (onClick != null) it.clip(shape).clickable { onClick() } else it }
+            .then(if (isPopup || c.translucent) Modifier.glassHighlight(shape, c.highlight) else Modifier)
         Card(
             shape = shape,
-            colors = CardDefaults.cardColors(containerColor = c.cell),
+            colors = CardDefaults.cardColors(containerColor = bgColor, contentColor = c.label),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             border = glassBorder,
-            modifier = if (onClick != null) modifier.clip(shape).clickable { onClick() } else modifier,
+            modifier = baseGlassMod,
             content = content
         )
         return
@@ -390,7 +402,7 @@ fun DodotaExpandableSelector(
                             Text(
                                 text = selectedSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = dodotaMutedTextColor(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -414,16 +426,30 @@ fun DodotaExpandableSelector(
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier
+                val isGlass = Glass.active
+                val innerModifier = if (isGlass) {
+                    Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                        .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Glass.colors.popup.copy(alpha = 0.78f))
+                        .border(0.75.dp, Glass.colors.separator, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                }
+                Column(
+                    modifier = innerModifier,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
+                    if (!isGlass) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
                     content { expanded = false }
                 }
             }
@@ -497,7 +523,7 @@ fun DodotaExpandableSection(
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                         }
                     }
@@ -510,15 +536,27 @@ fun DodotaExpandableSection(
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier
+                val isGlass = Glass.active
+                val innerModifier = if (isGlass) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Glass.colors.popup.copy(alpha = 0.78f))
+                        .border(0.75.dp, Glass.colors.separator, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                } else {
+                    Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                ) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
+                }
+                Column(modifier = innerModifier) {
+                    if (!isGlass) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                    }
                     content()
                 }
             }
@@ -615,6 +653,11 @@ fun <T> DodotaDropdownField(
     itemSubtitle: ((T) -> String?)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val isGlass = Glass.active
+
+    if (expanded) {
+        RegisterModalBlur()
+    }
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -635,9 +678,9 @@ fun <T> DodotaDropdownField(
             shape = RoundedCornerShape(18.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+                unfocusedBorderColor = if (isGlass) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                focusedContainerColor = if (isGlass) Glass.colors.popup else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                unfocusedContainerColor = if (isGlass) Glass.colors.cell else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
             ),
             singleLine = true,
             modifier = Modifier
@@ -648,7 +691,9 @@ fun <T> DodotaDropdownField(
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+            shape = RoundedCornerShape(22.dp),
+            containerColor = if (isGlass) Glass.colors.menu else MaterialTheme.colorScheme.surfaceVariant,
+            border = if (isGlass) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else null
         ) {
             items.forEach { item ->
                 DropdownMenuItem(
@@ -657,14 +702,15 @@ fun <T> DodotaDropdownField(
                             Text(
                                 text = itemText(item),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = if (isGlass) Glass.colors.label else MaterialTheme.colorScheme.onSurface
                             )
                             val sub = itemSubtitle?.invoke(item)
                             if (!sub.isNullOrBlank()) {
                                 Text(
                                     text = sub,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = dodotaMutedTextColor()
                                 )
                             }
                         }
@@ -777,7 +823,7 @@ fun ReminderConfigSection(
                         Icon(
                             imageVector = Icons.Default.NotificationsActive,
                             contentDescription = null,
-                            tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            tint = if (enabled) MaterialTheme.colorScheme.primary else dodotaMutedTextColor(),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -788,17 +834,25 @@ fun ReminderConfigSection(
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = { newEnabled ->
-                        if (newEnabled) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !AlarmHelper.isNotificationPermissionGranted(context)) {
-                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
+                val toggleAction: (Boolean) -> Unit = { newEnabled ->
+                    if (newEnabled) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !AlarmHelper.isNotificationPermissionGranted(context)) {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
-                        onEnabledChange(newEnabled)
                     }
-                )
+                    onEnabledChange(newEnabled)
+                }
+                if (Glass.active) {
+                    GlassSwitch(
+                        checked = enabled,
+                        onCheckedChange = toggleAction
+                    )
+                } else {
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = toggleAction
+                    )
+                }
             }
 
             AnimatedVisibility(visible = enabled) {
@@ -950,7 +1004,7 @@ fun DodotaTextField(
 ) {
     val useEn = LocalUseEnglishDigits.current || PersianNumberFormatter.globalUseEnglishDigits
     val effectiveSuffix: (@Composable () -> Unit)? = suffix ?: if (suffixText != null) {
-        { Text(suffixText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline) }
+        { Text(suffixText, style = MaterialTheme.typography.labelSmall, color = dodotaMutedTextColor()) }
     } else null
 
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1035,9 +1089,9 @@ fun DodotaTextField(
             shape = shape,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = iconTint,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+                unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
             ),
             modifier = modifier
                 .fillMaxWidth()
@@ -1081,9 +1135,9 @@ fun DodotaTextField(
             shape = shape,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = iconTint,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+                unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
             ),
             modifier = modifier
                 .fillMaxWidth()
@@ -1192,9 +1246,9 @@ fun PersianAmountInput(
             shape = RoundedCornerShape(18.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
-                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+                unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
+                focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1238,16 +1292,39 @@ fun PersianDatePickerDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        GlassCard(
-            shape = RoundedCornerShape(24.dp),
-            isHighlighted = true,
+    RegisterModalBlur()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 400.dp)
+                .fillMaxSize()
+                .background(if (Glass.active) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+        GlassCard(
+            shape = RoundedCornerShape(24.dp),
+            isHighlighted = true,
+            isPopup = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 400.dp)
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -1410,6 +1487,7 @@ fun PersianDatePickerDialog(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (isSelected) MaterialTheme.colorScheme.primary
                                     else if (isCurrentYear) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                    else if (Glass.active) Glass.colors.fill2
                                     else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                                     border = BorderStroke(
                                         if (isSelected) 1.5.dp else 1.dp,
@@ -1431,7 +1509,7 @@ fun PersianDatePickerDialog(
                                             text = PersianNumberFormatter.formatNumber(y, useCommas = false, isEnglishDigits = useEn),
                                             style = if (isSelected) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
                                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
@@ -1497,6 +1575,7 @@ fun PersianDatePickerDialog(
                                                     when {
                                                         isSelected -> MaterialTheme.colorScheme.primary
                                                         isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                        Glass.active -> Glass.colors.fill2
                                                         else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
                                                     }
                                                 )
@@ -1568,6 +1647,7 @@ fun PersianDatePickerDialog(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -1646,7 +1726,7 @@ private fun WheelPickerColumn(
                 .fillMaxWidth()
                 .height(132.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                .background(if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
                 .border(
                     1.dp,
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
@@ -1765,7 +1845,7 @@ fun EmptyStateCard(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = dodotaMutedTextColor(),
                     textAlign = TextAlign.Center
                 )
             }
@@ -1872,7 +1952,7 @@ fun CategoryPieChart(
                         text = "${PersianNumberFormatter.formatNumber(amount, useCommas = true, isEnglishDigits = useEn)} (${PersianNumberFormatter.formatPercent(percent, useEn)})",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
@@ -1918,14 +1998,21 @@ fun FeatureToggleCard(
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = dodotaMutedTextColor()
                     )
                 }
             }
-            Switch(
-                checked = isChecked,
-                onCheckedChange = onCheckedChange
-            )
+            if (Glass.active) {
+                GlassSwitch(
+                    checked = isChecked,
+                    onCheckedChange = onCheckedChange
+                )
+            } else {
+                Switch(
+                    checked = isChecked,
+                    onCheckedChange = onCheckedChange
+                )
+            }
         }
     }
 }
@@ -1942,6 +2029,8 @@ fun GraphicalFormDialog(
     confirmEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    RegisterModalBlur()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1956,6 +2045,7 @@ fun GraphicalFormDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(if (Glass.active) Glass.colors.dim else Color.Black.copy(alpha = 0.45f))
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
@@ -1976,6 +2066,7 @@ fun GraphicalFormDialog(
                 GlassCard(
                     shape = RoundedCornerShape(24.dp),
                     isHighlighted = true,
+                    isPopup = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 420.dp)
@@ -2031,7 +2122,7 @@ fun GraphicalFormDialog(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = dismissText,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = dodotaMutedTextColor(),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -2108,12 +2199,359 @@ fun GraphicalFormDialog(
 }
 
 @Composable
+fun DodotaTopBarActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    hasBadge: Boolean = false,
+    tint: Color? = null,
+    badgeColor: Color = MaterialTheme.colorScheme.primary
+) {
+    val resolvedTint = tint ?: if (Glass.active) Glass.colors.label else MaterialTheme.colorScheme.onBackground
+    Box(modifier = modifier) {
+        if (Glass.active) {
+            GlassCircleButton(
+                icon = icon,
+                label = contentDescription,
+                onClick = onClick,
+                tint = resolvedTint,
+                backdrop = LocalGlassBackdrop.current,
+                tilt = LocalGlassTilt.current
+            )
+        } else {
+            IconButton(onClick = onClick) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = resolvedTint
+                )
+            }
+        }
+        if (hasBadge) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(badgeColor)
+            )
+        }
+    }
+}
+
+@Composable
+fun DodotaFloatingAddButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Default.Add
+) {
+    if (Glass.active) {
+        val c = Glass.colors
+        val backdrop = LocalGlassBackdrop.current
+        val tilt = LocalGlassTilt.current
+        Box(
+            modifier = modifier
+                .size(56.dp)
+                .glassChrome(
+                    c = c,
+                    shape = CircleShape,
+                    backdrop = backdrop,
+                    surface = lerp(c.chrome, c.tint, 0.28f),
+                    blurRadius = 20.dp,
+                    tilt = tilt
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = c.tint,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    } else {
+        FloatingActionButton(
+            onClick = onClick,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = CircleShape,
+            modifier = modifier
+        ) {
+            Icon(icon, contentDescription = contentDescription)
+        }
+    }
+}
+
+@Composable
+fun DodotaExtendedFloatingAddButton(
+    onClick: () -> Unit,
+    text: String,
+    icon: ImageVector = Icons.Default.Add,
+    modifier: Modifier = Modifier
+) {
+    if (Glass.active) {
+        val c = Glass.colors
+        val backdrop = LocalGlassBackdrop.current
+        val tilt = LocalGlassTilt.current
+        Row(
+            modifier = modifier
+                .heightIn(min = 52.dp)
+                .glassChrome(
+                    c = c,
+                    shape = GlassShapes.capsule,
+                    backdrop = backdrop,
+                    surface = lerp(c.chrome, c.tint, 0.28f),
+                    blurRadius = 20.dp,
+                    tilt = tilt
+                )
+                .clickable(onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = c.tint,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = text,
+                style = GlassType.headline().copy(fontSize = 15.sp),
+                color = c.label,
+                maxLines = 1
+            )
+        }
+    } else {
+        ExtendedFloatingActionButton(
+            onClick = onClick,
+            icon = { Icon(icon, contentDescription = null) },
+            text = { Text(text, fontWeight = FontWeight.Bold) },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = RoundedCornerShape(18.dp),
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+fun DodotaSegmentedTabs(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (Glass.active) {
+        GlassSegmented(
+            options = options,
+            selected = selectedIndex,
+            onSelect = onSelect,
+            modifier = modifier
+        )
+    } else {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+            modifier = modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                options.forEachIndexed { idx, label ->
+                    val selected = idx == selectedIndex
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelect(idx) }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DodotaAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(28.dp),
+    containerColor: Color = AlertDialogDefaults.containerColor,
+    iconContentColor: Color = AlertDialogDefaults.iconContentColor,
+    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+    textContentColor: Color = AlertDialogDefaults.textContentColor,
+    properties: DialogProperties = DialogProperties()
+) {
+    RegisterModalBlur()
+
+    if (Glass.active) {
+        val c = Glass.colors
+        Dialog(
+            onDismissRequest = onDismissRequest,
+            properties = DialogProperties(
+                dismissOnBackPress = properties.dismissOnBackPress,
+                dismissOnClickOutside = properties.dismissOnClickOutside,
+                usePlatformDefaultWidth = false
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(c.dim)
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        enabled = properties.dismissOnClickOutside,
+                        onClick = onDismissRequest
+                    )
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 420.dp)
+                        .glassPopup(c, shape)
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (icon != null) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CompositionLocalProvider(LocalContentColor provides c.tint) {
+                                icon()
+                            }
+                        }
+                    }
+                    if (title != null) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides c.label,
+                            LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                color = c.label
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart
+                            ) {
+                                title()
+                            }
+                        }
+                    }
+                    if (text != null) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides c.label,
+                            LocalTextStyle provides MaterialTheme.typography.bodyMedium.copy(
+                                color = c.label
+                            )
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                text()
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
+                }
+            }
+        }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            confirmButton = confirmButton,
+            modifier = modifier,
+            dismissButton = dismissButton,
+            icon = icon,
+            title = title,
+            text = text,
+            shape = shape,
+            containerColor = containerColor,
+            iconContentColor = iconContentColor,
+            titleContentColor = titleContentColor,
+            textContentColor = textContentColor,
+            properties = properties
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DodotaModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    RegisterModalBlur()
+    val isGlass = Glass.active
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        modifier = modifier,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = if (isGlass) Glass.colors.sheet else MaterialTheme.colorScheme.surface,
+        contentColor = if (isGlass) Glass.colors.label else MaterialTheme.colorScheme.onSurface,
+        scrimColor = if (isGlass) Glass.colors.dim else BottomSheetDefaults.ScrimColor,
+        content = content
+    )
+}
+
+@Composable
 fun PastReminderTimeDialog(
     onConfirmImmediate: () -> Unit,
     onChooseAnotherTime: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    DodotaAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -2158,7 +2596,7 @@ fun ExactAlarmPermissionDialog(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    DodotaAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -2220,7 +2658,7 @@ fun BatteryOptimizationGuideDialog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    AlertDialog(
+    DodotaAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -2304,7 +2742,7 @@ private fun GuideStatusRow(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -2322,7 +2760,7 @@ private fun GuideStatusRow(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = dodotaMutedTextColor())
             }
             if (actionLabel != null) {
                 TextButton(

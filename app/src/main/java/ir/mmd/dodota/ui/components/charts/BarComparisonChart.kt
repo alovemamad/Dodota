@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.PersianNumberFormatter
@@ -55,8 +58,8 @@ fun BarComparisonChart(
     if (groups.isEmpty() || groups.all { it.incomeAmount == 0L && it.expenseAmount == 0L }) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+            color = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+            border = if (Glass.active) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
             modifier = modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
@@ -77,7 +80,7 @@ fun BarComparisonChart(
                 Text(
                     text = stringResource(R.string.chart_bar_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = dodotaMutedTextColor(),
                     textAlign = TextAlign.Center
                 )
             }
@@ -145,6 +148,7 @@ fun BarComparisonChart(
                 .fillMaxWidth()
                 .height(195.dp)
         ) {
+            val selectedColOverlay = if (Glass.active) Glass.colors.separator else Color.White.copy(alpha = 0.05f)
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -186,7 +190,7 @@ fun BarComparisonChart(
                     // Highlight column pill behind selected month
                     if (isSelected) {
                         drawRoundRect(
-                            color = Color.White.copy(alpha = 0.05f),
+                            color = selectedColOverlay,
                             topLeft = Offset(index * groupWidth + 4.dp.toPx(), 0f),
                             size = Size(groupWidth - 8.dp.toPx(), chartHeight),
                             cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
@@ -252,7 +256,7 @@ fun BarComparisonChart(
                             text = PersianNumberFormatter.formatDigits(group.label, currency),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else dodotaMutedTextColor(),
                             modifier = Modifier.padding(vertical = 4.dp),
                             textAlign = TextAlign.Center
                         )
@@ -269,7 +273,7 @@ fun BarComparisonChart(
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -313,7 +317,7 @@ fun BarComparisonChart(
                             Text(
                                 text = stringResource(R.string.chart_bar_net_label),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Surface(

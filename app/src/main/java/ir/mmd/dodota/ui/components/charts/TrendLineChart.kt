@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
+import ir.mmd.dodota.ui.components.dodotaMutedTextColor
+import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.util.PersianNumberFormatter
 
 data class TrendPoint(
@@ -54,8 +57,8 @@ fun TrendLineChart(
     if (points.size < 2 || points.all { it.value == 0L }) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+            color = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+            border = if (Glass.active) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
             modifier = modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
@@ -76,7 +79,7 @@ fun TrendLineChart(
                 Text(
                     text = stringResource(R.string.chart_trend_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = dodotaMutedTextColor(),
                     textAlign = TextAlign.Center
                 )
             }
@@ -239,7 +242,7 @@ fun TrendLineChart(
                             text = PersianNumberFormatter.formatDigits(point.label, currency),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
-                            color = if (isSelected) lineColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isSelected) lineColor else dodotaMutedTextColor(),
                             modifier = Modifier
                                 .clickable { selectedIndex = index }
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
@@ -256,7 +259,7 @@ fun TrendLineChart(
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                    color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                     border = BorderStroke(1.dp, lineColor.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -279,7 +282,7 @@ fun TrendLineChart(
                             Text(
                                 text = resolvedTitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = dodotaMutedTextColor()
                             )
                         }
                         Text(
