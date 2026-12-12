@@ -31,6 +31,7 @@ import ir.mmd.dodota.ui.components.EmptyStateCard
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ fun TrashScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(

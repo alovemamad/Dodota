@@ -23,6 +23,7 @@ import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.util.SecurityHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ fun RecoveryScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(

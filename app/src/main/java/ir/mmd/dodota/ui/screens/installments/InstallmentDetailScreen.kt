@@ -59,6 +59,7 @@ import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassSwitch
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.AlarmHelper
@@ -102,6 +103,7 @@ fun InstallmentDetailScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(

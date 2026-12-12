@@ -107,6 +107,7 @@ import ir.mmd.dodota.ui.glass.GlassChoices
 import ir.mmd.dodota.ui.glass.GlassSwitch
 import ir.mmd.dodota.ui.glass.IosColors
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
 import kotlinx.coroutines.Dispatchers
@@ -183,6 +184,7 @@ fun OnboardingScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets.safeDrawing
     ) { innerPadding ->
         Column(

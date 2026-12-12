@@ -64,6 +64,7 @@ import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import kotlinx.coroutines.launch
 
@@ -93,6 +94,7 @@ fun CardsManagerScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(

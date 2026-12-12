@@ -39,6 +39,7 @@ import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
 import ir.mmd.dodota.util.PersianNumberFormatter
@@ -489,6 +490,7 @@ fun BahesabScreen(
             )
         },
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { paddingValues ->
         LazyColumn(
@@ -1172,6 +1174,9 @@ private fun BahesabAmountField(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             shape = RoundedCornerShape(50),
             colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                unfocusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                cursorColor = primaryColor,
                 focusedBorderColor = primaryColor,
                 unfocusedBorderColor = primaryColor.copy(alpha = 0.38f),
                 focusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
@@ -1232,6 +1237,9 @@ private fun BahesabNumericField(
             ),
             shape = RoundedCornerShape(50),
             colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                unfocusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                cursorColor = primaryColor,
                 focusedBorderColor = primaryColor,
                 unfocusedBorderColor = primaryColor.copy(alpha = 0.38f),
                 focusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),

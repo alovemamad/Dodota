@@ -255,6 +255,10 @@ fun DodotaPrintDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides null,
+            LocalContentColor provides (if (isGlass) Glass.colors.label else MaterialTheme.colorScheme.onSurface)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -609,6 +613,7 @@ fun DodotaPrintDialog(
                     }
                 }
             }
+        }
         }
         }
     }

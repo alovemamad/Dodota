@@ -66,7 +66,9 @@ private val BluRoyalLightScheme = lightColorScheme(
     surface = BluRoyalSurfaceLight,
     surfaceVariant = Color(0xFFE2E8F0),
     onBackground = Color(0xFF0F172A),
-    onSurface = Color(0xFF0F172A)
+    onSurface = Color(0xFF0F172A),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFF94A3B8)
 )
 
 private val BluRoyalDarkScheme = darkColorScheme(
@@ -79,7 +81,9 @@ private val BluRoyalDarkScheme = darkColorScheme(
     surface = BluRoyalSurfaceDark,
     surfaceVariant = Color(0xFF1E293B),
     onBackground = Color(0xFFF8FAFC),
-    onSurface = Color(0xFFF8FAFC)
+    onSurface = Color(0xFFF8FAFC),
+    onSurfaceVariant = Color(0xFFCBD5E1),
+    outline = Color(0xFF64748B)
 )
 
 // Emerald & Mint (Combo: Emerald Green + Fresh Mint)
@@ -122,7 +126,9 @@ private val SunsetLightScheme = lightColorScheme(
     surface = SunsetSurfaceLight,
     surfaceVariant = Color(0xFFFFEDD5),
     onBackground = Color(0xFF2E1065),
-    onSurface = Color(0xFF2E1065)
+    onSurface = Color(0xFF2E1065),
+    onSurfaceVariant = Color(0xFF6B21A8),
+    outline = Color(0xFFA855F7)
 )
 
 private val SunsetDarkScheme = darkColorScheme(
@@ -135,7 +141,9 @@ private val SunsetDarkScheme = darkColorScheme(
     surface = SunsetSurfaceDark,
     surfaceVariant = Color(0xFF3B185F),
     onBackground = Color(0xFFFAF5FF),
-    onSurface = Color(0xFFFAF5FF)
+    onSurface = Color(0xFFFAF5FF),
+    onSurfaceVariant = Color(0xFFE9D5FF),
+    outline = Color(0xFF9333EA)
 )
 
 // Crypto Gold Luxury (Combo: Rich Gold + Charcoal / Obsidian)
@@ -149,7 +157,9 @@ private val GoldLightScheme = lightColorScheme(
     surface = GoldSurfaceLight,
     surfaceVariant = Color(0xFFF5F0E8),
     onBackground = Color(0xFF1C1917),
-    onSurface = Color(0xFF1C1917)
+    onSurface = Color(0xFF1C1917),
+    onSurfaceVariant = Color(0xFF57534E),
+    outline = Color(0xFFA8A29E)
 )
 
 private val GoldDarkScheme = darkColorScheme(
@@ -162,7 +172,9 @@ private val GoldDarkScheme = darkColorScheme(
     surface = GoldSurfaceDark,
     surfaceVariant = GoldSurfaceVariantDark,
     onBackground = Color(0xFFFFFBEB),
-    onSurface = Color(0xFFFFFBEB)
+    onSurface = Color(0xFFFFFBEB),
+    onSurfaceVariant = Color(0xFFFDE68A),
+    outline = Color(0xFFD97706)
 )
 
 // Galaxy Purple (Combo: Royal Violet + Lavender)
@@ -176,7 +188,9 @@ private val PurpleLightScheme = lightColorScheme(
     surface = PurpleSurfaceLight,
     surfaceVariant = Color(0xFFF3E8FF),
     onBackground = Color(0xFF1E1B4B),
-    onSurface = Color(0xFF1E1B4B)
+    onSurface = Color(0xFF1E1B4B),
+    onSurfaceVariant = Color(0xFF5B21B6),
+    outline = Color(0xFF8B5CF6)
 )
 
 private val PurpleDarkScheme = darkColorScheme(
@@ -189,7 +203,9 @@ private val PurpleDarkScheme = darkColorScheme(
     surface = PurpleSurfaceDark,
     surfaceVariant = Color(0xFF3B0764),
     onBackground = Color(0xFFFAF5FF),
-    onSurface = Color(0xFFFAF5FF)
+    onSurface = Color(0xFFFAF5FF),
+    onSurfaceVariant = Color(0xFFDDD6FE),
+    outline = Color(0xFF7C3AED)
 )
 
 // OLED Pure Black
@@ -203,7 +219,9 @@ private val BlackScheme = darkColorScheme(
     surface = BlackSurface,
     surfaceVariant = BlackSurfaceVariant,
     onBackground = Color(0xFFF4F4F5),
-    onSurface = Color(0xFFF4F4F5)
+    onSurface = Color(0xFFF4F4F5),
+    onSurfaceVariant = Color(0xFFD4D4D8),
+    outline = Color(0xFF71717A)
 )
 
 // VIP Red (Glassmorphic Crimson & Carbon Black)
@@ -376,7 +394,7 @@ fun DodotaTheme(
         typography = dynamicTypography,
         shapes = DodotaShapes
     ) {
-        // Enforce Persian RTL layout direction and provide current theme, design mode & typography state throughout the entire app
+        // Enforce Persian RTL layout direction and provide current theme, design mode, typography & default content color throughout the entire app
         CompositionLocalProvider(
             LocalLayoutDirection provides LayoutDirection.Rtl,
             LocalAppThemeMode provides themeMode,
@@ -385,6 +403,7 @@ fun DodotaTheme(
             LocalDodotaGlassStyle provides glassStyle,
             LocalAppDesignMode provides designMode,
             LocalGlassLook provides glassLook,
+            LocalContentColor provides (if (isGlassMode) glassColors.label else colorScheme.onBackground),
             LocalTextStyle provides dynamicTypography.bodyLarge
         ) {
             content()

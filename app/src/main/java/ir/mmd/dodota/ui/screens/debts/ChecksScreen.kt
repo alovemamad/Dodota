@@ -43,6 +43,7 @@ import ir.mmd.dodota.ui.components.*
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassChip
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.AlarmHelper
 import ir.mmd.dodota.util.AlarmScheduleResult
@@ -96,6 +97,7 @@ fun ChecksScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(

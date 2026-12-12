@@ -33,8 +33,11 @@ import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.LocalGlassBackdrop
+import ir.mmd.dodota.ui.glass.LocalGlassTilt
+import ir.mmd.dodota.ui.glass.glassChrome
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
-import ir.mmd.dodota.ui.glass.glassRimBrush
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.util.PersianNumberFormatter
 import ir.mmd.dodota.util.SecurityHelper
 import kotlinx.coroutines.Dispatchers
@@ -170,7 +173,8 @@ fun LockScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = glassPageContainerColor()
+        color = glassPageContainerColor(),
+        contentColor = glassPageContentColor()
     ) {
         Column(
             modifier = Modifier
@@ -183,17 +187,26 @@ fun LockScreen(
 
             // Header Lock Icon & Text
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val lockBackdrop = LocalGlassBackdrop.current
+                val lockTilt = LocalGlassTilt.current
                 Box(
                     modifier = Modifier
                         .size(72.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .then(
+                            if (Glass.active) {
+                                Modifier.glassChrome(Glass.colors, CircleShape, backdrop = lockBackdrop, tilt = lockTilt)
+                            } else {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (Glass.active) Glass.colors.tint else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(36.dp)
                     )
                 }
@@ -358,10 +371,31 @@ private fun KeypadButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    if (Glass.active) {
+        val c = Glass.colors
+        val backdrop = LocalGlassBackdrop.current
+        val tilt = LocalGlassTilt.current
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .alpha(if (enabled) 1f else 0.4f)
+                .glassChrome(c, CircleShape, backdrop = backdrop, tilt = tilt)
+                .clickable(enabled = enabled) { onClick() }
+                .testTag("lock_keypad_button_$text"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = c.label
+            )
+        }
+        return
+    }
     Surface(
         shape = CircleShape,
-        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-        border = if (Glass.active) BorderStroke(1.dp, glassRimBrush(Glass.colors)) else null,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
         modifier = Modifier
             .size(68.dp)
             .alpha(if (enabled) 1f else 0.4f)

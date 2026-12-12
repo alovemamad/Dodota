@@ -203,7 +203,7 @@ fun GlassDodotaHome(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .glassModule(c, GlassShapes.cell)
+                    .glassModule(c, GlassShapes.cell, backdrop = backdrop, tilt = tilt)
                     .padding(18.dp),
             ) {
                 Row(
@@ -233,8 +233,7 @@ fun GlassDodotaHome(
                     Box(
                         Modifier
                             .size(48.dp)
-                            .clip(CircleShape)
-                            .background(c.fill2)
+                            .glassChrome(c, CircleShape, backdrop = backdrop, elevated = false, tilt = tilt)
                             .testTag("glass_home_privacy_toggle")
                             .semantics { contentDescription = toggleBalanceCd }
                             .clickable(role = Role.Button, onClick = onToggleBalanceVisibility),
@@ -464,7 +463,7 @@ fun GlassDodotaHome(
                             Column(
                                 Modifier
                                     .width(196.dp)
-                                    .glassModule(c, GlassShapes.module)
+                                    .glassModule(c, GlassShapes.module, backdrop = backdrop, tilt = tilt)
                                     .clickable(onClick = onNavigateToAccounts)
                                     .padding(14.dp),
                             ) {
@@ -617,10 +616,12 @@ private fun GlassSparkModule(
     modifier: Modifier = Modifier,
 ) {
     val c = Glass.colors
+    val backdrop = LocalGlassBackdrop.current
+    val tilt = LocalGlassTilt.current
     Box(
         modifier
             .height(116.dp)
-            .glassModule(c, GlassShapes.cell),
+            .glassModule(c, GlassShapes.cell, backdrop = backdrop, tilt = tilt),
     ) {
         Canvas(
             Modifier
@@ -689,9 +690,11 @@ private fun GlassQuickTile(
     modifier: Modifier = Modifier,
 ) {
     val c = Glass.colors
+    val backdrop = LocalGlassBackdrop.current
+    val tilt = LocalGlassTilt.current
     Column(
         modifier
-            .glassModule(c, GlassShapes.module)
+            .glassModule(c, GlassShapes.module, backdrop = backdrop, tilt = tilt)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 14.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

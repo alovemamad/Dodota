@@ -47,6 +47,7 @@ import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassSegmented
 import ir.mmd.dodota.ui.glass.glassBottomExtraPadding
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.theme.ExpenseRed
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.TransferBlue
@@ -277,6 +278,7 @@ fun ReportsScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(

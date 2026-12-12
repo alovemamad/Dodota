@@ -34,6 +34,7 @@ import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.components.*
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -93,6 +94,7 @@ fun RemindersScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
@@ -162,7 +164,13 @@ fun RemindersScreen(
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Button(
-                                    onClick = { AlarmSoundManager.stopAlarm(context, activeAlarm?.notifId) },
+                                    onClick = {
+                                        AlarmSoundManager.stopAlarm(
+                                            context = context,
+                                            notifId = activeAlarm?.notifId,
+                                            clearSnoozeForReminderId = activeAlarm?.reminderId
+                                        )
+                                    },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error,
                                         contentColor = MaterialTheme.colorScheme.onError

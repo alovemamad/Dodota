@@ -68,7 +68,10 @@ import ir.mmd.dodota.BuildConfig
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import ir.mmd.dodota.ui.glass.Glass
+import ir.mmd.dodota.ui.glass.LocalGlassBackdrop
 import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.util.ApkDownloadState
@@ -220,6 +223,10 @@ fun UpdateDialog(
         },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides null,
+            LocalContentColor provides (if (isGlass) Glass.colors.label else MaterialTheme.colorScheme.onSurface)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -870,6 +877,7 @@ fun UpdateDialog(
                     }
                 }
             }
+        }
         }
         }
     }

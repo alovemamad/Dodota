@@ -141,15 +141,55 @@ fun Modifier.glassHighlight(shape: Shape, color: Color, thickness: Dp = 1.dp): M
     }
 }
 
-fun Modifier.glassCell(c: GlassColors, shape: Shape = GlassShapes.cell): Modifier =
-    clip(shape)
-        .background(c.cell)
-        .then(if (c.translucent) Modifier.glassHighlight(shape, c.highlight).glassRim(shape, c) else Modifier)
+fun Modifier.glassCell(
+    c: GlassColors,
+    shape: Shape = GlassShapes.cell,
+    backdrop: Backdrop? = null,
+    tilt: State<Float>? = null,
+): Modifier =
+    if (backdrop != null && c.translucent && isRenderEffectSupported()) {
+        this.drawBackdrop(
+            backdrop = backdrop,
+            shape = { shape },
+            effects = {
+                vibrancy()
+                blur(14.dp.toPx())
+                lens(8.dp.toPx(), 16.dp.toPx())
+            },
+            highlight = { glassHighlightOf(tilt) },
+            shadow = null,
+            onDrawSurface = { drawRect(c.cell) },
+        )
+    } else {
+        clip(shape)
+            .background(c.cell)
+            .then(if (c.translucent) Modifier.glassHighlight(shape, c.highlight).glassRim(shape, c) else Modifier)
+    }
 
-fun Modifier.glassModule(c: GlassColors, shape: Shape = GlassShapes.module): Modifier =
-    clip(shape)
-        .background(c.module)
-        .then(if (c.reduced) Modifier else Modifier.glassHighlight(shape, c.highlight).glassRim(shape, c))
+fun Modifier.glassModule(
+    c: GlassColors,
+    shape: Shape = GlassShapes.module,
+    backdrop: Backdrop? = null,
+    tilt: State<Float>? = null,
+): Modifier =
+    if (backdrop != null && !c.reduced && isRenderEffectSupported()) {
+        this.drawBackdrop(
+            backdrop = backdrop,
+            shape = { shape },
+            effects = {
+                vibrancy()
+                blur(16.dp.toPx())
+                lens(10.dp.toPx(), 20.dp.toPx())
+            },
+            highlight = { glassHighlightOf(tilt) },
+            shadow = { Shadow(radius = 12.dp, color = c.shadow.copy(alpha = c.shadow.alpha * 0.45f)) },
+            onDrawSurface = { drawRect(c.module) },
+        )
+    } else {
+        clip(shape)
+            .background(c.module)
+            .then(if (c.reduced) Modifier else Modifier.glassHighlight(shape, c.highlight).glassRim(shape, c))
+    }
 
 fun Modifier.glassChrome(
     c: GlassColors,
@@ -266,8 +306,8 @@ fun GlassCircleButton(
     iconSize: Dp = 21.dp,
     tint: Color = Glass.colors.label,
     enabled: Boolean = true,
-    backdrop: Backdrop? = null,
-    tilt: State<Float>? = null,
+    backdrop: Backdrop? = LocalGlassBackdrop.current,
+    tilt: State<Float>? = LocalGlassTilt.current,
 ) {
     val c = Glass.colors
     val source = remember { MutableInteractionSource() }
@@ -297,8 +337,8 @@ class GlassToolItem(
 fun GlassToolGroup(
     items: List<GlassToolItem>,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
-    tilt: State<Float>? = null,
+    backdrop: Backdrop? = LocalGlassBackdrop.current,
+    tilt: State<Float>? = LocalGlassTilt.current,
 ) {
     val c = Glass.colors
     Row(
@@ -350,15 +390,16 @@ fun GlassCapsuleButton(
     iconModifier: Modifier = Modifier,
     color: Color = Glass.colors.tint,
     enabled: Boolean = true,
-    backdrop: Backdrop? = null,
+    backdrop: Backdrop? = LocalGlassBackdrop.current,
 ) {
     val c = Glass.colors
+    val tilt = LocalGlassTilt.current
     val source = remember { MutableInteractionSource() }
     Row(
         modifier
             .glassPress(source)
             .heightIn(min = 34.dp)
-            .glassChrome(c, GlassShapes.capsule, backdrop = backdrop, elevated = false)
+            .glassChrome(c, GlassShapes.capsule, backdrop = backdrop, elevated = false, tilt = tilt)
             .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .padding(start = if (icon != null) 10.dp else 14.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
@@ -384,6 +425,8 @@ fun GlassSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    backdrop: Backdrop? = LocalGlassBackdrop.current,
+    tilt: State<Float>? = LocalGlassTilt.current,
 ) {
     val c = Glass.colors
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -395,12 +438,14 @@ fun GlassSwitch(
         label = "glass-switch-knob",
     )
     val squash by animateFloatAsState(if (pressed && enabled) 1f else 0f, spring(stiffness = Spring.StiffnessMedium), label = "glass-switch-press")
+    val useLensThumb = backdrop != null && !c.reduced && isRenderEffectSupported() && squash > 0.02f
     Box(
         modifier
             .size(width = 63.dp, height = 28.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clip(GlassShapes.capsule)
             .background(track)
+            .glassRim(GlassShapes.capsule, c, 0.5.dp)
             .then(
                 if (onCheckedChange != null) {
                     Modifier.toggleable(checked, source, null, enabled, Role.Switch, onCheckedChange)
@@ -417,10 +462,30 @@ fun GlassSwitch(
                     scaleX = 1f + 0.22f * squash
                     scaleY = 1f + 0.12f * squash
                 }
-                .shadow(3.dp, GlassShapes.capsule, clip = false, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.2f))
-                .clip(GlassShapes.capsule)
-                .background(lerp(Color.White, Color.White.copy(alpha = 0.55f), squash))
-                .then(if (squash > 0.01f) Modifier.glassHighlight(GlassShapes.capsule, Color.White, 1.dp) else Modifier),
+                .then(
+                    if (useLensThumb) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop!!,
+                            shape = { GlassShapes.capsule },
+                            effects = {
+                                vibrancy()
+                                blur(4.dp.toPx())
+                                lens(5.dp.toPx(), 12.dp.toPx(), chromaticAberration = true)
+                            },
+                            highlight = { glassHighlightOf(tilt) },
+                            shadow = { Shadow(radius = 5.dp, color = Color.Black.copy(alpha = 0.24f)) },
+                            onDrawSurface = {
+                                drawRect(lerp(Color.White, Color.White.copy(alpha = 0.58f), squash))
+                            },
+                        )
+                    } else {
+                        Modifier
+                            .shadow(3.dp, GlassShapes.capsule, clip = false, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.2f))
+                            .clip(GlassShapes.capsule)
+                            .background(lerp(Color.White, Color.White.copy(alpha = 0.55f), squash))
+                            .glassHighlight(GlassShapes.capsule, Color.White, 1.dp)
+                    }
+                ),
         )
     }
 }
@@ -432,16 +497,19 @@ fun GlassSegmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    backdrop: Backdrop? = LocalGlassBackdrop.current,
+    tilt: State<Float>? = LocalGlassTilt.current,
 ) {
     if (options.isEmpty()) return
     val c = Glass.colors
+    val useBackdrop = backdrop != null && !c.reduced && isRenderEffectSupported()
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(36.dp)
-            .glassModule(c, GlassShapes.capsule)
+            .height(40.dp)
+            .glassModule(c, GlassShapes.capsule, backdrop = backdrop, tilt = tilt)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
-            .padding(2.dp),
+            .padding(3.dp),
     ) {
         val slot = maxWidth / options.size
         val x by animateDpAsState(
@@ -454,10 +522,28 @@ fun GlassSegmented(
                 .offset(x = x)
                 .width(slot)
                 .fillMaxHeight()
-                .shadow(3.dp, GlassShapes.capsule, clip = false, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
-                .clip(GlassShapes.capsule)
-                .background(c.thumb)
-                .glassHighlight(GlassShapes.capsule, c.highlight),
+                .then(
+                    if (useBackdrop) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop!!,
+                            shape = { GlassShapes.capsule },
+                            effects = {
+                                vibrancy()
+                                blur(8.dp.toPx())
+                                lens(6.dp.toPx(), 14.dp.toPx())
+                            },
+                            highlight = { glassHighlightOf(tilt) },
+                            shadow = { Shadow(radius = 6.dp, color = c.shadow.copy(alpha = 0.32f)) },
+                            onDrawSurface = { drawRect(c.thumb) },
+                        )
+                    } else {
+                        Modifier
+                            .shadow(3.dp, GlassShapes.capsule, clip = false, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+                            .clip(GlassShapes.capsule)
+                            .background(c.thumb)
+                            .glassHighlight(GlassShapes.capsule, c.highlight)
+                    }
+                ),
         )
         Row(Modifier.fillMaxWidth().fillMaxHeight().selectableGroup()) {
             options.forEachIndexed { index, label ->
@@ -472,8 +558,8 @@ fun GlassSegmented(
                 ) {
                     Text(
                         label,
-                        style = GlassType.subhead().copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
-                        color = c.label,
+                        style = GlassType.subhead().copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
+                        color = if (on) c.label else c.label.copy(alpha = 0.76f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -612,6 +698,8 @@ fun GlassGroup(
     content: @Composable () -> Unit,
 ) {
     val c = Glass.colors
+    val backdrop = LocalGlassBackdrop.current
+    val tilt = LocalGlassTilt.current
     val lines = remember { GlassLines() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Layout(
@@ -619,7 +707,7 @@ fun GlassGroup(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding)
-            .glassCell(c)
+            .glassCell(c, backdrop = backdrop, tilt = tilt)
             .drawWithContent {
                 drawContent()
                 val start = inset.toPx()
@@ -823,13 +911,16 @@ fun GlassChip(
 ) {
     val c = Glass.colors
     val shape = GlassShapes.capsule
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .glassPress(source, 1.05f)
             .heightIn(min = 38.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clip(shape)
-            .background(if (selected) c.tint else c.fill2)
-            .selectable(selected, remember { MutableInteractionSource() }, glassRowIndication(), enabled, Role.RadioButton, onClick)
+            .background(if (selected) c.tint else c.fill)
+            .then(if (c.reduced) Modifier else Modifier.glassHighlight(shape, c.highlight).glassRim(shape, c, 0.75.dp))
+            .selectable(selected, source, glassRowIndication(), enabled, Role.RadioButton, onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -53,8 +53,10 @@ import ir.mmd.dodota.ui.components.PrintableSubSection
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassChip
+import ir.mmd.dodota.ui.glass.LocalGlassBackdrop
 import ir.mmd.dodota.ui.glass.RegisterModalBlur
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.glass.glassRimBrush
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
 import ir.mmd.dodota.util.DodotaPrintBuilders
@@ -113,6 +115,7 @@ fun ChandRoozScreen(
 
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             DodotaTopBar(
@@ -272,6 +275,10 @@ fun ChandRoozScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                            unfocusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                            focusedPlaceholderColor = dodotaMutedTextColor(),
+                            unfocusedPlaceholderColor = dodotaMutedTextColor(),
                             focusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface,
                             unfocusedContainerColor = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface
                         ),
@@ -1125,6 +1132,10 @@ fun AddEditChandRoozDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides null,
+            LocalContentColor provides (if (Glass.active) Glass.colors.label else MaterialTheme.colorScheme.onSurface)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1185,6 +1196,12 @@ fun AddEditChandRoozDialog(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                            unfocusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                            focusedLabelColor = MaterialTheme.colorScheme.primary,
+                            unfocusedLabelColor = dodotaMutedTextColor(),
+                            focusedPlaceholderColor = dodotaMutedTextColor(),
+                            unfocusedPlaceholderColor = dodotaMutedTextColor(),
                             focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
                             unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
                             unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
@@ -1251,6 +1268,12 @@ fun AddEditChandRoozDialog(
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                                unfocusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                unfocusedLabelColor = dodotaMutedTextColor(),
+                                focusedPlaceholderColor = dodotaMutedTextColor(),
+                                unfocusedPlaceholderColor = dodotaMutedTextColor(),
                                 focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
                                 unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
                                 unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
@@ -1413,6 +1436,12 @@ fun AddEditChandRoozDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                        unfocusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        unfocusedLabelColor = dodotaMutedTextColor(),
+                        focusedPlaceholderColor = dodotaMutedTextColor(),
+                        unfocusedPlaceholderColor = dodotaMutedTextColor(),
                         focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
                         unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
                         unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
@@ -1433,6 +1462,12 @@ fun AddEditChandRoozDialog(
                     maxLines = 4,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                        unfocusedTextColor = glassPageContentColor(MaterialTheme.colorScheme.onSurface),
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        unfocusedLabelColor = dodotaMutedTextColor(),
+                        focusedPlaceholderColor = dodotaMutedTextColor(),
+                        unfocusedPlaceholderColor = dodotaMutedTextColor(),
                         focusedContainerColor = if (Glass.active) Glass.colors.popup else MaterialTheme.colorScheme.surface,
                         unfocusedContainerColor = if (Glass.active) Glass.colors.cell else MaterialTheme.colorScheme.surface,
                         unfocusedBorderColor = if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
@@ -1527,6 +1562,7 @@ fun AddEditChandRoozDialog(
                 }
             }
         }
+        }
     }
 
     if (showMultiDatePicker) {
@@ -1572,6 +1608,10 @@ fun PersianMultiDateCalendarDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides null,
+            LocalContentColor provides (if (Glass.active) Glass.colors.label else MaterialTheme.colorScheme.onSurface)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1985,6 +2025,7 @@ fun PersianMultiDateCalendarDialog(
                 }
                 }
             }
+        }
         }
     }
 }

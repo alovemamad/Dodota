@@ -73,6 +73,7 @@ import ir.mmd.dodota.ui.glass.LocalGlassTilt
 import ir.mmd.dodota.ui.glass.LocalModalBlurController
 import ir.mmd.dodota.ui.glass.ModalBlurController
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.glass.rememberGlassChrome
 import ir.mmd.dodota.ui.glass.rememberGlassTilt
 import ir.mmd.dodota.ui.navigation.BottomNavItem
@@ -526,7 +527,11 @@ fun DodotaApp(
             confirmButton = {
                 Button(
                     onClick = {
-                        AlarmSoundManager.stopAlarm(context, currentAlarm.notifId)
+                        AlarmSoundManager.stopAlarm(
+                            context = context,
+                            notifId = currentAlarm.notifId,
+                            clearSnoozeForReminderId = currentAlarm.reminderId
+                        )
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
@@ -534,6 +539,7 @@ fun DodotaApp(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .testTag("stop_alarm_button")
                 ) {
                     Icon(Icons.Default.AlarmOff, contentDescription = null)
@@ -554,8 +560,16 @@ fun DodotaApp(
                             minutes = snoozeMin
                         )
                     },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (Glass.active) Glass.colors.label else MaterialTheme.colorScheme.primary
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (Glass.active) Glass.colors.separator else MaterialTheme.colorScheme.outline
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .testTag("snooze_alarm_button")
                 ) {
                     Icon(Icons.Default.Snooze, contentDescription = null)
@@ -624,6 +638,7 @@ fun DodotaApp(
 
             Scaffold(
                 containerColor = glassPageContainerColor(),
+                contentColor = glassPageContentColor(),
                 contentWindowInsets = WindowInsets.safeDrawing,
                 bottomBar = {
                     if (!glassActive) {

@@ -123,9 +123,9 @@ object GlassPalette {
             dark = dark,
             tint = IosColors.tint(prefs.tint, dark),
             label = if (dark) Color.White else Color.Black,
-            label2 = if (dark) Color(0x9EEBEBF5) else Color(0x9E3C3C43),
-            label3 = if (dark) Color(0x4DEBEBF5) else Color(0x4D3C3C43),
-            separator = if (dark) Color(0x1FFFFFFF) else Color(0x293C3C43),
+            label2 = if (dark) Color(0xB8EBEBF5) else Color(0xA63C3C43),
+            label3 = if (dark) Color(0x73EBEBF5) else Color(0x5C3C3C43),
+            separator = if (dark) Color(0x26FFFFFF) else Color(0x293C3C43),
             fill = if (dark) Color(0x5C787880) else Color(0x33787880),
             fill2 = if (dark) Color(0x3D767680) else Color(0x1F767680),
             page = if (dark) Color.Black else Color(0xFFF2F2F7),
@@ -179,13 +179,17 @@ object GlassPalette {
 
 fun DrawScope.drawGlassWallpaper(kind: GlassWallpaper, dark: Boolean) {
     when (kind) {
-        GlassWallpaper.Live -> drawRect(
-            Brush.verticalGradient(
-                0f to (if (dark) Color(0xFF17191E) else Color(0xFFE4E8EF)),
-                0.52f to (if (dark) Color(0xFF0B0C0F) else Color(0xFFECEEF3)),
-                1f to (if (dark) Color.Black else Color(0xFFF2F2F7)),
-            ),
-        )
+        GlassWallpaper.Live -> {
+            drawRect(
+                Brush.verticalGradient(
+                    0f to (if (dark) Color(0xFF141824) else Color(0xFFDFE6F2)),
+                    0.52f to (if (dark) Color(0xFF0B0D14) else Color(0xFFEAEFF7)),
+                    1f to (if (dark) Color(0xFF040508) else Color(0xFFF2F5FA)),
+                ),
+            )
+            ellipseGlow(0.84f, 0.10f, 0.78f, 0.36f, if (dark) Color(0x3D3B82F6) else Color(0x3360A5FA))
+            ellipseGlow(0.14f, 0.62f, 0.72f, 0.34f, if (dark) Color(0x2E06B6D4) else Color(0x2938BDF8))
+        }
         GlassWallpaper.Lagoon -> {
             drawRect(
                 Brush.verticalGradient(
@@ -266,7 +270,7 @@ fun glassColorScheme(c: GlassColors): ColorScheme {
             surface = Color(0xFF1C1C1E),
             onSurface = white,
             surfaceVariant = Color(0xFF2C2C2E),
-            onSurfaceVariant = Color(0xFF9E9EA4),
+            onSurfaceVariant = Color(0xFFB8B8C0),
             surfaceTint = c.tint,
             inverseSurface = Color(0xFFF2F2F7),
             inverseOnSurface = Color.Black,
@@ -446,6 +450,11 @@ fun glassSurface(default: Color): Color = if (Glass.active) Glass.colors.cell el
 @ReadOnlyComposable
 fun glassPageContainerColor(default: Color = MaterialTheme.colorScheme.background): Color =
     if (Glass.active) Color.Transparent else default
+
+@Composable
+@ReadOnlyComposable
+fun glassPageContentColor(default: Color = MaterialTheme.colorScheme.onBackground): Color =
+    if (Glass.active) Glass.colors.label else default
 
 @Composable
 @ReadOnlyComposable

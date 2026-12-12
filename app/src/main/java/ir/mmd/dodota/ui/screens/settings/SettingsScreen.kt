@@ -70,8 +70,10 @@ import ir.mmd.dodota.ui.glass.GlassRow
 import ir.mmd.dodota.ui.glass.GlassSectionHeader
 import ir.mmd.dodota.ui.glass.GlassSwitchRow
 import ir.mmd.dodota.ui.glass.IosColors
+import ir.mmd.dodota.ui.glass.LocalGlassBackdrop
 import ir.mmd.dodota.ui.glass.glassBottomExtraPadding
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
+import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.getDodotaFontFamily
 import ir.mmd.dodota.util.AlarmSoundManager
@@ -174,6 +176,7 @@ fun SettingsScreen(
         }
         Scaffold(
             containerColor = glassPageContainerColor(),
+            contentColor = glassPageContentColor(),
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { paddingValues ->
             LazyColumn(
@@ -431,6 +434,7 @@ fun SettingsScreen(
     } else {
     Scaffold(
         containerColor = glassPageContainerColor(),
+        contentColor = glassPageContentColor(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             DodotaTopBar(
@@ -1068,6 +1072,10 @@ private fun TypographyCustomizationDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides null,
+            LocalContentColor provides (if (Glass.active) Glass.colors.label else MaterialTheme.colorScheme.onSurface)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1487,6 +1495,7 @@ private fun TypographyCustomizationDialog(
                     Text(stringResource(R.string.settings_font_apply_btn), fontWeight = FontWeight.Bold)
                 }
             }
+        }
         }
         }
     }
