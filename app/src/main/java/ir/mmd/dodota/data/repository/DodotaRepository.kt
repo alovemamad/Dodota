@@ -1,8 +1,10 @@
 package ir.mmd.dodota.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
 import ir.mmd.dodota.data.local.DodotaDatabase
 import ir.mmd.dodota.data.model.*
+import ir.mmd.dodota.ui.widget.WidgetUpdater
 import ir.mmd.dodota.util.AlarmScheduler
 import ir.mmd.dodota.util.PersianDateHelper
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +15,8 @@ import kotlinx.coroutines.flow.flowOn
 
 class DodotaRepository(
     private val db: DodotaDatabase,
-    private val alarmScheduler: AlarmScheduler? = null
+    private val alarmScheduler: AlarmScheduler? = null,
+    private val appContext: Context? = null
 ) {
 
     private companion object {
@@ -671,15 +674,47 @@ class DodotaRepository(
     fun getItemsForChecklist(checklistId: Long): Flow<List<ChecklistItemEntity>> =
         checklistDao.getItemsForChecklist(checklistId)
 
-    suspend fun insertChecklist(checklist: ChecklistEntity): Long = checklistDao.insertChecklist(checklist)
-    suspend fun updateChecklist(checklist: ChecklistEntity) = checklistDao.updateChecklist(checklist)
-    suspend fun deleteChecklist(checklist: ChecklistEntity) = checklistDao.deleteChecklist(checklist)
+    suspend fun insertChecklist(checklist: ChecklistEntity): Long {
+        val id = checklistDao.insertChecklist(checklist)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+        return id
+    }
 
-    suspend fun insertChecklistItem(item: ChecklistItemEntity): Long = checklistDao.insertChecklistItem(item)
-    suspend fun updateChecklistItem(item: ChecklistItemEntity) = checklistDao.updateChecklistItem(item)
-    suspend fun deleteChecklistItem(item: ChecklistItemEntity) = checklistDao.deleteChecklistItem(item)
-    suspend fun clearCheckedItems(checklistId: Long) = checklistDao.clearCheckedItems(checklistId)
-    suspend fun toggleItemChecked(itemId: Long, isChecked: Boolean) = checklistDao.toggleItemChecked(itemId, isChecked)
+    suspend fun updateChecklist(checklist: ChecklistEntity) {
+        checklistDao.updateChecklist(checklist)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+    }
+
+    suspend fun deleteChecklist(checklist: ChecklistEntity) {
+        checklistDao.deleteChecklist(checklist)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+    }
+
+    suspend fun insertChecklistItem(item: ChecklistItemEntity): Long {
+        val id = checklistDao.insertChecklistItem(item)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+        return id
+    }
+
+    suspend fun updateChecklistItem(item: ChecklistItemEntity) {
+        checklistDao.updateChecklistItem(item)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+    }
+
+    suspend fun deleteChecklistItem(item: ChecklistItemEntity) {
+        checklistDao.deleteChecklistItem(item)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+    }
+
+    suspend fun clearCheckedItems(checklistId: Long) {
+        checklistDao.clearCheckedItems(checklistId)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+    }
+
+    suspend fun toggleItemChecked(itemId: Long, isChecked: Boolean) {
+        checklistDao.toggleItemChecked(itemId, isChecked)
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+    }
 
     // Convert a checklist item into an actual expense transaction
     suspend fun convertChecklistItemToExpense(
@@ -688,7 +723,7 @@ class DodotaRepository(
         categoryId: Long?,
         checklistTitle: String
     ): Long {
-        return db.withTransaction {
+        val txId = db.withTransaction {
             val now = System.currentTimeMillis()
             val tx = TransactionEntity(
                 type = TransactionType.EXPENSE,
@@ -700,16 +735,18 @@ class DodotaRepository(
                 dateMillis = now,
                 timeString = timeFormatThreadLocal.get()!!.format(java.util.Date(now))
             )
-            val txId = addTransaction(tx)
+            val createdTxId = addTransaction(tx)
             checklistDao.updateChecklistItem(
                 item.copy(
                     isChecked = true,
                     isExpenseConverted = true,
-                    transactionId = txId
+                    transactionId = createdTxId
                 )
             )
-            txId
+            createdTxId
         }
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
+        return txId
     }
 
     // ----------------------------------------------------
@@ -753,6 +790,7 @@ class DodotaRepository(
             allIds
         }
         cancelledIds.forEach { alarmScheduler?.cancelReminder(it) }
+        appContext?.let { WidgetUpdater.refreshChecklistWidgets(it) }
     }
 }
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen Widgets (Dark) -->
+    <color name="widget_card_bg">#161922</color>
+    <color name="widget_card_border">#2B3140</color>
+    <color name="widget_text_primary">#F8FAFC</color>
+    <color name="widget_text_secondary">#94A3B8</color>
+    <color name="widget_text_checked">#64748B</color>
+    <color name="widget_checklist_divider">#2B3140</color>
+    <color name="widget_checklist_add_bg">#1E293B</color>
+    <color name="widget_checklist_add_fg">#60A5FA</color>
+    <color name="widget_checklist_check_border">#64748B</color>
+    <color name="widget_checklist_checked_fill">#10B981</color>
+    <color name="widget_checklist_amount_bg">#1E2430</color>
+    <color name="widget_btn_income_bg">#132E22</color>
+    <color name="widget_btn_income_border">#1E563B</color>
+    <color name="widget_btn_income_fg">#4ADE80</color>
+    <color name="widget_btn_expense_bg">#36181B</color>
+    <color name="widget_btn_expense_border">#6B262C</color>
+    <color name="widget_btn_expense_fg">#F87171</color>
+    <color name="widget_btn_checklist_bg">#172642</color>
+    <color name="widget_btn_checklist_border">#284578</color>
+    <color name="widget_btn_checklist_fg">#60A5FA</color>
+    <color name="widget_btn_reminder_bg">#352512</color>
+    <color name="widget_btn_reminder_border">#69471A</color>
+    <color name="widget_btn_reminder_fg">#FBBF24</color>
+</resources>

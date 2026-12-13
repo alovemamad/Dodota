@@ -2199,4 +2199,30 @@
     <string name="onboarding_theme_classic_colors">رنگ تم کلاسیک</string>
     <string name="onboarding_lang_currency_title">مدل عددها و واحد پول</string>
     <string name="onboarding_lang_currency_desc">مشخص کن مبالغ و عددها تو کل برنامه چطوری نشون داده بشن.</string>
+
+    <!-- Home-screen Widgets -->
+    <string name="widget_quick_label">دسترسی سریع</string>
+    <string name="widget_quick_description">ثبت فوری واریز، برداشت، چک‌لیست و یادآور</string>
+    <string name="widget_quick_income">واریز</string>
+    <string name="widget_quick_expense">برداشت</string>
+    <string name="widget_quick_checklist">چک‌لیست</string>
+    <string name="widget_quick_reminder">یادآور</string>
+
+    <string name="widget_checklist_label">چک‌لیست</string>
+    <string name="widget_checklist_description">تیک زدن سریع کارها و خریدها از صفحه اصلی</string>
+    <string name="widget_checklist_default_title">چک‌لیست</string>
+    <string name="widget_checklist_add_cd">افزودن مورد جدید</string>
+    <string name="widget_checklist_empty">هنوز چیزی ننوشتی، بزن بساز ✍️</string>
+    <string name="widget_pin_locked_message">برای دیدن، اپ رو باز کن 🔒</string>
+    <string name="widget_checklist_item_check_cd">تیک زدن</string>
+
+    <string name="widget_config_title">انتخاب چک‌لیست</string>
+    <string name="widget_config_subtitle">کدوم چک‌لیست رو روی ویجت نشون بدم؟</string>
+    <string name="widget_config_auto_option">خودکار (اولین سنجاق‌شده)</string>
+    <string name="widget_config_auto_desc">همیشه اولین چک‌لیست پین‌شده رو نشون میده</string>
+    <string name="widget_config_empty_title">هنوز چک‌لیستی نداری</string>
+    <string name="widget_config_empty_desc">ویجت رو بذار؛ به‌محض اینکه یه چک‌لیست بسازی و سنجاقش کنی، اینجا میاد.</string>
+    <string name="widget_config_pinned_badge">سنجاق‌شده</string>
+    <string name="widget_config_save_auto_btn">باشه، ویجت رو بذار</string>
+    <string name="widget_config_cancel_btn">بی‌خیال</string>
 </resources>

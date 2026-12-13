@@ -413,6 +413,9 @@ interface ChecklistDao {
     @Query("SELECT * FROM checklists ORDER BY createdAtMillis DESC")
     suspend fun getAllChecklistsSync(): List<ChecklistEntity>
 
+    @Query("SELECT * FROM checklists WHERE isArchived = 0 ORDER BY isPinned DESC, createdAtMillis DESC")
+    suspend fun getAllActiveChecklistsSync(): List<ChecklistEntity>
+
     @Query("SELECT * FROM checklists WHERE id = :id")
     suspend fun getChecklistById(id: Long): ChecklistEntity?
 
@@ -434,6 +437,12 @@ interface ChecklistDao {
     // Checklist Items
     @Query("SELECT * FROM checklist_items WHERE checklistId = :checklistId ORDER BY isChecked ASC, id ASC")
     fun getItemsForChecklist(checklistId: Long): Flow<List<ChecklistItemEntity>>
+
+    @Query("SELECT * FROM checklist_items WHERE checklistId = :checklistId ORDER BY isChecked ASC, id ASC")
+    suspend fun getItemsForChecklistSync(checklistId: Long): List<ChecklistItemEntity>
+
+    @Query("SELECT * FROM checklist_items WHERE id = :itemId LIMIT 1")
+    suspend fun getChecklistItemById(itemId: Long): ChecklistItemEntity?
 
     @Query("SELECT * FROM checklist_items ORDER BY id ASC")
     fun getAllChecklistItems(): Flow<List<ChecklistItemEntity>>

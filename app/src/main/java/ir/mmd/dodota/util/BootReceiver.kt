@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import ir.mmd.dodota.ui.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,7 +32,11 @@ class BootReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    AlarmHelper.rescheduleAllActiveRemindersSuspend(context.applicationContext)
+                    val appContext = context.applicationContext ?: context
+                    AlarmHelper.rescheduleAllActiveRemindersSuspend(appContext)
+                    if (action != Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+                        WidgetUpdater.refreshAllWidgets(appContext)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error rescheduling active reminders for action $action", e)
                 } finally {

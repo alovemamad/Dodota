@@ -109,8 +109,9 @@
         </receiver>
 
         <receiver
-            android:name=".ui.widget.DodotaQuickWidgetReceiver"
-            android:exported="true">
+            android:name=".ui.widget.QuickAccessWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_quick_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -120,26 +121,32 @@
         </receiver>
 
         <receiver
-            android:name=".ui.widget.DodotaInstallmentsWidgetReceiver"
-            android:exported="true">
+            android:name=".ui.widget.ChecklistWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_checklist_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/installments_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".ui.widget.DodotaChecklistWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="ir.mmd.dodota.widget.ACTION_CHECKLIST_TOGGLE_ITEM" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/checklist_widget_info" />
         </receiver>
+
+        <service
+            android:name=".ui.widget.ChecklistRemoteViewsService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <activity
+            android:name=".ui.widget.ChecklistWidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/widget_config_title"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <provider
             android:name="androidx.core.content.FileProvider"

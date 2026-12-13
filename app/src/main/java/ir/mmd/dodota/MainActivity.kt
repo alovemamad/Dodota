@@ -59,6 +59,7 @@ import ir.mmd.dodota.data.repository.DodotaRepository
 import ir.mmd.dodota.ui.DodotaApp
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.theme.DodotaTheme
+import ir.mmd.dodota.ui.widget.WidgetNavigation
 import ir.mmd.dodota.util.AlarmHelper
 import ir.mmd.dodota.util.AlarmSoundManager
 import ir.mmd.dodota.util.AndroidAlarmScheduler
@@ -74,6 +75,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var preferencesRepo: UserPreferencesRepository
     private lateinit var backupRepository: BackupRepository
     private val updatePromptRequestState = MutableStateFlow(false)
+    private val widgetRouteState = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -81,11 +83,12 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
 
         database = DodotaDatabase.getDatabase(applicationContext)
-        repository = DodotaRepository(database, AndroidAlarmScheduler(applicationContext))
+        repository = DodotaRepository(database, AndroidAlarmScheduler(applicationContext), applicationContext)
         preferencesRepo = UserPreferencesRepository(applicationContext)
         backupRepository = BackupRepository(applicationContext, database)
 
         handleAlarmIntent(intent)
+        handleWidgetIntent(intent)
 
         window.decorView.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
         val faLocale = java.util.Locale("fa", "IR")
@@ -95,6 +98,7 @@ class MainActivity : FragmentActivity() {
             val userPreferences by preferencesRepo.userPreferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences())
             val migrationError by DodotaDatabase.migrationErrorState.collectAsStateWithLifecycle()
             val updatePromptRequested by updatePromptRequestState.collectAsStateWithLifecycle()
+            val pendingWidgetRoute by widgetRouteState.collectAsStateWithLifecycle()
             PersianNumberFormatter.globalUseEnglishDigits = userPreferences.currency.isEnglishDigits
 
             CompositionLocalProvider(
@@ -118,7 +122,9 @@ class MainActivity : FragmentActivity() {
                                 backupRepository = backupRepository,
                                 userPreferences = userPreferences,
                                 openUpdateFromNotification = updatePromptRequested,
-                                onConsumeUpdateNotificationPrompt = { updatePromptRequestState.value = false }
+                                onConsumeUpdateNotificationPrompt = { updatePromptRequestState.value = false },
+                                pendingWidgetRoute = pendingWidgetRoute,
+                                onConsumeWidgetRoute = { widgetRouteState.value = null }
                             )
                         }
                     }
@@ -131,6 +137,16 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAlarmIntent(intent)
+        handleWidgetIntent(intent)
+    }
+
+    private fun handleWidgetIntent(intent: Intent?) {
+        if (intent == null || !intent.hasExtra(WidgetNavigation.EXTRA_WIDGET_ROUTE)) return
+        val rawRoute = intent.getStringExtra(WidgetNavigation.EXTRA_WIDGET_ROUTE)
+        intent.removeExtra(WidgetNavigation.EXTRA_WIDGET_ROUTE)
+        if (!rawRoute.isNullOrBlank()) {
+            widgetRouteState.value = WidgetNavigation.resolveValidRoute(rawRoute)
+        }
     }
 
     private fun handleAlarmIntent(intent: Intent?) {

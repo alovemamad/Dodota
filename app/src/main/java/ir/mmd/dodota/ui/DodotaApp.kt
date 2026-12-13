@@ -115,6 +115,7 @@ import ir.mmd.dodota.ui.components.UpdateDialog
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
+import ir.mmd.dodota.ui.widget.WidgetNavigation
 import ir.mmd.dodota.util.AlarmHelper
 import ir.mmd.dodota.util.AlarmSoundManager
 import ir.mmd.dodota.util.GitHubUpdateHelper
@@ -135,6 +136,13 @@ private val BOTTOM_BAR_ROUTES = setOf(
     Screen.Settings.route
 )
 
+private val AUTH_OR_SPLASH_ROUTES = setOf(
+    Screen.Splash.route,
+    Screen.Onboarding.route,
+    Screen.Lock.route,
+    Screen.Recovery.route
+)
+
 @Composable
 fun DodotaApp(
     repository: DodotaRepository,
@@ -143,7 +151,9 @@ fun DodotaApp(
     navController: NavHostController = rememberNavController(),
     userPreferences: UserPreferences = preferencesRepo.userPreferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences()).value,
     openUpdateFromNotification: Boolean = false,
-    onConsumeUpdateNotificationPrompt: () -> Unit = {}
+    onConsumeUpdateNotificationPrompt: () -> Unit = {},
+    pendingWidgetRoute: String? = null,
+    onConsumeWidgetRoute: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val accounts by repository.allAccounts.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -233,6 +243,17 @@ fun DodotaApp(
                     UpdateCheckCoordinator.runSilentBackgroundCheck(context, notifyUser = false)
                 }
             }
+        }
+    }
+
+    LaunchedEffect(pendingWidgetRoute, currentRoute) {
+        val rawRoute = pendingWidgetRoute ?: return@LaunchedEffect
+        if (currentRoute == null || currentRoute in AUTH_OR_SPLASH_ROUTES) return@LaunchedEffect
+        onConsumeWidgetRoute()
+        val targetRoute = WidgetNavigation.resolveValidRoute(rawRoute)
+        navController.navigate(targetRoute) {
+            popUpTo(Screen.Home.route) { inclusive = false }
+            launchSingleTop = true
         }
     }
 

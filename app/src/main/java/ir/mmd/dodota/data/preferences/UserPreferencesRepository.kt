@@ -14,6 +14,7 @@ import ir.mmd.dodota.data.model.GlassMaterial
 import ir.mmd.dodota.data.model.GlassPrefs
 import ir.mmd.dodota.data.model.GlassTint
 import ir.mmd.dodota.data.model.GlassWallpaper
+import ir.mmd.dodota.ui.widget.WidgetUpdater
 import ir.mmd.dodota.util.SecurityHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -374,6 +375,7 @@ class UserPreferencesRepository(private val context: Context) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.CURRENCY] = currency.name
         }
+        WidgetUpdater.refreshChecklistWidgets(context)
     }
 
     suspend fun setThemeMode(themeMode: AppThemeMode) {
@@ -411,6 +413,7 @@ class UserPreferencesRepository(private val context: Context) {
             preferences[PreferencesKeys.PIN_FAILED_ATTEMPTS] = 0
             preferences[PreferencesKeys.PIN_LOCKOUT_UNTIL_MILLIS] = 0L
         }
+        WidgetUpdater.refreshChecklistWidgets(context)
     }
 
     suspend fun disablePin() {
@@ -421,6 +424,7 @@ class UserPreferencesRepository(private val context: Context) {
             preferences[PreferencesKeys.PIN_FAILED_ATTEMPTS] = 0
             preferences[PreferencesKeys.PIN_LOCKOUT_UNTIL_MILLIS] = 0L
         }
+        WidgetUpdater.refreshChecklistWidgets(context)
     }
 
     suspend fun setBiometricEnabled(enabled: Boolean) {
@@ -441,6 +445,7 @@ class UserPreferencesRepository(private val context: Context) {
             preferences[PreferencesKeys.PIN_FAILED_ATTEMPTS] = 0
             preferences[PreferencesKeys.PIN_LOCKOUT_UNTIL_MILLIS] = 0L
         }
+        WidgetUpdater.refreshChecklistWidgets(context)
     }
 
     suspend fun updateBiometric(enabled: Boolean) {

@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.squareup.moshi.Moshi
 import ir.mmd.dodota.data.local.DodotaDatabase
 import ir.mmd.dodota.data.model.*
+import ir.mmd.dodota.ui.widget.WidgetUpdater
 import ir.mmd.dodota.util.ReceiptImageHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1431,6 +1432,7 @@ class BackupRepository(
                 }
             }
 
+            WidgetUpdater.refreshChecklistWidgets(context)
             Result.success(context.getString(ir.mmd.dodota.R.string.backup_repo_restore_success, payload.transactions.size.toString(), payload.accounts.size.toString()))
         } catch (e: Exception) {
             Result.failure(e)

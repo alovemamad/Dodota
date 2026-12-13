@@ -1,0 +1,63 @@
+تو یه توسعه‌دهنده ارشد اندروید (Kotlin) هستی. پروژه «دودوتا» (ir.mmd.dodota) یه اپ مالی فارسی/RTL با Compose، Room و Navigation Compose هست. فقط یه کار داری: ویجت‌های صفحه‌ی اصلی گوشی.
+
+قانون صرفه‌جویی در توکن: فقط کد لازم رو بنویس، بدون توضیح اضافه. فایل‌هایی که تغییر نمیکنن رو دوباره ننویس. فقط همین دو ویجت رو بساز، نه بیشتر. کد هر فایل فقط یک‌بار و کامل، با مسیر کامل. جواب رو کوتاه نگه دار؛ اگه طولانی شد، بنویس «ادامه» و منتظر من بمون.
+
+==================================================
+۰) ویجت‌های فعلی که باز نمیشن و ارور میدن
+==================================================
+اگه از قبل ویجتی توی پروژه هست، اول علت ارورش رو پیدا کن (گزارش حداکثر ۳ خط) و درستش کن. اگه ساختنش از نو سریع‌تره، حذفش کن و با دو ویجت پایین جایگزین کن. علت‌های رایج رو به‌ترتیب چک کن:
+- provider در AndroidManifest باید android:exported="true"، intent-filter «android.appwidget.action.APPWIDGET_UPDATE» و meta-data به فایل res/xml/..._info.xml داشته باشه.
+- در فایل info: initialLayout، previewLayout، minWidth/minHeight/targetCellWidth/targetCellHeight اشتباه یا ناقص.
+- layout از ویوهای پشتیبانی‌نشده در RemoteViews استفاده میکنه. فقط اینا مجازن: FrameLayout، LinearLayout، RelativeLayout، GridLayout، TextView، ImageView، Button، ImageButton، ProgressBar، ListView، GridView، StackView، ViewFlipper. (ConstraintLayout، CardView، EditText، Compose و ویوهای سفارشی کرش میکنن.)
+- RemoteViewsService بدون android:permission="android.permission.BIND_REMOTEVIEWS"، یا setRemoteAdapter ست نشده.
+- PendingIntent بدون FLAG_IMMUTABLE (یا برای template بدون FLAG_MUTABLE) روی اندروید ۱۲+ کرش میکنه.
+- دیتابیس روی Main Thread، یا استفاده از ViewModel/Hilt داخل Provider. در ویجت مستقیم از DodotaDatabase.getDatabase(context) استفاده کن.
+- drawable یا رنگ پشتیبانی‌نشده (gradient پیچیده، vector با attr تم) یا رفرنس به resource ناموجود.
+
+==================================================
+۱) تصمیم فنی
+==================================================
+- از Glance استفاده نکن. AppWidgetProvider کلاسیک + RemoteViews + XML ساده.
+- پس‌زمینه‌ها با shape گرد؛ رنگ روشن در values و رنگ تیره در values-night. ریشه‌ی layout با android:layoutDirection="rtl".
+- متن‌ها فارسی، خودمونی و کوتاه، داخل strings.xml.
+- updatePeriodMillis="0". آپدیت فقط وقتی داده تغییر کنه (بدون WorkManager و polling).
+- اگه قفل PIN اپ فعاله، ویجت‌ها هیچ مبلغ یا جزئیات مالی نشون ندن؛ فقط متن «برای دیدن، اپ رو باز کن 🔒». (ویجت اول داده‌ای نشون نمیده پس مشکلی نداره؛ این مورد برای ویجت دوم و مبلغ تخمینی آیتم‌هاست.)
+
+==================================================
+۲) ویجت اول: دسترسی سریع (جمع‌وجور)
+==================================================
+- اندازه‌ی ۴×۱ (قابل تغییر به ۲×۱)، کارت گرد.
+- دکمه‌های بزرگ و گرد با آیکون و متن: «واریز» (درآمد)، «برداشت» (هزینه)، «چک‌لیست». اگه جا بود دکمه‌ی چهارم «یادآور».
+- ضربه روی دکمه، اپ رو باز میکنه و مستقیم میره مرحله‌ی بعد (route های موجود در ui/navigation/Screen.kt):
+  • واریز ← Screen.AddTransaction.createRoute("INCOME")  یعنی add_transaction?type=INCOME
+  • برداشت ← Screen.AddTransaction.createRoute("EXPENSE")  یعنی add_transaction?type=EXPENSE
+  • چک‌لیست ← Screen.Checklists  یعنی checklists
+  • یادآور ← Screen.Reminders  یعنی reminders
+- پیاده‌سازی: هر دکمه یه PendingIntent.getActivity با FLAG_IMMUTABLE به MainActivity، با extra به اسم "widget_route" (رشته‌ی route) و requestCode جدا برای هر دکمه. بدون دیتابیس.
+- در MainActivity (onCreate و onNewIntent) این extra رو بخون. بعد از رد شدن Splash و قفل PIN (کاربر وارد شد)، با navController به همون route برو. اگه اپ قفله، اول PIN بخواد و بعدش همون صفحه باز بشه. extra بعد از مصرف پاک بشه که با چرخش صفحه دوباره اجرا نشه. route نامعتبر یعنی Home. (فعلاً MainActivity فقط handleAlarmIntent داره؛ این رو بدون خراب کردنش اضافه کن.)
+
+==================================================
+۳) ویجت دوم: چک‌لیست (شبیه ویجت Reminder سامسونگ)
+==================================================
+مدل داده‌ی موجود:
+- ChecklistEntity(id, title, category, colorHex, createdAtMillis, isPinned, isArchived)
+- ChecklistItemEntity(id, checklistId, text, estimatedAmount, isChecked, isExpenseConverted, transactionId, createdAtMillis)
+- ChecklistDao: getAllActiveChecklists()، getAllChecklistsSync()، getItemsForChecklist(checklistId)، getAllChecklistItemsSync()، insertChecklistItem و ... (نام دقیق متدها رو از DodotaDaos.kt بخون)
+
+طراحی:
+- اندازه‌ی ۲×۲ تا ۴×۴، قابل تغییر اندازه، کارت گرد.
+- بالا: اسم چک‌لیست با رنگ colorHex، و سمت دیگه دکمه‌ی «+».
+- هر ردیف: دایره‌ی تیک (خالی یا پر)، متن آیتم، و اگه estimatedAmount بیشتر از صفره مبلغ کوچیک با فرمت فارسی کنارش. آیتم تیک‌خورده کم‌رنگ و خط‌خورده باشه و بره آخر لیست.
+- حالت خالی: «هنوز چیزی ننوشتی، بزن بساز ✍️».
+
+رفتار:
+- ضربه روی دایره: isChecked همون آیتم در دیتابیس عوض بشه، بدون باز شدن اپ، و ویجت همون لحظه refresh بشه.
+- پیاده‌سازی: ListView با RemoteViewsService + RemoteViewsFactory. در onDataSetChanged از runBlocking برای خوندن دیتابیس استفاده کن (در این متد مجازه). setPendingIntentTemplate با PendingIntent.getBroadcast و FLAG_MUTABLE، و در هر ردیف setOnClickFillInIntent با extra ی itemId. BroadcastReceiver (یا onReceive همون Provider) با goAsync و Dispatchers.IO تیک رو در دیتابیس بنویسه و بعد AppWidgetManager.notifyAppWidgetViewDataChanged صدا بزنه.
+- ضربه روی «+» و روی عنوان: اپ رو روی Screen.Checklists باز کنه (با همون extra ی widget_route).
+- انتخاب چک‌لیست: یه Configuration Activity ساده (لیست چک‌لیست‌های فعال با رنگ و اسم) هنگام اضافه کردن ویجت، و ذخیره‌ی انتخاب در SharedPreferences به ازای appWidgetId. اگه چک‌لیست انتخاب‌شده حذف شده بود یا چیزی انتخاب نشده بود، اولین چک‌لیست سنجاق‌شده، و اگه هیچی نبود پیام حالت خالی.
+- همگام‌سازی با اپ: یه تابع کمکی WidgetUpdater.refreshChecklistWidgets(context) بساز و بعد از هر تغییر چک‌لیست در اپ (تیک، افزودن، حذف آیتم) صداش بزن (ChecklistsScreen یا Repository). فقط notifyAppWidgetViewDataChanged.
+
+==================================================
+۴) خروجی
+==================================================
+فایل‌های جدید و تغییرکرده با مسیر کامل: دو Provider، RemoteViewsService و Factory، Configuration Activity، layoutها، drawableها، res/xml/*_info.xml، تغییرات AndroidManifest و MainActivity، WidgetUpdater. در آخر یه چک‌لیست تست ۵ خطی: اضافه کردن هر دو ویجت، تیک زدن بدون باز شدن اپ، دکمه‌ی واریز تا صفحه‌ی افزودن تراکنش، رفتار با PIN فعال، و ریستارت گوشی.
