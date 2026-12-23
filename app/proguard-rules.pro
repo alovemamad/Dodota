@@ -41,3 +41,11 @@
 # Liquid Glass Backdrop
 -keep class com.kyant.backdrop.** { *; }
 -keepclassmembers class com.kyant.backdrop.** { *; }
+
+# ML Kit Text Recognition (bundled offline) & CameraX
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.**
+-keep class androidx.camera.** { *; }
+-dontwarn androidx.camera.**
+

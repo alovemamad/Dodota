@@ -25,6 +25,10 @@
     <!-- Biometric authentication -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- Optional camera permission for offline bank card scanning -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <queries>
         <!-- Package queries for Telegram app intent support -->
         <package android:name="org.telegram.messenger" />

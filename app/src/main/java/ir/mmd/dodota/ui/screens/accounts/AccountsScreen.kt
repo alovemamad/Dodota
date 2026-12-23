@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,7 @@ import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
+import ir.mmd.dodota.ui.screens.accounts.scan.ScannedCard
 import ir.mmd.dodota.util.PersianNumberFormatter
 import kotlinx.coroutines.launch
 
@@ -66,7 +68,10 @@ fun AccountsScreen(
     repository: DodotaRepository,
     onBack: () -> Unit,
     onNavigateToDetail: (Long) -> Unit,
-    onNavigateToCardsManager: () -> Unit = {}
+    onNavigateToCardsManager: () -> Unit = {},
+    onNavigateToCardScan: () -> Unit = {},
+    scannedCardPrefill: ScannedCard? = null,
+    onConsumeScannedCardPrefill: () -> Unit = {}
 ) {
     var showAddAccountDialog by remember { mutableStateOf(false) }
     var showInternalTransferDialog by remember { mutableStateOf(false) }
@@ -87,6 +92,13 @@ fun AccountsScreen(
                 title = stringResource(R.string.accounts_title),
                 onBackClick = onBack,
                 actions = {
+                    DodotaTopBarActionButton(
+                        icon = Icons.Default.DocumentScanner,
+                        contentDescription = stringResource(R.string.card_scan_action_cd),
+                        onClick = onNavigateToCardScan,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("accounts_scan_card_button")
+                    )
                     DodotaPrintIconButton(
                         onClick = { showPrintDialog = true },
                         testTag = "accounts_print_button"
@@ -329,6 +341,23 @@ fun AccountsScreen(
                     )
                     Toast.makeText(context, context.getString(R.string.accounts_saved_toast), Toast.LENGTH_SHORT).show()
                     showAddAccountDialog = false
+                }
+            }
+        )
+    }
+
+    if (scannedCardPrefill != null) {
+        AddOrEditBankCardDialog(
+            initialAccount = null,
+            currency = userPreferences.currency,
+            prefill = scannedCardPrefill,
+            onScanWithCamera = onNavigateToCardScan,
+            onDismiss = { onConsumeScannedCardPrefill() },
+            onSave = { newEntity ->
+                coroutineScope.launch {
+                    repository.insertAccount(newEntity)
+                    Toast.makeText(context, context.getString(R.string.cards_saved_toast), Toast.LENGTH_SHORT).show()
+                    onConsumeScannedCardPrefill()
                 }
             }
         )

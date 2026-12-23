@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +66,7 @@ import ir.mmd.dodota.ui.components.dodotaMutedTextColor
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.glass.glassPageContentColor
+import ir.mmd.dodota.ui.screens.accounts.scan.ScannedCard
 import ir.mmd.dodota.util.PersianNumberFormatter
 import kotlinx.coroutines.launch
 
@@ -73,7 +75,10 @@ fun CardsManagerScreen(
     accounts: List<AccountEntity>,
     userPreferences: UserPreferences,
     repository: DodotaRepository,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onNavigateToCardScan: () -> Unit = {},
+    scannedCardPrefill: ScannedCard? = null,
+    onConsumeScannedCardPrefill: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -81,6 +86,13 @@ fun CardsManagerScreen(
     var editingAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var deletingAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+
+    LaunchedEffect(scannedCardPrefill) {
+        if (scannedCardPrefill != null) {
+            editingAccount = null
+            showAddOrEditDialog = true
+        }
+    }
 
     val activeCards = remember(accounts, searchQuery) {
         accounts.filter { it.isActive }.filter { acc ->
@@ -101,6 +113,13 @@ fun CardsManagerScreen(
                 title = stringResource(R.string.cards_title),
                 onBackClick = onBack,
                 actions = {
+                    DodotaTopBarActionButton(
+                        icon = Icons.Default.DocumentScanner,
+                        contentDescription = stringResource(R.string.card_scan_action_cd),
+                        onClick = onNavigateToCardScan,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("cards_scan_card_button")
+                    )
                     DodotaTopBarActionButton(
                         icon = Icons.Default.AddCard,
                         contentDescription = stringResource(R.string.cards_add_btn),
@@ -183,9 +202,12 @@ fun CardsManagerScreen(
         AddOrEditBankCardDialog(
             initialAccount = editingAccount,
             currency = userPreferences.currency,
+            prefill = if (editingAccount == null) scannedCardPrefill else null,
+            onScanWithCamera = if (editingAccount == null) onNavigateToCardScan else null,
             onDismiss = {
                 showAddOrEditDialog = false
                 editingAccount = null
+                onConsumeScannedCardPrefill()
             },
             onSave = { updatedEntity ->
                 coroutineScope.launch {
@@ -198,6 +220,7 @@ fun CardsManagerScreen(
                     }
                     showAddOrEditDialog = false
                     editingAccount = null
+                    onConsumeScannedCardPrefill()
                 }
             }
         )
@@ -272,14 +295,14 @@ private fun parseExpiryYearAndMonth(raw: String): Pair<String, String> {
  * - Top Row:
  *   Right side: Official Bank Logo + Persian Bank Name ("بانک سپه") + English Subtitle ("BANK SEPAH")
  *   Left side: Classic Shetab "کارت نقدی / Debit Card" badge + Quick Edit/Delete/CopyAll icons
- * - Upper-Center above curve: Account Number (شماره حساب) e.g. 313138809 (tappable to copy)
+ * - Upper-Center above curve: Account Number (شماره حساب) e.g. 000000000 (tappable to copy)
  * - Middle Curved Horizon Line: Signature two-tone metallic upper body + arabesque patterned lower body
- * - Along the Horizon Curve: `شبا: IR240150000010840501463560` (tappable to copy)
- * - Center: Large embossed 16-digit Card Number `5892   1016   2076   1128` (tappable to copy)
- * - Below Card Number: Cardholder Name (`محمدرضا حسین پور`) (tappable to copy)
+ * - Along the Horizon Curve: `شبا: IR000000000000000000000000` (tappable to copy)
+ * - Center: Large embossed 16-digit Card Number `XXXX   XXXX   XXXX   XXXX` (tappable to copy)
+ * - Below Card Number: Cardholder Name (`نام صاحب کارت`) (tappable to copy)
  * - Bottom Corners:
  *   Right Corner: `تاریخ انقضا: 08/08` (tappable to copy)
- *   Left Corner: `CVV2: 704` (tappable to copy)
+ *   Left Corner: `CVV2: 123` (tappable to copy)
  */
 @Composable
 private fun RealisticIranianBankCardItem(
@@ -840,7 +863,7 @@ private fun RealisticIranianBankCardItem(
                                 }
                             }
 
-                            // CVV2: strictly LTR format (e.g. CVV2: 615)
+                            // CVV2: strictly LTR format (e.g. CVV2: 123)
                             val cleanCvv2 = remember(account.cvv2) {
                                 PersianNumberFormatter.toEnglishDigits(account.cvv2).filter { it.isDigit() }
                             }
@@ -1019,29 +1042,55 @@ private fun RealisticIranianBankCardItem(
 fun AddOrEditBankCardDialog(
     initialAccount: AccountEntity?,
     currency: ir.mmd.dodota.data.model.AppCurrency,
+    prefill: ScannedCard? = null,
+    onScanWithCamera: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (AccountEntity) -> Unit
 ) {
     val context = LocalContext.current
-    var name by remember { mutableStateOf(initialAccount?.name ?: "") }
-    var bankName by remember { mutableStateOf(initialAccount?.bankName ?: "بانک سپه") }
-    var cardHolderName by remember { mutableStateOf(initialAccount?.cardHolderName ?: "") }
-    var cardNumber by remember { mutableStateOf(initialAccount?.cardNumber ?: "") }
-    var cvv2 by remember { mutableStateOf(initialAccount?.cvv2 ?: "") }
-    val initialExpParts = remember(initialAccount?.expiryDate) {
-        parseExpiryYearAndMonth(initialAccount?.expiryDate ?: "")
+    val effectivePrefill = if (initialAccount == null) prefill else null
+    val detectedFromPrefill = remember(effectivePrefill?.cardNumber) {
+        val number = effectivePrefill?.cardNumber.orEmpty()
+        if (number.isNotBlank()) IranianBanksCatalog.resolveBank("", number) else null
     }
-    var expiryYear by remember { mutableStateOf(initialExpParts.first) }
-    var expiryMonth by remember { mutableStateOf(initialExpParts.second) }
-    var shebaNumber by remember { mutableStateOf(initialAccount?.shebaNumber ?: "") }
-    var accountNumber by remember { mutableStateOf(initialAccount?.accountNumber ?: "") }
-    var description by remember { mutableStateOf(initialAccount?.cardOrAccountDescription ?: "") }
-    var balanceText by remember { mutableStateOf(initialAccount?.balance?.toString() ?: "") }
+    var name by remember(initialAccount, effectivePrefill) {
+        mutableStateOf(initialAccount?.name ?: detectedFromPrefill?.persianName ?: "")
+    }
+    var bankName by remember(initialAccount, effectivePrefill) {
+        mutableStateOf(initialAccount?.bankName ?: detectedFromPrefill?.persianName ?: "بانک سپه")
+    }
+    var cardHolderName by remember(initialAccount, effectivePrefill) {
+        mutableStateOf(initialAccount?.cardHolderName ?: effectivePrefill?.holderName.orEmpty())
+    }
+    var cardNumber by remember(initialAccount, effectivePrefill) {
+        mutableStateOf(initialAccount?.cardNumber ?: effectivePrefill?.cardNumber.orEmpty())
+    }
+    var cvv2 by remember(initialAccount, effectivePrefill) {
+        mutableStateOf(initialAccount?.cvv2 ?: effectivePrefill?.cvv2.orEmpty())
+    }
+    val initialExpParts = remember(initialAccount?.expiryDate, effectivePrefill) {
+        if (initialAccount != null) {
+            parseExpiryYearAndMonth(initialAccount.expiryDate)
+        } else {
+            (effectivePrefill?.expiryYear.orEmpty()) to (effectivePrefill?.expiryMonth.orEmpty())
+        }
+    }
+    var expiryYear by remember(initialAccount, effectivePrefill) { mutableStateOf(initialExpParts.first) }
+    var expiryMonth by remember(initialAccount, effectivePrefill) { mutableStateOf(initialExpParts.second) }
+    var shebaNumber by remember(initialAccount, effectivePrefill) {
+        mutableStateOf(initialAccount?.shebaNumber ?: effectivePrefill?.sheba.orEmpty())
+    }
+    var accountNumber by remember(initialAccount, effectivePrefill) {
+        mutableStateOf(initialAccount?.accountNumber ?: effectivePrefill?.accountNumber.orEmpty())
+    }
+    var description by remember(initialAccount) { mutableStateOf(initialAccount?.cardOrAccountDescription ?: "") }
+    var balanceText by remember(initialAccount) { mutableStateOf(initialAccount?.balance?.toString() ?: "") }
 
     val colors = listOf("#475569", "#1E3A8A", "#059669", "#991B1B", "#78350F", "#581C87", "#0F766E")
-    var selectedColor by remember {
+    var selectedColor by remember(initialAccount, effectivePrefill) {
         mutableStateOf(
             initialAccount?.colorHex
+                ?: detectedFromPrefill?.primaryColorHex
                 ?: IranianBanksCatalog.resolveBank(bankName)?.primaryColorHex
                 ?: colors[0]
         )
@@ -1096,6 +1145,29 @@ fun AddOrEditBankCardDialog(
         },
         onDismiss = onDismiss
     ) {
+        if (initialAccount == null && onScanWithCamera != null) {
+            OutlinedButton(
+                onClick = onScanWithCamera,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("card_dialog_scan_camera_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DocumentScanner,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.card_scan_with_camera_btn),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
         // Graphical Bank Selector Row (opens full 33-bank logo pack)
         Surface(
             shape = RoundedCornerShape(18.dp),

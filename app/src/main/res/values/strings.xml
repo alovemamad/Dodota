@@ -2225,4 +2225,37 @@
     <string name="widget_config_pinned_badge">سنجاق‌شده</string>
     <string name="widget_config_save_auto_btn">باشه، ویجت رو بذار</string>
     <string name="widget_config_cancel_btn">بی‌خیال</string>
+
+    <!-- Bank Card Scanner -->
+    <string name="card_scan_title">اسکن کارت بانکی</string>
+    <string name="card_scan_action_cd">اسکن کارت</string>
+    <string name="card_scan_with_camera_btn">اسکن با دوربین 📷</string>
+    <string name="card_scan_hint_steady">کارتت رو تو کادر بگیر، ثابت نگه‌ش دار 📷</string>
+    <string name="card_scan_hint_light">نور رو بیشتر کن، بازتاب داره</string>
+    <string name="card_scan_hint_rotate">کارت رو بچرخون، عمودیه؟</string>
+    <string name="card_scan_hint_timeout">یکی دو رقمش رو درست نخوندم، خودت چک کن</string>
+    <string name="card_scan_hint_back">پشت کارت رو تو کادر بگیر تا CVV2 و شبا رو بخونم</string>
+    <string name="card_scan_chip_number">شماره</string>
+    <string name="card_scan_chip_expiry">تاریخ</string>
+    <string name="card_scan_chip_cvv2">CVV2</string>
+    <string name="card_scan_chip_sheba">شبا</string>
+    <string name="card_scan_manual_btn">خودم پر می‌کنم</string>
+    <string name="card_scan_done_btn">تموم شد</string>
+    <string name="card_scan_gallery_btn">انتخاب از گالری</string>
+    <string name="card_scan_gallery_cd">اسکن عکس کارت از گالری</string>
+    <string name="card_scan_gallery_empty_toast">اطلاعات معتبری تو این عکس پیدا نشد</string>
+    <string name="card_scan_gallery_error_toast">باز کردن عکس انجام نشد</string>
+    <string name="card_scan_torch_on_cd">روشن کردن فلش</string>
+    <string name="card_scan_torch_off_cd">خاموش کردن فلش</string>
+    <string name="card_scan_flip_prompt_title">پشت کارت رو هم اسکن کنیم؟</string>
+    <string name="card_scan_flip_prompt_desc">شماره و تاریخ گرفته شد. برای CVV2 یا شبا می‌تونی کارت رو برگردونی.</string>
+    <string name="card_scan_flip_yes_btn">آره، پشت کارت</string>
+    <string name="card_scan_permission_title">دسترسی دوربین لازمه</string>
+    <string name="card_scan_permission_desc">برای خوندن خودکار شماره کارت، دوربین رو باز کن. همه‌چی آفلاین و روی گوشی خودته و هیچ عکسی ذخیره نمیشه.</string>
+    <string name="card_scan_permission_allow_btn">اجازه دوربین</string>
+    <string name="card_scan_permission_settings_btn">باز کردن تنظیمات</string>
+    <string name="card_scan_no_camera_title">دوربین در دسترس نیست</string>
+    <string name="card_scan_no_camera_desc">می‌تونی یه عکس از کارتت رو از گالری انتخاب کنی یا دستی واردش کنی.</string>
+    <string name="card_scan_privacy_note">کاملاً آفلاین • هیچ عکسی ذخیره نمیشه</string>
 </resources>
+

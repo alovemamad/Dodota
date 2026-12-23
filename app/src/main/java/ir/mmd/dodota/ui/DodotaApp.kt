@@ -81,6 +81,8 @@ import ir.mmd.dodota.ui.navigation.Screen
 import ir.mmd.dodota.ui.screens.accounts.AccountDetailScreen
 import ir.mmd.dodota.ui.screens.accounts.AccountsScreen
 import ir.mmd.dodota.ui.screens.accounts.CardsManagerScreen
+import ir.mmd.dodota.ui.screens.accounts.scan.CardScanScreen
+import ir.mmd.dodota.ui.screens.accounts.scan.ScannedCard
 import ir.mmd.dodota.ui.screens.assets.AssetsScreen
 import ir.mmd.dodota.ui.screens.auth.LockScreen
 import ir.mmd.dodota.ui.screens.auth.RecoveryScreen
@@ -140,7 +142,8 @@ private val AUTH_OR_SPLASH_ROUTES = setOf(
     Screen.Splash.route,
     Screen.Onboarding.route,
     Screen.Lock.route,
-    Screen.Recovery.route
+    Screen.Recovery.route,
+    Screen.CardScan.route
 )
 
 @Composable
@@ -173,6 +176,8 @@ fun DodotaApp(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    var cardScanTarget by remember { mutableStateOf<String?>(null) }
+    var pendingScannedCard by remember { mutableStateOf<ScannedCard?>(null) }
     val coroutineScope = rememberCoroutineScope()
     val glassStyle = LocalDodotaGlassStyle.current
     val modalBlurController = remember { ModalBlurController() }
@@ -986,6 +991,15 @@ fun DodotaApp(
                     },
                     onNavigateToCardsManager = {
                         navController.navigate(Screen.CardsManager.route)
+                    },
+                    onNavigateToCardScan = {
+                        cardScanTarget = Screen.Accounts.route
+                        navController.navigate(Screen.CardScan.route)
+                    },
+                    scannedCardPrefill = if (cardScanTarget == Screen.Accounts.route) pendingScannedCard else null,
+                    onConsumeScannedCardPrefill = {
+                        pendingScannedCard = null
+                        if (cardScanTarget == Screen.Accounts.route) cardScanTarget = null
                     }
                 )
             }
@@ -996,7 +1010,33 @@ fun DodotaApp(
                     accounts = accounts,
                     userPreferences = userPreferences,
                     repository = repository,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onNavigateToCardScan = {
+                        cardScanTarget = Screen.CardsManager.route
+                        navController.navigate(Screen.CardScan.route)
+                    },
+                    scannedCardPrefill = if (cardScanTarget == Screen.CardsManager.route) pendingScannedCard else null,
+                    onConsumeScannedCardPrefill = {
+                        pendingScannedCard = null
+                        if (cardScanTarget == Screen.CardsManager.route) cardScanTarget = null
+                    }
+                )
+            }
+
+            // Offline Bank Card Scanner (transient in-memory handoff; no card data in route args)
+            composable(Screen.CardScan.route) {
+                CardScanScreen(
+                    onScanComplete = { scanned ->
+                        pendingScannedCard = scanned
+                        navController.popBackStack()
+                    },
+                    onManualEntry = {
+                        pendingScannedCard = ScannedCard()
+                        navController.popBackStack()
+                    },
+                    onClose = {
+                        navController.popBackStack()
+                    }
                 )
             }
 

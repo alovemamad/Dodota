@@ -444,7 +444,7 @@ object IranianBanksCatalog {
             cleanAcc.isNotBlank() -> cleanAcc
             cleanCard.length >= 10 -> cleanCard.drop(6)
             cleanCard.isNotEmpty() -> cleanCard
-            else -> "10840501463"
+            else -> "00000000000"
         }
         val bban19 = core.padStart(19, '0').takeLast(19)
         val check = when (bankCode) {

@@ -17,3 +17,10 @@ local.properties
 .env
 debug.keystore
 *.jks
+public/assets/aistudio/
+.aistudio/
+*.heic
+*.jpg
+*.jpeg
+!app/src/main/res/**/*.jpg
+!app/src/main/res/**/*.jpeg
