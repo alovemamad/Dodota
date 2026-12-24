@@ -760,6 +760,7 @@
     <string name="debt_rem_desc_remaining">مانده: %1$s</string>
     <string name="debt_rem_desc_amount">مبلغ: %1$s</string>
     <string name="debt_saved_owe_toast">بدهی ثبت شد ✓</string>
+    <string name="common_save_err_toast">ذخیره نشد، دوباره تلاش کن</string>
     <string name="debt_saved_receivable_toast">طلب ثبت شد ✓</string>
     <string name="debt_updated_owe_toast">بدهی به‌روز شد ✓</string>
     <string name="debt_updated_receivable_toast">طلب به‌روز شد ✓</string>

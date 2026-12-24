@@ -125,7 +125,7 @@ fun DebtDetailScreen(
             val paidSoFar = d.paidAmount.coerceIn(0L, d.totalAmount)
             val remaining = (d.totalAmount - paidSoFar).coerceAtLeast(0L)
             val isOwe = d.type == DebtType.DEBT_I_OWE
-            val isCheck = d.isCheck || d.personOrCompanyName.contains("چک") || d.notes.contains("چک")
+            val isCheck = d.isCheck
             val accentColor = when {
                 isCheck -> DetailCheckGold
                 isOwe -> ExpenseRed
@@ -429,7 +429,7 @@ fun DebtDetailScreen(
     if (showPaymentDialog && debt != null) {
         val d = debt!!
         val isOwe = d.type == DebtType.DEBT_I_OWE
-        val isCheck = d.isCheck || d.personOrCompanyName.contains("چک") || d.notes.contains("چک")
+        val isCheck = d.isCheck
         val activeAccounts = remember(accounts) { accounts.filter { it.isActive }.ifEmpty { accounts } }
         var paymentAmountText by remember(d.id) { mutableStateOf("") }
         var paymentNote by remember(d.id) { mutableStateOf("") }

@@ -602,6 +602,18 @@ fun ChandRoozScreen(
                 coroutineScope.launch {
                     if (updatedRecord.id == 0L) {
                         repository.insertChandRoozRecord(updatedRecord)
+                        if (selectedFilterCategory != null && updatedRecord.category != selectedFilterCategory) {
+                            selectedFilterCategory = null
+                        }
+                        if (searchQuery.isNotBlank() &&
+                            !updatedRecord.title.contains(searchQuery, ignoreCase = true) &&
+                            !updatedRecord.location.contains(searchQuery, ignoreCase = true) &&
+                            !updatedRecord.note.contains(searchQuery, ignoreCase = true) &&
+                            !updatedRecord.customCategory.contains(searchQuery, ignoreCase = true) &&
+                            !context.getString(updatedRecord.category.titleRes).contains(searchQuery, ignoreCase = true)
+                        ) {
+                            searchQuery = ""
+                        }
                     } else {
                         repository.updateChandRoozRecord(updatedRecord)
                     }

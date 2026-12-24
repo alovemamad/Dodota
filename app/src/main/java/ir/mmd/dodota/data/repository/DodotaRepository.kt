@@ -582,7 +582,17 @@ class DodotaRepository(
     suspend fun getTransactionsInRangeSync(startMillis: Long, endMillis: Long): List<TransactionEntity> =
         transactionDao.getTransactionsInRangeSync(startMillis, endMillis)
 
-    suspend fun saveBudget(budget: BudgetEntity): Long = budgetDao.insertBudget(budget)
+    suspend fun saveBudget(budget: BudgetEntity): Long {
+        if (budget.id == 0L) {
+            val existing = budgetDao.getBudget(budget.categoryId, budget.monthKey)
+            if (existing != null) {
+                val updated = budget.copy(id = existing.id)
+                budgetDao.updateBudget(updated)
+                return existing.id
+            }
+        }
+        return budgetDao.insertBudget(budget)
+    }
     suspend fun deleteBudget(budget: BudgetEntity) = budgetDao.deleteBudget(budget)
 
     // ----------------------------------------------------

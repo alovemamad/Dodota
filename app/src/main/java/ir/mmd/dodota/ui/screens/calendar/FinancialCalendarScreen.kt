@@ -126,7 +126,7 @@ fun FinancialCalendarScreen(
         debts.forEach { debt ->
             val due = debt.dueDateMillis ?: return@forEach
             val pDate = PersianDateHelper.gregorianMillisToPersian(due)
-            val isCheck = debt.isCheck || debt.personOrCompanyName.contains("چک") || debt.notes.contains("چک")
+            val isCheck = debt.isCheck
             val color = when {
                 isCheck -> CalendarCheckGold
                 debt.type == DebtType.DEBT_I_OWE -> CalendarDebtRed

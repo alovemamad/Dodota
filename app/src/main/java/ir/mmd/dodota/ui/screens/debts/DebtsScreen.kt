@@ -117,7 +117,7 @@ fun DebtsScreen(
 
     // Item 11: Exclude checks from Debts & Receivables screen
     val nonCheckDebts = remember(debts) {
-        debts.filter { !(it.isCheck || it.personOrCompanyName.contains("چک") || it.notes.contains("چک")) }
+        debts.filter { !it.isCheck }
     }
 
     val sideAllItems = remember(nonCheckDebts, selectedSide) {
@@ -533,49 +533,63 @@ fun DebtsScreen(
 
                 val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
                     coroutineScope.launch {
-                        val debtId = repository.addDebt(
-                            DebtEntity(
-                                type = selectedSide,
-                                personOrCompanyName = titleOrName,
-                                totalAmount = totalAmount,
-                                paidAmount = safePaid,
-                                dueDateMillis = effectiveDueDate,
-                                notes = notes,
-                                isCheck = false,
-                                checkNumber = "",
-                                status = initialStatus
+                        try {
+                            val debtId = repository.addDebt(
+                                DebtEntity(
+                                    type = selectedSide,
+                                    personOrCompanyName = titleOrName,
+                                    totalAmount = totalAmount,
+                                    paidAmount = safePaid,
+                                    dueDateMillis = effectiveDueDate,
+                                    notes = notes,
+                                    isCheck = false,
+                                    checkNumber = "",
+                                    status = initialStatus
+                                )
                             )
-                        )
 
-                        if (needsReminder && resolvedTriggerMillis != null) {
-                            val remTitle = context.getString(
-                                if (selectedSide == DebtType.DEBT_I_OWE) R.string.debt_rem_title_owe else R.string.debt_rem_title_receivable,
-                                titleOrName
-                            )
-                            val remDesc = context.getString(
-                                R.string.debt_rem_desc_remaining,
-                                PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
-                            )
-                            val remId = repository.syncTargetReminder(
-                                targetType = ReminderTargetType.DEBT,
-                                targetId = debtId,
-                                title = remTitle,
-                                description = remDesc,
-                                dueDateTimeMillis = resolvedTriggerMillis,
-                                offsetDays = offsetDays,
-                                enabled = true
-                            )
-                            if (remId != null) {
-                                handleScheduleOutcome(AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis))
+                            if (needsReminder && resolvedTriggerMillis != null) {
+                                val remTitle = context.getString(
+                                    if (selectedSide == DebtType.DEBT_I_OWE) R.string.debt_rem_title_owe else R.string.debt_rem_title_receivable,
+                                    titleOrName
+                                )
+                                val remDesc = context.getString(
+                                    R.string.debt_rem_desc_remaining,
+                                    PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
+                                )
+                                val remId = repository.syncTargetReminder(
+                                    targetType = ReminderTargetType.DEBT,
+                                    targetId = debtId,
+                                    title = remTitle,
+                                    description = remDesc,
+                                    dueDateTimeMillis = resolvedTriggerMillis,
+                                    offsetDays = offsetDays,
+                                    enabled = true
+                                )
+                                if (remId != null) {
+                                    handleScheduleOutcome(AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis))
+                                }
                             }
-                        }
 
-                        Toast.makeText(
-                            context,
-                            context.getString(if (selectedSide == DebtType.DEBT_I_OWE) R.string.debt_saved_owe_toast else R.string.debt_saved_receivable_toast),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        showAddDialog = false
+                            val savedIsSettled = initialStatus == DebtStatus.SETTLED
+                            if ((selectedStatusFilter == DebtStatusFilter.ACTIVE_ONLY && savedIsSettled) ||
+                                (selectedStatusFilter == DebtStatusFilter.SETTLED_ONLY && !savedIsSettled)
+                            ) {
+                                selectedStatusFilter = DebtStatusFilter.ALL
+                            }
+
+                            Toast.makeText(
+                                context,
+                                context.getString(if (selectedSide == DebtType.DEBT_I_OWE) R.string.debt_saved_owe_toast else R.string.debt_saved_receivable_toast),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            showAddDialog = false
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.e("DebtsScreen", "Failed to add debt", e)
+                            Toast.makeText(context, context.getString(R.string.common_save_err_toast), Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
 
@@ -615,49 +629,63 @@ fun DebtsScreen(
 
                 val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
                     coroutineScope.launch {
-                        repository.updateDebt(
-                            debt.copy(
-                                personOrCompanyName = titleOrName,
-                                totalAmount = totalAmount,
-                                paidAmount = safePaid,
-                                dueDateMillis = effectiveDueDate,
-                                notes = notes,
-                                isCheck = false,
-                                status = status
+                        try {
+                            repository.updateDebt(
+                                debt.copy(
+                                    personOrCompanyName = titleOrName,
+                                    totalAmount = totalAmount,
+                                    paidAmount = safePaid,
+                                    dueDateMillis = effectiveDueDate,
+                                    notes = notes,
+                                    isCheck = false,
+                                    status = status
+                                )
                             )
-                        )
 
-                        if (needsReminder && resolvedTriggerMillis != null) {
-                            val remTitle = context.getString(
-                                if (debt.type == DebtType.DEBT_I_OWE) R.string.debt_rem_title_owe else R.string.debt_rem_title_receivable,
-                                titleOrName
-                            )
-                            val remDesc = context.getString(
-                                R.string.debt_rem_desc_remaining,
-                                PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
-                            )
-                            val remId = repository.syncTargetReminder(
-                                targetType = ReminderTargetType.DEBT,
-                                targetId = debt.id,
-                                title = remTitle,
-                                description = remDesc,
-                                dueDateTimeMillis = resolvedTriggerMillis,
-                                offsetDays = offsetDays,
-                                enabled = true
-                            )
-                            if (remId != null) {
-                                handleScheduleOutcome(AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis))
+                            if (needsReminder && resolvedTriggerMillis != null) {
+                                val remTitle = context.getString(
+                                    if (debt.type == DebtType.DEBT_I_OWE) R.string.debt_rem_title_owe else R.string.debt_rem_title_receivable,
+                                    titleOrName
+                                )
+                                val remDesc = context.getString(
+                                    R.string.debt_rem_desc_remaining,
+                                    PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
+                                )
+                                val remId = repository.syncTargetReminder(
+                                    targetType = ReminderTargetType.DEBT,
+                                    targetId = debt.id,
+                                    title = remTitle,
+                                    description = remDesc,
+                                    dueDateTimeMillis = resolvedTriggerMillis,
+                                    offsetDays = offsetDays,
+                                    enabled = true
+                                )
+                                if (remId != null) {
+                                    handleScheduleOutcome(AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis))
+                                }
+                            } else {
+                                repository.removeTargetReminders(ReminderTargetType.DEBT, debt.id)
                             }
-                        } else {
-                            repository.removeTargetReminders(ReminderTargetType.DEBT, debt.id)
-                        }
 
-                        Toast.makeText(
-                            context,
-                            context.getString(if (debt.type == DebtType.DEBT_I_OWE) R.string.debt_updated_owe_toast else R.string.debt_updated_receivable_toast),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        itemToEdit = null
+                            val savedIsSettled = status == DebtStatus.SETTLED
+                            if ((selectedStatusFilter == DebtStatusFilter.ACTIVE_ONLY && savedIsSettled) ||
+                                (selectedStatusFilter == DebtStatusFilter.SETTLED_ONLY && !savedIsSettled)
+                            ) {
+                                selectedStatusFilter = DebtStatusFilter.ALL
+                            }
+
+                            Toast.makeText(
+                                context,
+                                context.getString(if (debt.type == DebtType.DEBT_I_OWE) R.string.debt_updated_owe_toast else R.string.debt_updated_receivable_toast),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            itemToEdit = null
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.e("DebtsScreen", "Failed to update debt", e)
+                            Toast.makeText(context, context.getString(R.string.common_save_err_toast), Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
 
@@ -1511,16 +1539,16 @@ private fun AddOrEditDebtDialog(
     val context = LocalContext.current
     val isDebtSide = sideType == DebtType.DEBT_I_OWE
     val sideAccent = if (isDebtSide) DebtSideRedColor else ReceivableSideGreenColor
-    var titleText by remember { mutableStateOf(existingDebt?.personOrCompanyName ?: "") }
-    var amountText by remember { mutableStateOf(existingDebt?.totalAmount?.toString() ?: "") }
-    var paidAmountText by remember { mutableStateOf(existingDebt?.paidAmount?.takeIf { it > 0 }?.toString() ?: "") }
-    var notes by remember { mutableStateOf(existingDebt?.notes ?: "") }
-    var dueDateMillis by remember {
+    var titleText by remember(existingDebt?.id, sideType) { mutableStateOf(existingDebt?.personOrCompanyName ?: "") }
+    var amountText by remember(existingDebt?.id, sideType) { mutableStateOf(existingDebt?.totalAmount?.toString() ?: "") }
+    var paidAmountText by remember(existingDebt?.id, sideType) { mutableStateOf(existingDebt?.paidAmount?.takeIf { it > 0 }?.toString() ?: "") }
+    var notes by remember(existingDebt?.id, sideType) { mutableStateOf(existingDebt?.notes ?: "") }
+    var dueDateMillis by remember(existingDebt?.id, sideType) {
         mutableStateOf<Long?>(existingDebt?.dueDateMillis ?: System.currentTimeMillis())
     }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember(existingDebt?.id, sideType) { mutableStateOf(false) }
 
-    val initialCal = remember(existingReminder) {
+    val initialCal = remember(existingDebt?.id, existingReminder?.id) {
         Calendar.getInstance().apply {
             if (existingReminder != null) {
                 timeInMillis = existingReminder.dueDateTimeMillis
@@ -1529,10 +1557,10 @@ private fun AddOrEditDebtDialog(
             }
         }
     }
-    var enableReminder by remember { mutableStateOf(existingReminder != null || existingDebt == null) }
-    var offsetDays by remember { mutableIntStateOf(existingReminder?.reminderOffsetDays ?: 0) }
-    var reminderHour by remember { mutableIntStateOf(initialCal.get(Calendar.HOUR_OF_DAY)) }
-    var reminderMinute by remember { mutableIntStateOf(initialCal.get(Calendar.MINUTE)) }
+    var enableReminder by remember(existingDebt?.id, existingReminder?.id) { mutableStateOf(existingReminder != null || existingDebt == null) }
+    var offsetDays by remember(existingDebt?.id, existingReminder?.id) { mutableIntStateOf(existingReminder?.reminderOffsetDays ?: 0) }
+    var reminderHour by remember(existingDebt?.id, existingReminder?.id) { mutableIntStateOf(initialCal.get(Calendar.HOUR_OF_DAY)) }
+    var reminderMinute by remember(existingDebt?.id, existingReminder?.id) { mutableIntStateOf(initialCal.get(Calendar.MINUTE)) }
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,

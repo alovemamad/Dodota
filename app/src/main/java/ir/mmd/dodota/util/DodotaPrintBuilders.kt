@@ -756,10 +756,7 @@ object DodotaPrintBuilders {
         userPreferences: UserPreferences
     ): PrintableReportDocument {
         val currency = userPreferences.currency
-        // Keep exact Persian keyword matcher for legacy check detection
-        val allChecks = debts.filter {
-            it.isCheck || it.personOrCompanyName.contains("چک") || it.notes.contains("چک")
-        }
+        val allChecks = debts.filter { it.isCheck }
 
         val includePending = "pending_checks" in payload.selectedSections
         val includeSettled = "settled_checks" in payload.selectedSections

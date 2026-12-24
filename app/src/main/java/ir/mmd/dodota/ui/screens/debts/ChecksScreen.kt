@@ -68,7 +68,7 @@ fun ChecksScreen(
     val accentLight = MaterialTheme.colorScheme.secondary
 
     val checkItems = remember(debts) {
-        debts.filter { it.isCheck || it.personOrCompanyName.contains("چک") || it.notes.contains("چک") }
+        debts.filter { it.isCheck }
             .sortedWith(
                 compareBy<DebtEntity> { it.status == DebtStatus.SETTLED }
                     .thenBy { it.dueDateMillis ?: Long.MAX_VALUE }
@@ -452,72 +452,79 @@ fun ChecksScreen(
 
                 val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
                     coroutineScope.launch {
-                        val savedId = if (editing == null) {
-                            repository.addDebt(
-                                DebtEntity(
-                                    type = type,
-                                    personOrCompanyName = title,
-                                    totalAmount = totalAmount,
-                                    paidAmount = safePaid,
-                                    dueDateMillis = effectiveDueDate,
-                                    notes = notes,
-                                    isCheck = true,
-                                    checkNumber = checkNumber,
-                                    status = status
+                        try {
+                            val savedId = if (editing == null) {
+                                repository.addDebt(
+                                    DebtEntity(
+                                        type = type,
+                                        personOrCompanyName = title,
+                                        totalAmount = totalAmount,
+                                        paidAmount = safePaid,
+                                        dueDateMillis = effectiveDueDate,
+                                        notes = notes,
+                                        isCheck = true,
+                                        checkNumber = checkNumber,
+                                        status = status
+                                    )
                                 )
-                            )
-                        } else {
-                            repository.updateDebt(
-                                editing.copy(
-                                    type = type,
-                                    personOrCompanyName = title,
-                                    totalAmount = totalAmount,
-                                    paidAmount = safePaid,
-                                    dueDateMillis = effectiveDueDate,
-                                    notes = notes,
-                                    isCheck = true,
-                                    checkNumber = checkNumber,
-                                    status = status
+                            } else {
+                                repository.updateDebt(
+                                    editing.copy(
+                                        type = type,
+                                        personOrCompanyName = title,
+                                        totalAmount = totalAmount,
+                                        paidAmount = safePaid,
+                                        dueDateMillis = effectiveDueDate,
+                                        notes = notes,
+                                        isCheck = true,
+                                        checkNumber = checkNumber,
+                                        status = status
+                                    )
                                 )
-                            )
-                            editing.id
-                        }
+                                editing.id
+                            }
 
-                        if (needsReminder && resolvedTriggerMillis != null) {
-                            val remTitle = context.getString(
-                                if (type == DebtType.DEBT_I_OWE) R.string.checks_rem_pay_title else R.string.checks_rem_receive_title,
-                                title
-                            )
-                            val remDesc = context.getString(
-                                R.string.debt_rem_desc_remaining,
-                                PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
-                            )
-                            val remId = repository.syncTargetReminder(
-                                targetType = ReminderTargetType.DEBT,
-                                targetId = savedId,
-                                title = remTitle,
-                                description = remDesc,
-                                dueDateTimeMillis = resolvedTriggerMillis,
-                                offsetDays = offsetDays,
-                                enabled = true
-                            )
-                            if (remId != null) {
-                                when (val result = AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis)) {
-                                    is AlarmScheduleResult.Success -> Unit
-                                    is AlarmScheduleResult.ExactAlarmPermissionMissing -> showExactAlarmDialog = true
-                                    is AlarmScheduleResult.Error -> {
-                                        Log.e("ChecksScreen", "Check alarm schedule failed: ${result.reason}", result.throwable)
-                                        Toast.makeText(context, context.getString(R.string.debt_alarm_err_toast), Toast.LENGTH_SHORT).show()
+                            if (needsReminder && resolvedTriggerMillis != null) {
+                                val remTitle = context.getString(
+                                    if (type == DebtType.DEBT_I_OWE) R.string.checks_rem_pay_title else R.string.checks_rem_receive_title,
+                                    title
+                                )
+                                val remDesc = context.getString(
+                                    R.string.debt_rem_desc_remaining,
+                                    PersianNumberFormatter.formatCurrency(totalAmount - safePaid, userPreferences.currency)
+                                )
+                                val remId = repository.syncTargetReminder(
+                                    targetType = ReminderTargetType.DEBT,
+                                    targetId = savedId,
+                                    title = remTitle,
+                                    description = remDesc,
+                                    dueDateTimeMillis = resolvedTriggerMillis,
+                                    offsetDays = offsetDays,
+                                    enabled = true
+                                )
+                                if (remId != null) {
+                                    when (val result = AlarmHelper.scheduleExactAlarm(context, remId, remTitle, remDesc, resolvedTriggerMillis)) {
+                                        is AlarmScheduleResult.Success -> Unit
+                                        is AlarmScheduleResult.ExactAlarmPermissionMissing -> showExactAlarmDialog = true
+                                        is AlarmScheduleResult.Error -> {
+                                            Log.e("ChecksScreen", "Check alarm schedule failed: ${result.reason}", result.throwable)
+                                            Toast.makeText(context, context.getString(R.string.debt_alarm_err_toast), Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
+                            } else if (editing != null) {
+                                repository.removeTargetReminders(ReminderTargetType.DEBT, editing.id)
                             }
-                        } else if (editing != null) {
-                            repository.removeTargetReminders(ReminderTargetType.DEBT, editing.id)
-                        }
 
-                        Toast.makeText(context, context.getString(R.string.checks_saved_toast), Toast.LENGTH_SHORT).show()
-                        showAddDialog = false
-                        checkToEdit = null
+                            Toast.makeText(context, context.getString(R.string.checks_saved_toast), Toast.LENGTH_SHORT).show()
+                            showAddDialog = false
+                            checkToEdit = null
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.e("ChecksScreen", "Failed to save check", e)
+                            Toast.makeText(context, context.getString(R.string.common_save_err_toast), Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
 
@@ -706,25 +713,25 @@ private fun AddOrEditCheckDialog(
 ) {
     val context = LocalContext.current
     val accentColor = MaterialTheme.colorScheme.primary
-    var selectedType by remember { mutableStateOf(existingCheck?.type ?: DebtType.DEBT_I_OWE) }
-    var checkNumber by remember { mutableStateOf(existingCheck?.checkNumber ?: "") }
-    var title by remember { mutableStateOf(existingCheck?.personOrCompanyName ?: "") }
-    var amountText by remember { mutableStateOf(existingCheck?.totalAmount?.toString() ?: "") }
-    var paidAmountText by remember { mutableStateOf(existingCheck?.paidAmount?.takeIf { it > 0 }?.toString() ?: "") }
-    var notes by remember { mutableStateOf(existingCheck?.notes ?: "") }
-    var dueDateMillis by remember { mutableStateOf<Long?>(existingCheck?.dueDateMillis ?: System.currentTimeMillis()) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var selectedType by remember(existingCheck?.id) { mutableStateOf(existingCheck?.type ?: DebtType.DEBT_I_OWE) }
+    var checkNumber by remember(existingCheck?.id) { mutableStateOf(existingCheck?.checkNumber ?: "") }
+    var title by remember(existingCheck?.id) { mutableStateOf(existingCheck?.personOrCompanyName ?: "") }
+    var amountText by remember(existingCheck?.id) { mutableStateOf(existingCheck?.totalAmount?.toString() ?: "") }
+    var paidAmountText by remember(existingCheck?.id) { mutableStateOf(existingCheck?.paidAmount?.takeIf { it > 0 }?.toString() ?: "") }
+    var notes by remember(existingCheck?.id) { mutableStateOf(existingCheck?.notes ?: "") }
+    var dueDateMillis by remember(existingCheck?.id) { mutableStateOf<Long?>(existingCheck?.dueDateMillis ?: System.currentTimeMillis()) }
+    var showDatePicker by remember(existingCheck?.id) { mutableStateOf(false) }
 
-    val initialCal = remember(existingReminder) {
+    val initialCal = remember(existingCheck?.id, existingReminder?.id) {
         Calendar.getInstance().apply {
             if (existingReminder != null) timeInMillis = existingReminder.dueDateTimeMillis
             else add(Calendar.MINUTE, 2)
         }
     }
-    var enableReminder by remember { mutableStateOf(existingReminder != null || existingCheck == null) }
-    var offsetDays by remember { mutableIntStateOf(existingReminder?.reminderOffsetDays ?: 0) }
-    var reminderHour by remember { mutableIntStateOf(initialCal.get(Calendar.HOUR_OF_DAY)) }
-    var reminderMinute by remember { mutableIntStateOf(initialCal.get(Calendar.MINUTE)) }
+    var enableReminder by remember(existingCheck?.id, existingReminder?.id) { mutableStateOf(existingReminder != null || existingCheck == null) }
+    var offsetDays by remember(existingCheck?.id, existingReminder?.id) { mutableIntStateOf(existingReminder?.reminderOffsetDays ?: 0) }
+    var reminderHour by remember(existingCheck?.id, existingReminder?.id) { mutableIntStateOf(initialCal.get(Calendar.HOUR_OF_DAY)) }
+    var reminderMinute by remember(existingCheck?.id, existingReminder?.id) { mutableIntStateOf(initialCal.get(Calendar.MINUTE)) }
 
     GraphicalFormDialog(
         onDismissRequest = onDismiss,
