@@ -6,7 +6,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import ir.mmd.dodota.data.model.AppCurrency
-import ir.mmd.dodota.data.model.AppDesignMode
 import ir.mmd.dodota.data.model.AppFontFamilyOption
 import ir.mmd.dodota.data.model.AppThemeMode
 import ir.mmd.dodota.data.model.GlassAppearanceMode
@@ -60,7 +59,6 @@ data class UserPreferences(
     val activeUpdateDownloadId: Long = -1L,
     val activeUpdateDownloadFileName: String = "",
     val activeUpdateDownloadVersion: String = "",
-    val designMode: AppDesignMode = AppDesignMode.CLASSIC,
     val glassPrefs: GlassPrefs = GlassPrefs(),
     val alarmRingtoneUri: String = "",
     val alarmRingtoneTitle: String = "",
@@ -120,7 +118,6 @@ class UserPreferencesRepository(private val context: Context) {
         val ACTIVE_UPDATE_DOWNLOAD_ID = longPreferencesKey("active_update_download_id")
         val ACTIVE_UPDATE_DOWNLOAD_FILE = stringPreferencesKey("active_update_download_file")
         val ACTIVE_UPDATE_DOWNLOAD_VERSION = stringPreferencesKey("active_update_download_version")
-        val DESIGN_MODE = stringPreferencesKey("app_design_mode")
         val GLASS_MATERIAL = stringPreferencesKey("glass_material")
         val GLASS_APPEARANCE = stringPreferencesKey("glass_appearance")
         val GLASS_WALLPAPER = stringPreferencesKey("glass_wallpaper")
@@ -178,13 +175,6 @@ class UserPreferencesRepository(private val context: Context) {
                 AppFontFamilyOption.VAZIRMATN
             }
 
-            val designModeStr = preferences[PreferencesKeys.DESIGN_MODE] ?: AppDesignMode.CLASSIC.name
-            val designMode = try {
-                AppDesignMode.valueOf(designModeStr)
-            } catch (e: Exception) {
-                Log.w(TAG, "Unknown designMode '$designModeStr'; falling back to CLASSIC", e)
-                AppDesignMode.CLASSIC
-            }
             val glassMaterial = try {
                 GlassMaterial.valueOf(preferences[PreferencesKeys.GLASS_MATERIAL] ?: GlassMaterial.Clear.name)
             } catch (e: Exception) {
@@ -261,7 +251,6 @@ class UserPreferencesRepository(private val context: Context) {
                 activeUpdateDownloadId = preferences[PreferencesKeys.ACTIVE_UPDATE_DOWNLOAD_ID] ?: -1L,
                 activeUpdateDownloadFileName = preferences[PreferencesKeys.ACTIVE_UPDATE_DOWNLOAD_FILE] ?: "",
                 activeUpdateDownloadVersion = preferences[PreferencesKeys.ACTIVE_UPDATE_DOWNLOAD_VERSION] ?: "",
-                designMode = designMode,
                 glassPrefs = glassPrefs,
                 alarmRingtoneUri = preferences[PreferencesKeys.ALARM_RINGTONE_URI] ?: "",
                 alarmRingtoneTitle = preferences[PreferencesKeys.ALARM_RINGTONE_TITLE]
@@ -518,12 +507,6 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setOnboardingCompleted(completed: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.IS_ONBOARDING_COMPLETED] = completed
-        }
-    }
-
-    suspend fun setDesignMode(mode: AppDesignMode) {
-        dataStore.edit { preferences ->
-            preferences[PreferencesKeys.DESIGN_MODE] = mode.name
         }
     }
 

@@ -89,8 +89,6 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AccountEntity
 import ir.mmd.dodota.data.model.AccountType
 import ir.mmd.dodota.data.model.AppCurrency
-import ir.mmd.dodota.data.model.AppDesignMode
-import ir.mmd.dodota.data.model.AppThemeMode
 import ir.mmd.dodota.data.model.GlassAppearanceMode
 import ir.mmd.dodota.data.model.GlassMaterial
 import ir.mmd.dodota.data.model.GlassTint
@@ -101,7 +99,6 @@ import ir.mmd.dodota.ui.components.DodotaTextField
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.PersianAmountInput
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
-import ir.mmd.dodota.ui.glass.DodotaDesignPicker
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassChoices
 import ir.mmd.dodota.ui.glass.GlassSwitch
@@ -129,8 +126,6 @@ fun OnboardingScreen(
     val clipboardManager = LocalClipboardManager.current
 
     // State collected across steps
-    var selectedDesignMode by remember(userPreferences.designMode) { mutableStateOf(userPreferences.designMode) }
-    var selectedTheme by remember(userPreferences.themeMode) { mutableStateOf(userPreferences.themeMode) }
     var selectedCurrency by remember { mutableStateOf(AppCurrency.TOMAN) }
     var useEnglishDigits by remember { mutableStateOf(false) }
     var accountName by remember { mutableStateOf(context.getString(R.string.onboarding_default_acc_name)) }
@@ -164,9 +159,7 @@ fun OnboardingScreen(
     val completeFast = {
         coroutineScope.launch {
             PersianNumberFormatter.globalUseEnglishDigits = selectedCurrency.isEnglishDigits
-            preferencesRepo.setDesignMode(selectedDesignMode)
             preferencesRepo.setCurrency(selectedCurrency)
-            preferencesRepo.setThemeMode(selectedTheme)
             val balance = PersianNumberFormatter.parseAmount(initialBalanceText)
             repository.insertAccount(
                 AccountEntity(
@@ -294,113 +287,7 @@ fun OnboardingScreen(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            DodotaDesignPicker(
-                                selected = selectedDesignMode,
-                                onSelect = { mode ->
-                                    selectedDesignMode = mode
-                                    coroutineScope.launch {
-                                        preferencesRepo.setDesignMode(mode)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            if (selectedDesignMode == AppDesignMode.CLASSIC) {
-                                GlassCard(
-                                    shape = RoundedCornerShape(22.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.onboarding_theme_classic_colors),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        FlowRow(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .selectableGroup(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            AppThemeMode.entries.forEach { mode ->
-                                                val selected = selectedTheme == mode
-                                                val swatchBrush = when (mode) {
-                                                    AppThemeMode.LIGHT -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFDE68A)))
-                                                    AppThemeMode.DARK -> Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B)))
-                                                    AppThemeMode.SYSTEM -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFF0F172A)))
-                                                    AppThemeMode.VIP_RED -> Brush.linearGradient(listOf(Color(0xFFFF1E42), Color(0xFF881337)))
-                                                    AppThemeMode.BLUBANK -> Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8)))
-                                                    AppThemeMode.EMERALD -> Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF065F46)))
-                                                    AppThemeMode.SUNSET -> Brush.linearGradient(listOf(Color(0xFF9333EA), Color(0xFFF97316)))
-                                                    AppThemeMode.GOLD -> Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFF92400E)))
-                                                    AppThemeMode.PURPLE -> Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF581C87)))
-                                                    AppThemeMode.BLACK -> Brush.linearGradient(listOf(Color(0xFF09090B), Color(0xFF27272A)))
-                                                }
-                                                val modeTitle = stringResource(mode.titleRes)
-                                                Row(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .background(
-                                                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                                        )
-                                                        .border(
-                                                            width = if (selected) 1.5.dp else 0.75.dp,
-                                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
-                                                            shape = RoundedCornerShape(14.dp)
-                                                        )
-                                                        .selectable(
-                                                            selected = selected,
-                                                            role = Role.RadioButton,
-                                                            onClick = {
-                                                                selectedTheme = mode
-                                                                coroutineScope.launch {
-                                                                    preferencesRepo.setThemeMode(mode)
-                                                                }
-                                                            }
-                                                        )
-                                                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                                                        .testTag("onboarding_classic_theme_${mode.name.lowercase()}"),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(20.dp)
-                                                            .clip(CircleShape)
-                                                            .background(swatchBrush)
-                                                            .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        if (selected) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Check,
-                                                                contentDescription = null,
-                                                                tint = if (mode == AppThemeMode.LIGHT) Color.Black else Color.White,
-                                                                modifier = Modifier.size(12.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    Text(
-                                                        text = modeTitle,
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
+                            run {
                                 val prefs = userPreferences.glassPrefs
                                 val isDark = Glass.colors.dark
                                 GlassCard(
@@ -468,11 +355,7 @@ fun OnboardingScreen(
                                                 val label = stringResource(tint.titleRes)
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(34.dp)
-                                                        .then(if (on) Modifier.border(2.5.dp, color, CircleShape) else Modifier)
-                                                        .padding(4.dp)
-                                                        .clip(CircleShape)
-                                                        .background(color)
+                                                        .size(48.dp)
                                                         .semantics { contentDescription = label }
                                                         .selectable(
                                                             selected = on,
@@ -483,8 +366,18 @@ fun OnboardingScreen(
                                                                 }
                                                             }
                                                         )
-                                                        .testTag("onboarding_glass_tint_${tint.name.lowercase()}")
-                                                )
+                                                        .testTag("onboarding_glass_tint_${tint.name.lowercase()}"),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(34.dp)
+                                                            .then(if (on) Modifier.border(2.5.dp, color, CircleShape) else Modifier)
+                                                            .padding(4.dp)
+                                                            .clip(CircleShape)
+                                                            .background(color)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -914,9 +807,7 @@ fun OnboardingScreen(
                             // Finish Onboarding
                             coroutineScope.launch {
                                 PersianNumberFormatter.globalUseEnglishDigits = selectedCurrency.isEnglishDigits
-                                preferencesRepo.setDesignMode(selectedDesignMode)
                                 preferencesRepo.setCurrency(selectedCurrency)
-                                preferencesRepo.setThemeMode(selectedTheme)
 
                                 val balance = PersianNumberFormatter.parseAmount(initialBalanceText)
                                 repository.insertAccount(

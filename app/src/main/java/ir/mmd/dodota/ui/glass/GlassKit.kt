@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -411,9 +412,10 @@ fun GlassCapsuleButton(
         }
         Text(
             text,
-            style = GlassType.footnote().copy(fontWeight = FontWeight.SemiBold, lineHeight = 16.sp),
+            style = GlassType.footnote().copy(fontWeight = FontWeight.SemiBold),
             color = color,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -503,10 +505,14 @@ fun GlassSegmented(
     if (options.isEmpty()) return
     val c = Glass.colors
     val useBackdrop = backdrop != null && !c.reduced && isRenderEffectSupported()
+    val segmentBaseStyle = GlassType.subhead()
+    val segmentTextStyle = segmentBaseStyle.copy(
+        fontSize = segmentBaseStyle.fontSize * 0.93f,
+        lineHeight = segmentBaseStyle.lineHeight * 0.95f,
+    )
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
             .glassModule(c, GlassShapes.capsule, backdrop = backdrop, tilt = tilt)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .padding(3.dp),
@@ -517,54 +523,64 @@ fun GlassSegmented(
             spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
             label = "glass-segment",
         )
-        Box(
-            Modifier
-                .offset(x = x)
-                .width(slot)
-                .fillMaxHeight()
-                .then(
-                    if (useBackdrop) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop!!,
-                            shape = { GlassShapes.capsule },
-                            effects = {
-                                vibrancy()
-                                blur(8.dp.toPx())
-                                lens(6.dp.toPx(), 14.dp.toPx())
-                            },
-                            highlight = { glassHighlightOf(tilt) },
-                            shadow = { Shadow(radius = 6.dp, color = c.shadow.copy(alpha = 0.32f)) },
-                            onDrawSurface = { drawRect(c.thumb) },
-                        )
-                    } else {
+        Box(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .wrapContentWidth(Alignment.Start)
+                    .offset(x = x)
+                    .width(slot)
+                    .fillMaxHeight()
+                    .then(
+                        if (useBackdrop) {
+                            Modifier.drawBackdrop(
+                                backdrop = backdrop!!,
+                                shape = { GlassShapes.capsule },
+                                effects = {
+                                    vibrancy()
+                                    blur(8.dp.toPx())
+                                    lens(6.dp.toPx(), 14.dp.toPx())
+                                },
+                                highlight = { glassHighlightOf(tilt) },
+                                shadow = { Shadow(radius = 6.dp, color = c.shadow.copy(alpha = 0.32f)) },
+                                onDrawSurface = { drawRect(c.thumb) },
+                            )
+                        } else {
+                            Modifier
+                                .shadow(3.dp, GlassShapes.capsule, clip = false, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+                                .clip(GlassShapes.capsule)
+                                .background(c.thumb)
+                                .glassHighlight(GlassShapes.capsule, c.highlight)
+                        }
+                    ),
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 38.dp)
+                    .selectableGroup(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                options.forEachIndexed { index, label ->
+                    val on = index == selected
+                    Box(
                         Modifier
-                            .shadow(3.dp, GlassShapes.capsule, clip = false, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+                            .weight(1f)
+                            .heightIn(min = 38.dp)
                             .clip(GlassShapes.capsule)
-                            .background(c.thumb)
-                            .glassHighlight(GlassShapes.capsule, c.highlight)
+                            .selectable(on, remember { MutableInteractionSource() }, null, enabled, Role.Tab) { onSelect(index) }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            style = segmentTextStyle.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
+                            color = if (on) c.label else c.label.copy(alpha = 0.76f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
                     }
-                ),
-        )
-        Row(Modifier.fillMaxWidth().fillMaxHeight().selectableGroup()) {
-            options.forEachIndexed { index, label ->
-                val on = index == selected
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(GlassShapes.capsule)
-                        .selectable(on, remember { MutableInteractionSource() }, null, enabled, Role.Tab) { onSelect(index) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        style = GlassType.subhead().copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
-                        color = if (on) c.label else c.label.copy(alpha = 0.76f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 6.dp),
-                    )
                 }
             }
         }
@@ -626,7 +642,7 @@ fun GlassPageBar(
     val backdrop = LocalGlassBackdrop.current
     val tilt = LocalGlassTilt.current
     val resolvedBackLabel = backLabel ?: androidx.compose.ui.res.stringResource(ir.mmd.dodota.R.string.common_back)
-    Box(modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp)) {
+    Box(modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(
             title,
             style = GlassType.headline(),
@@ -787,9 +803,10 @@ fun GlassRow(
                 value,
                 style = GlassType.body(),
                 color = c.label2,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 160.dp),
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(max = 170.dp),
             )
         }
         if (trailing != null) trailing()
@@ -943,7 +960,12 @@ fun <T> GlassChoices(
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val measurer = rememberTextMeasurer()
-        val style = GlassType.subhead().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        val baseStyle = GlassType.subhead()
+        val style = baseStyle.copy(
+            fontSize = baseStyle.fontSize * 0.93f,
+            lineHeight = baseStyle.lineHeight * 0.95f,
+            fontWeight = FontWeight.SemiBold,
+        )
         val density = LocalDensity.current
         val slot = maxWidth / options.size.coerceAtLeast(1)
         val labels = options.map { it.second }

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -27,7 +28,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
-import ir.mmd.dodota.data.model.AppDesignMode
 import ir.mmd.dodota.data.model.GlassPrefs
 import ir.mmd.dodota.data.model.GlassTint
 import ir.mmd.dodota.data.model.GlassWallpaper
@@ -318,7 +318,12 @@ fun glassColorScheme(c: GlassColors): ColorScheme {
 }
 
 @Immutable
-class GlassLook(val colors: GlassColors, val prefs: GlassPrefs, val latin: Boolean = false)
+class GlassLook(
+    val colors: GlassColors,
+    val prefs: GlassPrefs,
+    val latin: Boolean = false,
+    val fontScale: Float = 1.0f,
+)
 
 @Stable
 class ModalBlurController {
@@ -334,8 +339,7 @@ class ModalBlurController {
     }
 }
 
-val LocalAppDesignMode = staticCompositionLocalOf { AppDesignMode.CLASSIC }
-val LocalGlassLook = staticCompositionLocalOf { GlassLook(GlassPalette.of(false, GlassPrefs()), GlassPrefs(), latin = false) }
+val LocalGlassLook = staticCompositionLocalOf { GlassLook(GlassPalette.of(false, GlassPrefs()), GlassPrefs(), latin = false, fontScale = 1.0f) }
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 val LocalGlassTilt = staticCompositionLocalOf<State<Float>?> { null }
 val LocalGlassBottomPadding = staticCompositionLocalOf { 0.dp }
@@ -360,8 +364,7 @@ object Glass {
     val latin: Boolean
         @Composable @ReadOnlyComposable get() = LocalGlassLook.current.latin
 
-    val active: Boolean
-        @Composable @ReadOnlyComposable get() = LocalAppDesignMode.current == AppDesignMode.LIQUID_GLASS
+    const val active: Boolean = true
 }
 
 object GlassType {
@@ -371,91 +374,121 @@ object GlassType {
 
     @Composable
     @ReadOnlyComposable
-    fun largeTitle(): TextStyle = MaterialTheme.typography.displaySmall.copy(
-        fontSize = 30.sp,
-        lineHeight = 38.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = tracking((-0.6).sp),
-    )
+    private fun scale(): Float = LocalGlassLook.current.fontScale.coerceIn(0.80f, 1.35f)
 
     @Composable
     @ReadOnlyComposable
-    fun title2(): TextStyle = MaterialTheme.typography.titleLarge.copy(
-        fontSize = 21.sp,
-        lineHeight = 28.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = tracking((-0.3).sp),
-    )
+    fun largeTitle(): TextStyle {
+        val s = scale()
+        return MaterialTheme.typography.displaySmall.copy(
+            fontSize = (30f * s).sp,
+            lineHeight = (40f * s).sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = tracking((-0.6).sp),
+        )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun headline(): TextStyle = MaterialTheme.typography.bodyLarge.copy(
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = tracking((-0.25).sp),
-    )
+    fun title2(): TextStyle {
+        val s = scale()
+        return MaterialTheme.typography.titleLarge.copy(
+            fontSize = (21f * s).sp,
+            lineHeight = (29f * s).sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = tracking((-0.3).sp),
+        )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun body(): TextStyle = MaterialTheme.typography.bodyLarge.copy(
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-        fontWeight = FontWeight.Normal,
-        letterSpacing = tracking((-0.25).sp),
-    )
+    fun headline(): TextStyle {
+        val s = scale()
+        return MaterialTheme.typography.bodyLarge.copy(
+            fontSize = (16f * s).sp,
+            lineHeight = (24f * s).sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = tracking((-0.25).sp),
+        )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun subhead(): TextStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.Normal,
-        letterSpacing = tracking((-0.15).sp),
-    )
+    fun body(): TextStyle {
+        val s = scale()
+        return MaterialTheme.typography.bodyLarge.copy(
+            fontSize = (15f * s).sp,
+            lineHeight = (23f * s).sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = tracking((-0.25).sp),
+        )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun footnote(): TextStyle = MaterialTheme.typography.bodySmall.copy(
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.Normal,
-        letterSpacing = tracking((-0.05).sp),
-    )
+    fun subhead(): TextStyle {
+        val s = scale()
+        return MaterialTheme.typography.bodyMedium.copy(
+            fontSize = (14f * s).sp,
+            lineHeight = (21f * s).sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = tracking((-0.15).sp),
+        )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun caption(): TextStyle = MaterialTheme.typography.labelSmall.copy(
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        fontWeight = FontWeight.Normal,
-        letterSpacing = 0.sp,
-    )
+    fun footnote(): TextStyle {
+        val s = scale()
+        return MaterialTheme.typography.bodySmall.copy(
+            fontSize = (12f * s).sp,
+            lineHeight = (18f * s).sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = tracking((-0.05).sp),
+        )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun tabLabel(): TextStyle = MaterialTheme.typography.labelSmall.copy(
-        fontSize = 10.sp,
-        lineHeight = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.sp,
-    )
+    fun caption(): TextStyle {
+        val s = scale()
+        return MaterialTheme.typography.labelSmall.copy(
+            fontSize = (11f * s).sp,
+            lineHeight = (16f * s).sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = 0.sp,
+        )
+    }
+
+    @Composable
+    @ReadOnlyComposable
+    fun tabLabel(): TextStyle {
+        val densityFontScale = LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+        val desiredTotal = (densityFontScale * scale()).coerceIn(0.85f, 1.16f)
+        val s = desiredTotal / densityFontScale
+        return MaterialTheme.typography.labelSmall.copy(
+            fontSize = (10f * s).sp,
+            lineHeight = (13f * s).sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.sp,
+        )
+    }
 }
 
 @Composable
 @ReadOnlyComposable
-fun glassSurface(default: Color): Color = if (Glass.active) Glass.colors.cell else default
+fun glassSurface(@Suppress("UNUSED_PARAMETER") default: Color): Color = Glass.colors.cell
 
 @Composable
 @ReadOnlyComposable
-fun glassPageContainerColor(default: Color = MaterialTheme.colorScheme.background): Color =
-    if (Glass.active) Color.Transparent else default
+fun glassPageContainerColor(@Suppress("UNUSED_PARAMETER") default: Color = MaterialTheme.colorScheme.background): Color =
+    Color.Transparent
 
 @Composable
 @ReadOnlyComposable
-fun glassPageContentColor(default: Color = MaterialTheme.colorScheme.onBackground): Color =
-    if (Glass.active) Glass.colors.label else default
+fun glassPageContentColor(@Suppress("UNUSED_PARAMETER") default: Color = MaterialTheme.colorScheme.onBackground): Color =
+    Glass.colors.label
 
 @Composable
 @ReadOnlyComposable
-fun glassBottomExtraPadding(): Dp = if (Glass.active) LocalGlassBottomPadding.current else 0.dp
+fun glassBottomExtraPadding(): Dp = LocalGlassBottomPadding.current

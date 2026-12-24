@@ -129,16 +129,6 @@ enum class AppFontSizePreset(
     }
 }
 
-enum class AppDesignMode(
-    val title: String,
-    val subtitle: String,
-    @StringRes val titleRes: Int,
-    @StringRes val subtitleRes: Int
-) {
-    CLASSIC("کلاسیک دودوتا", "طراحی اختصاصی فعلی و تم‌های رنگی کلاسیک", R.string.enum_design_classic, R.string.enum_design_classic_sub),
-    LIQUID_GLASS("لیکوئید گلس", "شیشه زنده بازتاب‌دار، پس‌زمینه پویا و نوار شناور", R.string.enum_design_glass, R.string.enum_design_glass_sub)
-}
-
 enum class GlassMaterial(val title: String, @StringRes val titleRes: Int) {
     Clear("شفاف (Clear)", R.string.enum_glass_mat_clear),
     Tinted("مات رنگی (Tinted)", R.string.enum_glass_mat_tinted)

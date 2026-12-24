@@ -10,7 +10,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -32,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,17 +44,13 @@ import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.AppCurrency
 import ir.mmd.dodota.data.model.AppFontFamilyOption
 import ir.mmd.dodota.data.model.AppFontSizePreset
-import ir.mmd.dodota.data.model.AppDesignMode
-import ir.mmd.dodota.data.model.AppThemeMode
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.data.preferences.UserPreferencesRepository
 import ir.mmd.dodota.ui.components.BatteryOptimizationGuideDialog
 import ir.mmd.dodota.ui.components.DodotaAlertDialog
-import ir.mmd.dodota.ui.components.DodotaTopBar
 import ir.mmd.dodota.ui.components.GlassCard
 import ir.mmd.dodota.ui.components.UpdateDialog
 import ir.mmd.dodota.ui.components.dodotaMutedTextColor
-import ir.mmd.dodota.ui.glass.DodotaDesignPicker
 import ir.mmd.dodota.ui.glass.Glass
 import ir.mmd.dodota.ui.glass.GlassAppearanceSection
 import ir.mmd.dodota.ui.glass.GlassBadge
@@ -95,7 +88,6 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     var showCurrencyDialog by remember { mutableStateOf(false) }
-    var showThemeModeDialog by remember { mutableStateOf(false) }
     var showTypographyDialog by remember { mutableStateOf(false) }
     var showGithubUpdateDialog by remember { mutableStateOf(false) }
     var showSnoozeDurationDialog by remember { mutableStateOf(false) }
@@ -157,7 +149,7 @@ fun SettingsScreen(
     val glassExtraBottom = glassBottomExtraPadding()
     val effectiveBottomInset = if (glassExtraBottom > 0.dp) glassExtraBottom + navBottom else 0.dp
 
-    if (Glass.active) {
+    run {
         val c = Glass.colors
         val updateSubtitle = if (userPreferences.lastUpdateCheckMillis > 0L) {
             PersianNumberFormatter.formatDigits(
@@ -197,17 +189,6 @@ fun SettingsScreen(
                             )
                         }
                     }
-                }
-
-                item {
-                    DodotaDesignPicker(
-                        selected = userPreferences.designMode,
-                        onSelect = { mode ->
-                            coroutineScope.launch {
-                                preferencesRepo.setDesignMode(mode)
-                            }
-                        }
-                    )
                 }
 
                 item {
@@ -431,317 +412,6 @@ fun SettingsScreen(
                 }
             }
         }
-    } else {
-    Scaffold(
-        containerColor = glassPageContainerColor(),
-        contentColor = glassPageContentColor(),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            DodotaTopBar(
-                title = stringResource(R.string.settings_title_classic),
-                onBackClick = onBack
-            )
-        }
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(glassPageContainerColor())
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 110.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Design Mode Picker (Classic vs Liquid Glass)
-            item {
-                DodotaDesignPicker(
-                    selected = userPreferences.designMode,
-                    onSelect = { mode ->
-                        coroutineScope.launch {
-                            preferencesRepo.setDesignMode(mode)
-                        }
-                    }
-                )
-            }
-
-            // General & Appearance Settings Section
-            item {
-                Text(
-                    text = stringResource(R.string.settings_sec_general_classic),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Palette,
-                    title = stringResource(R.string.settings_theme_title),
-                    subtitle = stringResource(userPreferences.themeMode.titleRes),
-                    onClick = { showThemeModeDialog = true },
-                    testTag = "settings_theme_card"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.FontDownload,
-                    title = stringResource(R.string.settings_font_title),
-                    subtitle = stringResource(
-                        R.string.settings_font_value,
-                        stringResource(userPreferences.fontFamily.titleRes),
-                        PersianNumberFormatter.formatDigits(fontPercent, userPreferences.currency)
-                    ),
-                    onClick = { showTypographyDialog = true },
-                    testTag = "settings_typography_card"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Payments,
-                    title = stringResource(R.string.settings_currency_title),
-                    subtitle = stringResource(userPreferences.currency.titleRes),
-                    onClick = { showCurrencyDialog = true },
-                    testTag = "settings_currency_card"
-                )
-            }
-
-            // Security & Privacy Section
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.settings_sec_security_classic),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Lock,
-                    title = stringResource(R.string.settings_lock_bio_title),
-                    subtitle = if (userPreferences.isPinEnabled) stringResource(R.string.settings_status_on) else stringResource(R.string.settings_status_off),
-                    onClick = onNavigateToSecurity,
-                    testTag = "settings_security_card"
-                )
-            }
-
-            // Chichi Plus Section
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.settings_chichi_header_classic),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_badge_new),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            item {
-                SettingsSwitchCard(
-                    icon = Icons.Outlined.DateRange,
-                    title = stringResource(R.string.settings_chichi_title),
-                    subtitle = stringResource(R.string.settings_chichi_sub_classic),
-                    checked = userPreferences.isChichiPlusEnabled,
-                    onCheckedChange = { isChecked ->
-                        coroutineScope.launch {
-                            preferencesRepo.setChichiPlusEnabled(isChecked)
-                        }
-                    },
-                    testTag = "settings_chichi_plus_switch"
-                )
-            }
-
-            // Alarm & Reminder Settings Section
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.settings_sec_alarms),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.MusicNote,
-                    title = stringResource(R.string.settings_ringtone_title),
-                    subtitle = resolvedRingtoneTitle,
-                    onClick = { launchAlarmRingtonePicker() },
-                    testTag = "settings_alarm_ringtone_card"
-                )
-            }
-
-            item {
-                SettingsSwitchCard(
-                    icon = Icons.Outlined.Vibration,
-                    title = stringResource(R.string.settings_vibrate_title),
-                    subtitle = stringResource(R.string.settings_vibrate_sub),
-                    checked = userPreferences.alarmVibrateEnabled,
-                    onCheckedChange = { isChecked ->
-                        coroutineScope.launch {
-                            preferencesRepo.setAlarmVibrateEnabled(isChecked)
-                        }
-                    },
-                    testTag = "settings_alarm_vibrate_switch"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Snooze,
-                    title = stringResource(R.string.settings_snooze_title),
-                    subtitle = stringResource(
-                        R.string.settings_snooze_val,
-                        PersianNumberFormatter.formatDigits(userPreferences.alarmSnoozeMinutes, userPreferences.currency)
-                    ),
-                    onClick = { showSnoozeDurationDialog = true },
-                    testTag = "settings_alarm_snooze_card"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Timer,
-                    title = stringResource(R.string.settings_ring_duration_title),
-                    subtitle = stringResource(
-                        R.string.settings_ring_duration_val,
-                        PersianNumberFormatter.formatDigits(userPreferences.alarmRingDurationSeconds, userPreferences.currency)
-                    ),
-                    onClick = { showRingDurationDialog = true },
-                    testTag = "settings_alarm_duration_card"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.NotificationsActive,
-                    title = stringResource(R.string.settings_alarm_test_title),
-                    subtitle = stringResource(R.string.settings_alarm_test_sub),
-                    onClick = {
-                        AlarmSoundManager.startAlarmService(
-                            context = context,
-                            reminderId = 0L,
-                            notifId = 998899,
-                            title = context.getString(R.string.settings_alarm_test_notif_title),
-                            desc = context.getString(R.string.settings_alarm_test_notif_desc),
-                            isTestPreview = true
-                        )
-                    },
-                    testTag = "settings_alarm_test_card"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.BatteryChargingFull,
-                    title = stringResource(R.string.settings_battery_guide_title),
-                    subtitle = stringResource(R.string.settings_battery_guide_sub),
-                    onClick = { showBatteryGuideDialog = true },
-                    testTag = "settings_alarm_battery_guide_card"
-                )
-            }
-
-            // Data & Storage Section
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.settings_sec_data),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Backup,
-                    title = stringResource(R.string.settings_backup_title),
-                    subtitle = "",
-                    onClick = onNavigateToBackup,
-                    testTag = "settings_backup_card"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Delete,
-                    title = stringResource(R.string.settings_trash_title),
-                    subtitle = "",
-                    onClick = onNavigateToTrash,
-                    testTag = "settings_trash_card"
-                )
-            }
-
-            // Support & Updates & About Section
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.settings_sec_about_update),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                val updateSubtitle = if (userPreferences.lastUpdateCheckMillis > 0L) {
-                    PersianNumberFormatter.formatDigits(
-                        stringResource(
-                            R.string.settings_update_ver_checked_classic,
-                            BuildConfig.VERSION_NAME,
-                            PersianDateHelper.formatToPersianDate(userPreferences.lastUpdateCheckMillis)
-                        ),
-                        userPreferences.currency
-                    )
-                } else {
-                    PersianNumberFormatter.formatDigits(
-                        stringResource(R.string.settings_update_ver_check_classic, BuildConfig.VERSION_NAME),
-                        userPreferences.currency
-                    )
-                }
-                SettingsItemCard(
-                    icon = Icons.Outlined.SystemUpdate,
-                    title = stringResource(R.string.settings_check_update_title),
-                    subtitle = updateSubtitle,
-                    onClick = { showGithubUpdateDialog = true },
-                    testTag = "settings_github_update_card"
-                )
-            }
-
-            item {
-                SettingsItemCard(
-                    icon = Icons.Outlined.Info,
-                    title = stringResource(R.string.settings_about_title),
-                    subtitle = PersianNumberFormatter.formatDigits(
-                        stringResource(R.string.settings_version_short, BuildConfig.VERSION_NAME),
-                        userPreferences.currency
-                    ),
-                    onClick = onNavigateToAbout,
-                    testTag = "settings_about_card"
-                )
-            }
-        }
-    }
     }
 
     if (showGithubUpdateDialog) {
@@ -836,91 +506,6 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showCurrencyDialog = false }) {
-                    Text(stringResource(R.string.common_close))
-                }
-            }
-        )
-    }
-
-    if (showThemeModeDialog) {
-        DodotaAlertDialog(
-            onDismissRequest = { showThemeModeDialog = false },
-            title = { Text(stringResource(R.string.settings_theme_dialog_title), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AppThemeMode.values().forEach { mode ->
-                        val isSelected = userPreferences.themeMode == mode
-                        val accentBorderColor = when (mode) {
-                            AppThemeMode.VIP_RED -> Color(0xFFFF1E42)
-                            AppThemeMode.LIGHT -> Color(0xFFF59E0B)
-                            AppThemeMode.DARK -> Color(0xFF38BDF8)
-                            AppThemeMode.SYSTEM -> Color(0xFF0EA5E9)
-                            AppThemeMode.BLUBANK -> Color(0xFF3B82F6)
-                            AppThemeMode.EMERALD -> Color(0xFF10B981)
-                            AppThemeMode.SUNSET -> Color(0xFFC084FC)
-                            AppThemeMode.GOLD -> Color(0xFFF59E0B)
-                            AppThemeMode.PURPLE -> Color(0xFFA855F7)
-                            AppThemeMode.BLACK -> Color(0xFF38BDF8)
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = if (isSelected) BorderStroke(1.5.dp, accentBorderColor) else null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    coroutineScope.launch {
-                                        preferencesRepo.setThemeMode(mode)
-                                        showThemeModeDialog = false
-                                    }
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ThemeModePreviewCircle(mode = mode)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(mode.titleRes),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    val sub = stringResource(mode.subtitleRes)
-                                    if (sub.isNotBlank()) {
-                                        Text(
-                                            text = sub,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = dodotaMutedTextColor()
-                                        )
-                                    }
-                                }
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            preferencesRepo.setThemeMode(mode)
-                                            showThemeModeDialog = false
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showThemeModeDialog = false }) {
                     Text(stringResource(R.string.common_close))
                 }
             }
@@ -1268,8 +853,8 @@ private fun TypographyCustomizationDialog(
                                                 activeScale = 1.0f
                                                 onChangeFontScale(1.0f)
                                             },
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                            modifier = Modifier.height(28.dp)
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
                                             Text(stringResource(R.string.settings_font_reset), style = MaterialTheme.typography.labelSmall)
                                         }
@@ -1291,78 +876,57 @@ private fun TypographyCustomizationDialog(
                                         activeScale = newScale
                                         onChangeFontScale(newScale)
                                     },
+                                    modifier = Modifier.testTag("font_scale_decrease_button")
+                                ) {
+                                    Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.settings_font_smaller_cd), modifier = Modifier.size(18.dp))
+                                }
+
+                                Slider(
+                                    value = activeScale,
+                                    onValueChange = {
+                                        activeScale = it
+                                        onChangeFontScale(it)
+                                    },
+                                    valueRange = 0.80f..1.35f,
+                                    steps = 10,
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .testTag("font_scale_decrease_button")
-                                 ) {
-                                     Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.settings_font_smaller_cd), modifier = Modifier.size(18.dp))
-                                 }
+                                        .weight(1f)
+                                        .testTag("font_scale_slider")
+                                )
 
-                                 Slider(
-                                     value = activeScale,
-                                     onValueChange = {
-                                         activeScale = it
-                                         onChangeFontScale(it)
-                                     },
-                                     valueRange = 0.80f..1.35f,
-                                     steps = 10,
-                                     modifier = Modifier
-                                         .weight(1f)
-                                         .testTag("font_scale_slider")
-                                 )
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        val newScale = (activeScale + 0.04f).coerceIn(0.80f, 1.35f)
+                                        activeScale = newScale
+                                        onChangeFontScale(newScale)
+                                    },
+                                    modifier = Modifier.testTag("font_scale_increase_button")
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.settings_font_larger_cd), modifier = Modifier.size(18.dp))
+                                }
+                            }
 
-                                 FilledTonalIconButton(
-                                     onClick = {
-                                         val newScale = (activeScale + 0.04f).coerceIn(0.80f, 1.35f)
-                                         activeScale = newScale
-                                         onChangeFontScale(newScale)
-                                     },
-                                     modifier = Modifier
-                                         .size(36.dp)
-                                         .testTag("font_scale_increase_button")
-                                 ) {
-                                     Icon(Icons.Default.Add, contentDescription = stringResource(R.string.settings_font_larger_cd), modifier = Modifier.size(18.dp))
-                                 }
-                             }
-
-                             // Quick Presets Row
-                             Row(
-                                 modifier = Modifier
-                                     .fillMaxWidth()
-                                     .horizontalScroll(rememberScrollState()),
-                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
-                             ) {
-                                 AppFontSizePreset.entries.forEach { preset ->
-                                     val isPresetSelected = kotlin.math.abs(activeScale - preset.scale) < 0.03f
-                                     if (Glass.active) {
-                                         GlassChip(
-                                             label = stringResource(preset.titleRes),
-                                             selected = isPresetSelected,
-                                             onClick = {
-                                                 activeScale = preset.scale
-                                                 onChangeFontScale(preset.scale)
-                                             }
-                                         )
-                                     } else {
-                                         FilterChip(
-                                             selected = isPresetSelected,
-                                             onClick = {
-                                                 activeScale = preset.scale
-                                                 onChangeFontScale(preset.scale)
-                                             },
-                                             label = {
-                                                 Text(
-                                                     text = stringResource(preset.titleRes),
-                                                     style = MaterialTheme.typography.labelSmall,
-                                                     fontWeight = if (isPresetSelected) FontWeight.Bold else FontWeight.Normal
-                                                 )
-                                             }
-                                         )
-                                     }
-                                 }
-                             }
-                         }
-                     }
+                            // Quick Presets Row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AppFontSizePreset.entries.forEach { preset ->
+                                    val isPresetSelected = kotlin.math.abs(activeScale - preset.scale) < 0.03f
+                                    GlassChip(
+                                        label = stringResource(preset.titleRes),
+                                        selected = isPresetSelected,
+                                        onClick = {
+                                            activeScale = preset.scale
+                                            onChangeFontScale(preset.scale)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                      // 2. Font Family List Section
                      Text(
@@ -1431,10 +995,14 @@ private fun TypographyCustomizationDialog(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = stringResource(fontOption.titleRes),
-                                            fontFamily = optionFontFamily,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = optionFontFamily,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Surface(
@@ -1443,9 +1011,11 @@ private fun TypographyCustomizationDialog(
                                         ) {
                                             Text(
                                                 text = stringResource(fontOption.badgeRes),
-                                                fontFamily = optionFontFamily,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = optionFontFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                maxLines = 1,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
@@ -1500,290 +1070,4 @@ private fun TypographyCustomizationDialog(
         }
     }
 }
-
-@Composable
-private fun ThemeModePreviewCircle(mode: AppThemeMode) {
-    when (mode) {
-        AppThemeMode.LIGHT -> {
-            // Day (Light): Bright white circle with golden sun icon
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFFFFFFF))
-                    .border(1.5.dp, Color(0xFFF59E0B), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.WbSunny,
-                    contentDescription = null,
-                    tint = Color(0xFFF59E0B),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        AppThemeMode.DARK -> {
-            // Night (Dark): Deep midnight slate circle with crescent moon icon
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF0F172A))
-                    .border(1.5.dp, Color(0xFF38BDF8), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DarkMode,
-                    contentDescription = null,
-                    tint = Color(0xFF38BDF8),
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-        }
-
-        AppThemeMode.SYSTEM -> {
-            // Auto (System Day/Night): Diagonal half-Day (bright white/gold) & half-Night (deep dark/blue) circle
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.8f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    // Right/Top half: Bright Day White
-                    drawArc(
-                        color = Color(0xFFFFFFFF),
-                        startAngle = -45f,
-                        sweepAngle = 180f,
-                        useCenter = true
-                    )
-                    // Left/Bottom half: Deep Night Navy
-                    drawArc(
-                        color = Color(0xFF0F172A),
-                        startAngle = 135f,
-                        sweepAngle = 180f,
-                        useCenter = true
-                    )
-                    // Small sun dot on Day half
-                    drawCircle(
-                        color = Color(0xFFF59E0B),
-                        radius = size.minDimension * 0.14f,
-                        center = androidx.compose.ui.geometry.Offset(
-                            x = size.width * 0.66f,
-                            y = size.height * 0.34f
-                        )
-                    )
-                    // Small moon dot on Night half
-                    drawCircle(
-                        color = Color(0xFF38BDF8),
-                        radius = size.minDimension * 0.14f,
-                        center = androidx.compose.ui.geometry.Offset(
-                            x = size.width * 0.34f,
-                            y = size.height * 0.66f
-                        )
-                    )
-                }
-            }
-        }
-
-        AppThemeMode.SUNSET -> {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF9333EA), Color(0xFFF97316))
-                        )
-                    )
-                    .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
-            )
-        }
-
-        AppThemeMode.BLACK -> {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF000000))
-                    .border(1.5.dp, Color(0xFF71717A), CircleShape)
-            )
-        }
-
-        else -> {
-            val previewColor = when (mode) {
-                AppThemeMode.VIP_RED -> Color(0xFFFF1E42)
-                AppThemeMode.BLUBANK -> Color(0xFF3B82F6)
-                AppThemeMode.EMERALD -> Color(0xFF10B981)
-                AppThemeMode.GOLD -> Color(0xFFF59E0B)
-                AppThemeMode.PURPLE -> Color(0xFFA855F7)
-                else -> Color(0xFF3B82F6)
-            }
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(previewColor)
-                    .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
-            )
-        }
-    }
-}
-
-@Composable
-fun SettingsItemCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    testTag: String? = null
-) {
-    GlassCard(
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .let { if (testTag != null) it.testTag(testTag) else it },
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                            )
-                        )
-                    )
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = dodotaMutedTextColor()
-                )
-            }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                modifier = Modifier.size(30.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingsSwitchCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    testTag: String? = null
-) {
-    GlassCard(
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .let { if (testTag != null) it.testTag(testTag) else it },
-        onClick = { onCheckedChange(!checked) }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                            )
-                        )
-                    )
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                if (subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = dodotaMutedTextColor()
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            if (Glass.active) {
-                ir.mmd.dodota.ui.glass.GlassSwitch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
-                    modifier = Modifier.testTag(if (testTag != null) "${testTag}_switch" else "settings_switch")
-                )
-            } else {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
-                    modifier = Modifier.testTag(if (testTag != null) "${testTag}_switch" else "settings_switch")
-                )
-            }
-        }
-    }
-}
-
-
 

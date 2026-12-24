@@ -55,49 +55,49 @@ fun createDodotaTypography(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
             fontSize = (32f * s).sp,
-            lineHeight = (40f * s).sp,
+            lineHeight = (44f * s).sp,
             letterSpacing = 0.sp
         ),
         displayMedium = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
             fontSize = (28f * s).sp,
-            lineHeight = (36f * s).sp,
+            lineHeight = (39f * s).sp,
             letterSpacing = 0.sp
         ),
         displaySmall = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
             fontSize = (24f * s).sp,
-            lineHeight = (32f * s).sp,
+            lineHeight = (34f * s).sp,
             letterSpacing = 0.sp
         ),
         headlineLarge = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
             fontSize = (22f * s).sp,
-            lineHeight = (30f * s).sp,
+            lineHeight = (31f * s).sp,
             letterSpacing = 0.sp
         ),
         headlineMedium = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.SemiBold,
             fontSize = (20f * s).sp,
-            lineHeight = (28f * s).sp,
+            lineHeight = (29f * s).sp,
             letterSpacing = 0.sp
         ),
         headlineSmall = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.SemiBold,
             fontSize = (18f * s).sp,
-            lineHeight = (26f * s).sp,
+            lineHeight = (27f * s).sp,
             letterSpacing = 0.sp
         ),
         titleLarge = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
             fontSize = (19f * s).sp,
-            lineHeight = (27f * s).sp,
+            lineHeight = (28f * s).sp,
             letterSpacing = 0.sp
         ),
         titleMedium = TextStyle(
@@ -111,42 +111,42 @@ fun createDodotaTypography(
             fontFamily = family,
             fontWeight = FontWeight.Medium,
             fontSize = (14f * s).sp,
-            lineHeight = (20f * s).sp,
+            lineHeight = (21f * s).sp,
             letterSpacing = 0.1.sp
         ),
         bodyLarge = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Normal,
             fontSize = (16f * s).sp,
-            lineHeight = (24f * s).sp,
+            lineHeight = (25f * s).sp,
             letterSpacing = 0.15.sp
         ),
         bodyMedium = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Normal,
             fontSize = (14f * s).sp,
-            lineHeight = (21f * s).sp,
+            lineHeight = (22f * s).sp,
             letterSpacing = 0.2.sp
         ),
         bodySmall = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Normal,
             fontSize = (12f * s).sp,
-            lineHeight = (18f * s).sp,
+            lineHeight = (19f * s).sp,
             letterSpacing = 0.3.sp
         ),
         labelLarge = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Medium,
             fontSize = (14f * s).sp,
-            lineHeight = (20f * s).sp,
+            lineHeight = (21f * s).sp,
             letterSpacing = 0.1.sp
         ),
         labelMedium = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Medium,
             fontSize = (12f * s).sp,
-            lineHeight = (17f * s).sp,
+            lineHeight = (18f * s).sp,
             letterSpacing = 0.4.sp
         ),
         labelSmall = TextStyle(

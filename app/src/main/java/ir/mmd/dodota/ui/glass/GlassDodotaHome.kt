@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -250,13 +251,16 @@ fun GlassDodotaHome(
 
                 Spacer(Modifier.height(14.dp))
 
+                val heroBalanceStyle = GlassType.largeTitle().let {
+                    it.copy(fontSize = it.fontSize * 0.9f, lineHeight = it.lineHeight * 0.92f)
+                }
                 Text(
                     text = if (isBalanceVisible) {
                         PersianNumberFormatter.formatCurrency(totalBalance, userPreferences.currency)
                     } else "•••••••• ${userPreferences.currency.unitName}",
-                    style = GlassType.largeTitle().copy(fontSize = 27.sp, lineHeight = 34.sp),
+                    style = heroBalanceStyle,
                     color = c.label,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
 
@@ -292,7 +296,7 @@ fun GlassDodotaHome(
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = if (isBalanceVisible) PersianNumberFormatter.formatNumberWithCommas(currentMonthIncome, userPreferences.currency) else "•••",
-                                    style = GlassType.headline().copy(fontSize = 14.sp),
+                                    style = GlassType.subhead().copy(fontWeight = FontWeight.Bold),
                                     color = c.green,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -311,7 +315,7 @@ fun GlassDodotaHome(
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = if (isBalanceVisible) PersianNumberFormatter.formatNumberWithCommas(currentMonthExpense, userPreferences.currency) else "•••",
-                                    style = GlassType.headline().copy(fontSize = 14.sp),
+                                    style = GlassType.subhead().copy(fontWeight = FontWeight.Bold),
                                     color = c.red,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -491,9 +495,9 @@ fun GlassDodotaHome(
                                 Spacer(Modifier.height(10.dp))
                                 Text(
                                     text = account.name,
-                                    style = GlassType.headline().copy(fontSize = 15.sp),
+                                    style = GlassType.headline().let { it.copy(fontSize = it.fontSize * 0.94f) },
                                     color = c.label,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (account.bankName.isNotBlank()) {
@@ -620,7 +624,7 @@ private fun GlassSparkModule(
     val tilt = LocalGlassTilt.current
     Box(
         modifier
-            .height(116.dp)
+            .heightIn(min = 116.dp)
             .glassModule(c, GlassShapes.cell, backdrop = backdrop, tilt = tilt),
     ) {
         Canvas(
@@ -650,7 +654,7 @@ private fun GlassSparkModule(
             drawPath(line, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
 
-        Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(24.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
@@ -664,9 +668,12 @@ private fun GlassSparkModule(
                 )
             }
             Spacer(Modifier.height(6.dp))
+            val amountStyle = GlassType.title2().let {
+                it.copy(fontSize = it.fontSize * 0.86f, lineHeight = it.lineHeight * 0.9f)
+            }
             Text(
                 text = amountText,
-                style = GlassType.title2().copy(fontSize = 18.sp),
+                style = amountStyle,
                 color = c.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

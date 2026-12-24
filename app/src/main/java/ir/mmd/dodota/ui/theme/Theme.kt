@@ -10,18 +10,18 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import ir.mmd.dodota.data.model.AppDesignMode
 import ir.mmd.dodota.data.model.AppThemeMode
 import ir.mmd.dodota.data.model.GlassAppearanceMode
 import ir.mmd.dodota.data.model.GlassPrefs
 import ir.mmd.dodota.ui.glass.GlassLook
 import ir.mmd.dodota.ui.glass.GlassPalette
-import ir.mmd.dodota.ui.glass.LocalAppDesignMode
 import ir.mmd.dodota.ui.glass.LocalGlassLook
 import ir.mmd.dodota.ui.glass.glassColorScheme
 
@@ -276,7 +276,6 @@ fun DodotaTheme(
             fontFamily = userPreferences.fontFamily,
             fontScale = userPreferences.fontScale,
             darkTheme = darkTheme,
-            designMode = userPreferences.designMode,
             glassPrefs = userPreferences.glassPrefs,
             content = content
         )
@@ -289,11 +288,20 @@ fun DodotaTheme(
     fontFamily: ir.mmd.dodota.data.model.AppFontFamilyOption = ir.mmd.dodota.data.model.AppFontFamilyOption.VAZIRMATN,
     fontScale: Float = 1.0f,
     darkTheme: Boolean = isSystemInDarkTheme(),
-    designMode: AppDesignMode = AppDesignMode.CLASSIC,
     glassPrefs: GlassPrefs = GlassPrefs(),
     content: @Composable () -> Unit
 ) {
-    val isGlassMode = designMode == AppDesignMode.LIQUID_GLASS
+    val safeAppScale = fontScale.coerceIn(0.80f, 1.35f)
+    val baseDensity = LocalDensity.current
+    // Prevent extreme system + in-app font scaling combinations from overflowing fixed chrome.
+    val combinedFontScale = (baseDensity.fontScale * safeAppScale).coerceIn(0.75f, 1.42f)
+    val adjustedDensity = remember(baseDensity.density, baseDensity.fontScale, safeAppScale) {
+        Density(
+            density = baseDensity.density,
+            fontScale = combinedFontScale / safeAppScale
+        )
+    }
+
     val isGlassDark = when (glassPrefs.appearance) {
         GlassAppearanceMode.Automatic -> darkTheme
         GlassAppearanceMode.Light -> false
@@ -302,57 +310,25 @@ fun DodotaTheme(
     val glassColors = remember(isGlassDark, glassPrefs) {
         GlassPalette.of(isGlassDark, glassPrefs)
     }
-    val glassLook = remember(glassColors, glassPrefs) {
-        GlassLook(colors = glassColors, prefs = glassPrefs, latin = false)
+    val glassLook = remember(glassColors, glassPrefs, safeAppScale) {
+        GlassLook(colors = glassColors, prefs = glassPrefs, latin = false, fontScale = safeAppScale)
     }
 
-    val classicColorScheme = when (themeMode) {
-        AppThemeMode.VIP_RED -> VipRedScheme
-        AppThemeMode.SYSTEM -> if (darkTheme) StandardDarkScheme else StandardLightScheme
-        AppThemeMode.LIGHT -> StandardLightScheme
-        AppThemeMode.DARK -> StandardDarkScheme
-        AppThemeMode.BLUBANK -> BluRoyalDarkScheme
-        AppThemeMode.EMERALD -> EmeraldDarkScheme
-        AppThemeMode.SUNSET -> SunsetDarkScheme
-        AppThemeMode.GOLD -> GoldDarkScheme
-        AppThemeMode.PURPLE -> PurpleDarkScheme
-        AppThemeMode.BLACK -> BlackScheme
-    }
-
-    val colorScheme = if (isGlassMode) {
+    val colorScheme = remember(glassColors) {
         glassColorScheme(glassColors)
-    } else {
-        classicColorScheme
     }
 
-    val isClassicGlass = themeMode != AppThemeMode.LIGHT && themeMode != AppThemeMode.SYSTEM
-
-    val glassStyle = if (isGlassMode) {
+    val glassStyle = remember(glassPrefs.reduceTransparency, glassColors) {
         DodotaGlassStyle(
             isGlassEnabled = !glassPrefs.reduceTransparency,
             cardContainerColor = glassColors.cell,
             cardBorderColor = glassColors.separator,
             accentGlowColor = glassColors.tint
         )
-    } else {
-        DodotaGlassStyle(
-            isGlassEnabled = isClassicGlass,
-            cardContainerColor = if (themeMode == AppThemeMode.VIP_RED) {
-                VipRedSurfaceVariant.copy(alpha = 0.85f)
-            } else {
-                classicColorScheme.surfaceVariant.copy(alpha = if (isClassicGlass) 0.88f else 0.96f)
-            },
-            cardBorderColor = if (themeMode == AppThemeMode.VIP_RED) {
-                VipRedPrimary.copy(alpha = 0.35f)
-            } else {
-                classicColorScheme.primary.copy(alpha = 0.28f)
-            },
-            accentGlowColor = classicColorScheme.primary
-        )
     }
 
-    val dynamicTypography = remember(fontFamily, fontScale) {
-        createDodotaTypography(fontOption = fontFamily, fontScale = fontScale)
+    val dynamicTypography = remember(fontFamily, safeAppScale) {
+        createDodotaTypography(fontOption = fontFamily, fontScale = safeAppScale)
     }
 
     val view = LocalView.current
@@ -360,31 +336,16 @@ fun DodotaTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                if (isGlassMode) {
-                    window.statusBarColor = Color.Transparent.toArgb()
-                    window.navigationBarColor = Color.Transparent.toArgb()
-                    window.setBackgroundDrawable(
-                        android.graphics.drawable.ColorDrawable(
-                            GlassPalette.wallpaperTop(glassPrefs.wallpaper, isGlassDark).toArgb()
-                        )
+                window.statusBarColor = Color.Transparent.toArgb()
+                window.navigationBarColor = Color.Transparent.toArgb()
+                window.setBackgroundDrawable(
+                    android.graphics.drawable.ColorDrawable(
+                        GlassPalette.wallpaperTop(glassPrefs.wallpaper, isGlassDark).toArgb()
                     )
-                } else {
-                    window.statusBarColor = colorScheme.background.toArgb()
-                    window.navigationBarColor = colorScheme.background.toArgb()
-                    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(colorScheme.background.toArgb()))
-                }
-                val isDark = if (isGlassMode) {
-                    isGlassDark
-                } else {
-                    when (themeMode) {
-                        AppThemeMode.LIGHT -> false
-                        AppThemeMode.SYSTEM -> darkTheme
-                        else -> true
-                    }
-                }
+                )
                 val insetsController = WindowCompat.getInsetsController(window, view)
-                insetsController.isAppearanceLightStatusBars = !isDark
-                insetsController.isAppearanceLightNavigationBars = !isDark
+                insetsController.isAppearanceLightStatusBars = !isGlassDark
+                insetsController.isAppearanceLightNavigationBars = !isGlassDark
             }
         }
     }
@@ -394,16 +355,16 @@ fun DodotaTheme(
         typography = dynamicTypography,
         shapes = DodotaShapes
     ) {
-        // Enforce Persian RTL layout direction and provide current theme, design mode, typography & default content color throughout the entire app
+        // Enforce Persian RTL layout direction and provide Liquid Glass theme, typography, capped font density & default content color throughout the entire app
         CompositionLocalProvider(
+            LocalDensity provides adjustedDensity,
             LocalLayoutDirection provides LayoutDirection.Rtl,
             LocalAppThemeMode provides themeMode,
             LocalAppFontFamily provides fontFamily,
-            LocalAppFontScale provides fontScale,
+            LocalAppFontScale provides safeAppScale,
             LocalDodotaGlassStyle provides glassStyle,
-            LocalAppDesignMode provides designMode,
             LocalGlassLook provides glassLook,
-            LocalContentColor provides (if (isGlassMode) glassColors.label else colorScheme.onBackground),
+            LocalContentColor provides glassColors.label,
             LocalTextStyle provides dynamicTypography.bodyLarge
         ) {
             content()
