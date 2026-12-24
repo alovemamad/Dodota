@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,6 +77,7 @@ import java.util.Calendar
 private val InstallmentScreenPurple = Color(0xFFA855F7)
 private val InstallmentScreenPurpleLight = Color(0xFFC084FC)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InstallmentsScreen(
     plans: List<InstallmentPlanEntity>,
@@ -273,7 +275,7 @@ fun InstallmentsScreen(
                 .padding(paddingValues)
                 .background(glassPageContainerColor())
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 80.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Unified Graphical Hero & Status Card (ترکیب مجموع کل اقساط و وضعیت در یک بخش مرتب، جمع‌وجور و گرافیکی)
@@ -312,9 +314,10 @@ fun InstallmentsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                FlowRow(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    itemVerticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.CalendarMonth,
@@ -378,8 +381,7 @@ fun InstallmentsScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 IconButton(
-                                                    onClick = { selectedYear-- },
-                                                    modifier = Modifier.size(28.dp)
+                                                    onClick = { selectedYear-- }
                                                 ) {
                                                     Icon(
                                                         Icons.Default.ChevronRight,
@@ -395,8 +397,7 @@ fun InstallmentsScreen(
                                                     color = accentColor
                                                 )
                                                 IconButton(
-                                                    onClick = { selectedYear++ },
-                                                    modifier = Modifier.size(28.dp)
+                                                    onClick = { selectedYear++ }
                                                 ) {
                                                     Icon(
                                                         Icons.Default.ChevronLeft,
@@ -529,30 +530,36 @@ fun InstallmentsScreen(
 
                                 Spacer(modifier = Modifier.height(3.dp))
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    itemVerticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = if (selectedMonthPaidAmount > 0) Icons.Default.CheckCircle else Icons.Default.HourglassEmpty,
-                                        contentDescription = null,
-                                        tint = if (selectedMonthPaidAmount > 0) IncomeGreen else dodotaMutedTextColor(),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    AnimatedContent(
-                                        targetState = selectedMonthPaidAmount,
-                                        label = "month_paid_anim"
-                                    ) { paidAmt ->
-                                        Text(
-                                            text = if (paidAmt > 0) {
-                                                stringResource(R.string.inst_month_paid_text, PersianNumberFormatter.formatCurrency(paidAmt, userPreferences.currency))
-                                            } else {
-                                                stringResource(R.string.inst_month_no_pay_text)
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (paidAmt > 0) IncomeGreen else dodotaMutedTextColor()
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selectedMonthPaidAmount > 0) Icons.Default.CheckCircle else Icons.Default.HourglassEmpty,
+                                            contentDescription = null,
+                                            tint = if (selectedMonthPaidAmount > 0) IncomeGreen else dodotaMutedTextColor(),
+                                            modifier = Modifier.size(15.dp)
                                         )
+                                        AnimatedContent(
+                                            targetState = selectedMonthPaidAmount,
+                                            label = "month_paid_anim"
+                                        ) { paidAmt ->
+                                            Text(
+                                                text = if (paidAmt > 0) {
+                                                    stringResource(R.string.inst_month_paid_text, PersianNumberFormatter.formatCurrency(paidAmt, userPreferences.currency))
+                                                } else {
+                                                    stringResource(R.string.inst_month_no_pay_text)
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (paidAmt > 0) IncomeGreen else dodotaMutedTextColor()
+                                            )
+                                        }
                                     }
                                     if (selectedMonthRemainingAmount > 0L) {
                                         AnimatedContent(
@@ -570,9 +577,10 @@ fun InstallmentsScreen(
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    itemVerticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
@@ -625,11 +633,17 @@ fun InstallmentsScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
 
                             // چارت دایره‌ای گرافیکی تسویه کل وام‌ها
+                            val effectiveFontScale = LocalDensity.current.fontScale * userPreferences.fontScale.coerceIn(0.80f, 1.35f)
+                            val ringSize = when {
+                                effectiveFontScale >= 1.2f -> 96.dp
+                                effectiveFontScale >= 1.08f -> 86.dp
+                                else -> 76.dp
+                            }
                             Box(
-                                modifier = Modifier.size(72.dp),
+                                modifier = Modifier.size(ringSize),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -664,17 +678,30 @@ fun InstallmentsScreen(
                                         )
                                     }
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                ) {
                                     Text(
                                         text = "${PersianNumberFormatter.formatDigits(overallPercent)}٪",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (overallPercent >= 100 && totalAllPlansAmount > 0) IncomeGreen else accentColor
+                                        color = if (overallPercent >= 100 && totalAllPlansAmount > 0) IncomeGreen else accentColor,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Text(
                                         text = stringResource(R.string.inst_overall_settled),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = dodotaMutedTextColor()
+                                        style = MaterialTheme.typography.labelSmall.let {
+                                            it.copy(
+                                                fontSize = it.fontSize * 0.82f,
+                                                lineHeight = it.lineHeight * 0.82f
+                                            )
+                                        },
+                                        color = dodotaMutedTextColor(),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -783,21 +810,21 @@ fun InstallmentsScreen(
                         }
 
                         // خلاصه کلی تسویه کل وام‌ها در نوار زیرین
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 4.dp, vertical = 1.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.inst_total_paid_all, PersianNumberFormatter.formatCurrency(totalPaidSoFarAmount, userPreferences.currency)),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = dodotaMutedTextColor()
                             )
                             Text(
                                 text = stringResource(R.string.inst_total_rem_all, PersianNumberFormatter.formatCurrency(totalRemainingAmount, userPreferences.currency)),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = dodotaMutedTextColor()
                             )
                         }
@@ -1094,29 +1121,38 @@ fun InstallmentsScreen(
                                             .padding(16.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
                                                 Text(
                                                     text = plan.title,
                                                     style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.ExtraBold
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.weight(1f)
                                                 )
-                                                Spacer(modifier = Modifier.height(2.dp))
+                                                IconButton(onClick = { planToEdit = plan }) {
+                                                    Icon(
+                                                        Icons.Outlined.Edit,
+                                                        contentDescription = stringResource(R.string.common_edit),
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                itemVerticalAlignment = Alignment.CenterVertically
+                                            ) {
                                                 Text(
                                                     text = stringResource(R.string.inst_installment_no_of, PersianNumberFormatter.formatDigits(inst.installmentIndex), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = dodotaMutedTextColor(),
                                                     fontWeight = FontWeight.Bold
                                                 )
-                                            }
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
                                                     color = ExpenseRed.copy(alpha = 0.16f),
@@ -1141,26 +1177,16 @@ fun InstallmentsScreen(
                                                         )
                                                     }
                                                 }
-                                                IconButton(
-                                                    onClick = { planToEdit = plan },
-                                                    modifier = Modifier.size(30.dp)
-                                                ) {
-                                                    Icon(
-                                                        Icons.Outlined.Edit,
-                                                        contentDescription = stringResource(R.string.common_edit),
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(17.dp)
-                                                    )
-                                                }
                                             }
                                         }
 
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
 
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            itemVerticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column {
                                                 Text(
@@ -1184,7 +1210,7 @@ fun InstallmentsScreen(
                                                     onClick = { onNavigateToDetail(plan.id) },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(36.dp)
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Text(stringResource(R.string.inst_details_btn), style = MaterialTheme.typography.labelSmall)
                                                 }
@@ -1203,7 +1229,7 @@ fun InstallmentsScreen(
                                                     colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
                                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(36.dp)
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Check,
@@ -1262,29 +1288,38 @@ fun InstallmentsScreen(
                                             .padding(16.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
                                                 Text(
                                                     text = plan.title,
                                                     style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.ExtraBold
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.weight(1f)
                                                 )
-                                                Spacer(modifier = Modifier.height(2.dp))
+                                                IconButton(onClick = { planToEdit = plan }) {
+                                                    Icon(
+                                                        Icons.Outlined.Edit,
+                                                        contentDescription = stringResource(R.string.common_edit),
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                itemVerticalAlignment = Alignment.CenterVertically
+                                            ) {
                                                 Text(
                                                     text = stringResource(R.string.inst_installment_no_of, PersianNumberFormatter.formatDigits(inst.installmentIndex), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = dodotaMutedTextColor(),
                                                     fontWeight = FontWeight.Bold
                                                 )
-                                            }
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
                                                     color = if (isOverdue) ExpenseRed.copy(alpha = 0.16f) else accentColor.copy(alpha = 0.12f),
@@ -1310,26 +1345,16 @@ fun InstallmentsScreen(
                                                         )
                                                     }
                                                 }
-                                                IconButton(
-                                                    onClick = { planToEdit = plan },
-                                                    modifier = Modifier.size(30.dp)
-                                                ) {
-                                                    Icon(
-                                                        Icons.Outlined.Edit,
-                                                        contentDescription = stringResource(R.string.common_edit),
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(17.dp)
-                                                    )
-                                                }
                                             }
                                         }
 
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
 
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            itemVerticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column {
                                                 Text(
@@ -1353,7 +1378,7 @@ fun InstallmentsScreen(
                                                     onClick = { onNavigateToDetail(plan.id) },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(36.dp)
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Text(stringResource(R.string.inst_details_btn), style = MaterialTheme.typography.labelSmall)
                                                 }
@@ -1372,7 +1397,7 @@ fun InstallmentsScreen(
                                                     colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
                                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(36.dp)
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Check,
@@ -1457,12 +1482,13 @@ fun InstallmentsScreen(
                     }
                 } else {
                     item {
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = stringResource(R.string.inst_month_header_title, selectedMonthName, PersianNumberFormatter.formatDigits(selectedYear)),
@@ -1505,20 +1531,39 @@ fun InstallmentsScreen(
                                         .padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Text(
                                                 text = plan.title,
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 textDecoration = if (inst.isPaid) TextDecoration.LineThrough else TextDecoration.None,
-                                                color = if (inst.isPaid) dodotaMutedTextColor() else MaterialTheme.colorScheme.onSurface
+                                                color = if (inst.isPaid) dodotaMutedTextColor() else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.weight(1f)
                                             )
-                                            Spacer(modifier = Modifier.height(2.dp))
+                                            IconButton(onClick = { planToEdit = plan }) {
+                                                Icon(
+                                                    Icons.Outlined.Edit,
+                                                    contentDescription = stringResource(R.string.common_edit),
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        val statusColor = when {
+                                            inst.isPaid -> IncomeGreen
+                                            isOverdue -> ExpenseRed
+                                            else -> accentColor
+                                        }
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            itemVerticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Text(
                                                 text = stringResource(R.string.inst_installment_no_of, PersianNumberFormatter.formatDigits(inst.installmentIndex), PersianNumberFormatter.formatDigits(plan.numberOfInstallments)) +
                                                     if (plan.creditorOrCompany.isNotBlank()) " • ${plan.creditorOrCompany}" else "",
@@ -1526,16 +1571,6 @@ fun InstallmentsScreen(
                                                 color = dodotaMutedTextColor(),
                                                 fontWeight = FontWeight.Bold
                                             )
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            val statusColor = when {
-                                                inst.isPaid -> IncomeGreen
-                                                isOverdue -> ExpenseRed
-                                                else -> accentColor
-                                            }
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
                                                 color = statusColor.copy(alpha = 0.14f),
@@ -1568,26 +1603,16 @@ fun InstallmentsScreen(
                                                     )
                                                 }
                                             }
-                                            IconButton(
-                                                onClick = { planToEdit = plan },
-                                                modifier = Modifier.size(30.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.Edit,
-                                                    contentDescription = stringResource(R.string.common_edit),
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(17.dp)
-                                                )
-                                            }
                                         }
                                     }
 
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
 
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        itemVerticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column {
                                             Text(
@@ -1611,7 +1636,7 @@ fun InstallmentsScreen(
                                                 onClick = { onNavigateToDetail(plan.id) },
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                 shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier.height(36.dp)
+                                                modifier = Modifier.heightIn(min = 38.dp)
                                             ) {
                                                 Text(stringResource(R.string.inst_details_btn), style = MaterialTheme.typography.labelSmall)
                                             }
@@ -1631,7 +1656,7 @@ fun InstallmentsScreen(
                                                     border = BorderStroke(1.dp, IncomeGreen.copy(alpha = 0.5f)),
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(36.dp)
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Undo,
@@ -1666,7 +1691,7 @@ fun InstallmentsScreen(
                                                     colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
                                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                                     shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(36.dp)
+                                                    modifier = Modifier.heightIn(min = 38.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Check,
