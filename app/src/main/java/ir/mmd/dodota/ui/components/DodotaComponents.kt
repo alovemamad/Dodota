@@ -307,8 +307,12 @@ fun GlassCard(
                         shape = { shape },
                         effects = {
                             vibrancy()
-                            blur(14.dp.toPx())
-                            lens(8.dp.toPx(), 16.dp.toPx())
+                            blur(if (isHighlighted) 18.dp.toPx() else 16.dp.toPx())
+                            lens(
+                                if (isHighlighted) 12.dp.toPx() else 10.dp.toPx(),
+                                if (isHighlighted) 22.dp.toPx() else 18.dp.toPx(),
+                                chromaticAberration = isHighlighted
+                            )
                         },
                         highlight = { glassHighlightOf(tilt) },
                         shadow = if (isHighlighted) ({ Shadow(radius = 14.dp, color = c.shadow.copy(alpha = c.shadow.alpha * 0.5f)) }) else null,

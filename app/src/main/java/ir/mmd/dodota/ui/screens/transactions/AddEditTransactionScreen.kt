@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,7 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddEditTransactionScreen(
     transactionId: Long?,
@@ -121,16 +122,26 @@ fun AddEditTransactionScreen(
         }
     }
 
+    var isSavingReceipt by remember { mutableStateOf(false) }
+
     // Media Picker for Receipt — persists image into internal storage for display & backup
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
             coroutineScope.launch {
+                isSavingReceipt = true
+                val previousPath = receiptUriString
                 val savedPath = withContext(Dispatchers.IO) {
                     ReceiptImageHelper.saveReceiptImageToInternalStorage(context, uri)
                 }
+                isSavingReceipt = false
                 if (savedPath != null) {
+                    if (!previousPath.isNullOrBlank() && previousPath != savedPath) {
+                        withContext(Dispatchers.IO) {
+                            ReceiptImageHelper.deleteReceiptImage(previousPath)
+                        }
+                    }
                     receiptUriString = savedPath
                     Toast.makeText(context, context.getString(R.string.tx_receipt_saved_toast), Toast.LENGTH_SHORT).show()
                 } else {
@@ -594,63 +605,115 @@ fun AddEditTransactionScreen(
                     // Receipt Image Picker & Persistent Preview (Item 26)
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        shadowElevation = 4.dp,
-                        color = if (Glass.active) Glass.colors.fill2 else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                        color = Glass.colors.fill2,
                         border = BorderStroke(
                             1.dp,
-                            if (receiptBitmap != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            if (receiptBitmap != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            else Glass.colors.separator
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(end = 8.dp)
+                                ) {
                                     Icon(
                                         Icons.Outlined.AttachFile,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = if (receiptBitmap != null) stringResource(R.string.tx_receipt_has_img) else stringResource(R.string.tx_receipt_pick_prompt),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        color = Glass.colors.label
                                     )
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    FilledTonalButton(
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    OutlinedButton(
                                         onClick = {
                                             photoPickerLauncher.launch(
                                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                             )
                                         },
-                                        shape = RoundedCornerShape(12.dp)
+                                        enabled = !isSavingReceipt,
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                            contentColor = MaterialTheme.colorScheme.primary
+                                        ),
+                                        elevation = null,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("tx_receipt_pick_button")
                                     ) {
-                                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        if (isSavingReceipt) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else {
+                                            Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        }
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (receiptBitmap != null) stringResource(R.string.tx_receipt_change_btn) else stringResource(R.string.tx_receipt_pick_btn))
+                                        Text(
+                                            text = if (receiptBitmap != null) stringResource(R.string.tx_receipt_change_btn) else stringResource(R.string.tx_receipt_pick_btn),
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                     if (!receiptUriString.isNullOrBlank()) {
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        IconButton(
+                                            onClick = {
+                                                val ok = ReceiptImageHelper.shareReceiptImage(
+                                                    context = context,
+                                                    pathOrUri = receiptUriString,
+                                                    chooserTitle = context.getString(R.string.tx_receipt_share_title)
+                                                )
+                                                if (!ok) {
+                                                    Toast.makeText(context, context.getString(R.string.tx_receipt_share_err_toast), Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("tx_receipt_share_button")
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Share,
+                                                contentDescription = stringResource(R.string.tx_receipt_share_cd),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                         IconButton(
                                             onClick = {
                                                 ReceiptImageHelper.deleteReceiptImage(receiptUriString)
                                                 receiptUriString = null
-                                            }
+                                            },
+                                            modifier = Modifier.testTag("tx_receipt_delete_button")
                                         ) {
                                             Icon(
                                                 Icons.Default.DeleteOutline,
                                                 contentDescription = stringResource(R.string.tx_receipt_delete_cd),
-                                                tint = MaterialTheme.colorScheme.error
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
@@ -933,12 +996,39 @@ fun AddEditTransactionScreen(
                                 .clip(RoundedCornerShape(16.dp))
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = { showFullReceiptPreview = false },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(stringResource(R.string.common_close))
+                            OutlinedButton(
+                                onClick = {
+                                    val ok = ReceiptImageHelper.shareReceiptImage(
+                                        context = context,
+                                        pathOrUri = receiptUriString,
+                                        chooserTitle = context.getString(R.string.tx_receipt_share_title)
+                                    )
+                                    if (!ok) {
+                                        Toast.makeText(context, context.getString(R.string.tx_receipt_share_err_toast), Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.tx_receipt_share_cd), modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.tx_receipt_share_cd))
+                            }
+                            Button(
+                                onClick = { showFullReceiptPreview = false },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text(stringResource(R.string.common_close))
+                            }
                         }
                     }
                 }

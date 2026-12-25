@@ -154,8 +154,8 @@ fun Modifier.glassCell(
             shape = { shape },
             effects = {
                 vibrancy()
-                blur(14.dp.toPx())
-                lens(8.dp.toPx(), 16.dp.toPx())
+                blur(16.dp.toPx())
+                lens(10.dp.toPx(), 18.dp.toPx())
             },
             highlight = { glassHighlightOf(tilt) },
             shadow = null,
@@ -179,11 +179,11 @@ fun Modifier.glassModule(
             shape = { shape },
             effects = {
                 vibrancy()
-                blur(16.dp.toPx())
-                lens(10.dp.toPx(), 20.dp.toPx())
+                blur(18.dp.toPx())
+                lens(12.dp.toPx(), 22.dp.toPx(), chromaticAberration = true)
             },
             highlight = { glassHighlightOf(tilt) },
-            shadow = { Shadow(radius = 12.dp, color = c.shadow.copy(alpha = c.shadow.alpha * 0.45f)) },
+            shadow = { Shadow(radius = 16.dp, color = c.shadow.copy(alpha = c.shadow.alpha * 0.5f)) },
             onDrawSurface = { drawRect(c.module) },
         )
     } else {
@@ -197,7 +197,7 @@ fun Modifier.glassChrome(
     shape: Shape,
     backdrop: Backdrop? = null,
     surface: Color = c.chrome,
-    blurRadius: Dp = 18.dp,
+    blurRadius: Dp = 20.dp,
     refraction: Boolean = true,
     elevated: Boolean = true,
     tilt: State<Float>? = null,
@@ -218,7 +218,7 @@ fun Modifier.glassChrome(
         effects = {
             vibrancy()
             blur(blurRadius.toPx())
-            if (refraction) lens(12.dp.toPx(), 22.dp.toPx())
+            if (refraction) lens(14.dp.toPx(), 24.dp.toPx(), chromaticAberration = true)
         },
         highlight = { glassHighlightOf(tilt) },
         shadow = if (elevated) ({ Shadow(radius = 24.dp, color = c.shadow) }) else null,
@@ -233,8 +233,8 @@ fun Modifier.glassPopup(
     .shadow(18.dp, shape, clip = false, ambientColor = c.shadow, spotColor = c.shadow)
     .clip(shape)
     .background(c.popup)
-    .glassHighlight(shape, c.highlight)
-    .glassRim(shape, c)
+    .glassHighlight(shape, c.highlight, thickness = 1.25.dp)
+    .glassRim(shape, c, width = 1.dp)
 
 fun glassHighlightOf(tilt: State<Float>?): Highlight =
     if (tilt == null) Highlight.Default else Highlight(style = HighlightStyle.Default(angle = tilt.value))

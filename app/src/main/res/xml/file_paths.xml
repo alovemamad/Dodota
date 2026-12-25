@@ -2,6 +2,7 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <files-path name="backup_internal" path="MyFinanceBackup/" />
     <files-path name="exports_files" path="exports/" />
+    <files-path name="receipts_files" path="receipts/" />
     <external-files-path name="backup_external" path="MyFinanceBackup/" />
     <external-files-path name="update_downloads" path="Download/" />
     <external-path name="backup_documents" path="Documents/MyFinanceBackup/" />

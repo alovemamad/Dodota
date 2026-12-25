@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import ir.mmd.dodota.R
 import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
+import ir.mmd.dodota.ui.components.DodotaDatePeriod
+import ir.mmd.dodota.ui.components.DodotaMonthPeriodBar
+import ir.mmd.dodota.ui.components.DodotaMonthPickerDialog
+import ir.mmd.dodota.ui.components.dodotaDatePeriodLabel
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaSegmentedTabs
@@ -60,6 +64,7 @@ import ir.mmd.dodota.util.PersianNumberFormatter
 enum class ReportPeriod(@StringRes val titleRes: Int) {
     THIS_MONTH(R.string.report_period_this_month),
     LAST_THREE_MONTHS(R.string.report_period_3_months),
+    LAST_SIX_MONTHS(R.string.report_period_6_months),
     THIS_YEAR(R.string.report_period_1_year),
     ALL(R.string.report_period_all)
 }
@@ -80,37 +85,20 @@ fun ReportsScreen(
 ) {
     val context = LocalContext.current
     var showPrintDialog by remember { mutableStateOf(false) }
-    var selectedPeriod by remember { mutableStateOf(ReportPeriod.THIS_MONTH) }
+    val currentPDate = remember { PersianDateHelper.getCurrentPersianDate() }
+    var activeDatePeriod by remember {
+        mutableStateOf<DodotaDatePeriod>(DodotaDatePeriod.Month(currentPDate.year, currentPDate.month))
+    }
+    var showMonthPickerDialog by remember { mutableStateOf(false) }
     var selectedChartType by remember { mutableStateOf(ChartViewType.PIE) }
     var pieCategoryType by remember { mutableStateOf(TransactionType.EXPENSE) }
-    val currentPDate = remember { PersianDateHelper.getCurrentPersianDate() }
 
-    val filteredTransactions = remember(transactions, selectedPeriod, currentPDate) {
-        when (selectedPeriod) {
-            ReportPeriod.THIS_MONTH -> {
-                val start = PersianDateHelper.getStartOfMonthMillis(currentPDate.year, currentPDate.month)
-                val end = PersianDateHelper.getEndOfMonthMillis(currentPDate.year, currentPDate.month)
-                transactions.filter { it.dateMillis in start..end }
-            }
-            ReportPeriod.LAST_THREE_MONTHS -> {
-                var startYear = currentPDate.year
-                var startMonth = currentPDate.month
-                repeat(2) {
-                    val prev = PersianDateHelper.getPreviousPersianMonth(startYear, startMonth)
-                    startYear = prev.first
-                    startMonth = prev.second
-                }
-                val start = PersianDateHelper.getStartOfMonthMillis(startYear, startMonth)
-                val end = PersianDateHelper.getEndOfMonthMillis(currentPDate.year, currentPDate.month)
-                transactions.filter { it.dateMillis in start..end }
-            }
-            ReportPeriod.THIS_YEAR -> {
-                val start = PersianDateHelper.getStartOfMonthMillis(currentPDate.year, 1)
-                val end = PersianDateHelper.getEndOfMonthMillis(currentPDate.year, 12)
-                transactions.filter { it.dateMillis in start..end }
-            }
-            ReportPeriod.ALL -> transactions
-        }
+    val activeRange = remember(activeDatePeriod, currentPDate.year, currentPDate.month) {
+        activeDatePeriod.toRangeMillis(currentPDate.year, currentPDate.month)
+    }
+
+    val filteredTransactions = remember(transactions, activeRange) {
+        if (activeRange == null) transactions else transactions.filter { it.dateMillis in activeRange }
     }
 
     val (totalIncome, totalExpense) = remember(filteredTransactions) {
@@ -190,18 +178,110 @@ fun ReportsScreen(
             .sortedByDescending { it.amount }
     }
 
-    // Groups for Bar Comparison Chart (Last 6 Months across year boundaries) - Single pass O(N) accumulation
-    val barGroups = remember(transactions, currentPDate.year, currentPDate.month, context, userPreferences.currency) {
-        val monthPairs = buildList {
-            var y = currentPDate.year
-            var m = currentPDate.month
-            repeat(6) {
-                add(y to m)
-                val prev = PersianDateHelper.getPreviousPersianMonth(y, m)
-                y = prev.first
-                m = prev.second
+    // Groups for Bar Comparison Chart — dynamically matches the user's chosen period/range
+    val barGroups = remember(transactions, activeDatePeriod, currentPDate.year, currentPDate.month, context, userPreferences.currency) {
+        val monthPairs: List<Pair<Int, Int>> = when (val p = activeDatePeriod) {
+            is DodotaDatePeriod.Month -> {
+                buildList {
+                    var y = p.year
+                    var m = p.month
+                    repeat(6) {
+                        add(y to m)
+                        val prev = PersianDateHelper.getPreviousPersianMonth(y, m)
+                        y = prev.first
+                        m = prev.second
+                    }
+                }.reversed()
             }
-        }.reversed()
+            DodotaDatePeriod.LastThreeMonths -> {
+                buildList {
+                    var y = currentPDate.year
+                    var m = currentPDate.month
+                    repeat(3) {
+                        add(y to m)
+                        val prev = PersianDateHelper.getPreviousPersianMonth(y, m)
+                        y = prev.first
+                        m = prev.second
+                    }
+                }.reversed()
+            }
+            DodotaDatePeriod.LastSixMonths -> {
+                buildList {
+                    var y = currentPDate.year
+                    var m = currentPDate.month
+                    repeat(6) {
+                        add(y to m)
+                        val prev = PersianDateHelper.getPreviousPersianMonth(y, m)
+                        y = prev.first
+                        m = prev.second
+                    }
+                }.reversed()
+            }
+            DodotaDatePeriod.LastYear -> {
+                buildList {
+                    var y = currentPDate.year
+                    var m = currentPDate.month
+                    repeat(12) {
+                        add(y to m)
+                        val prev = PersianDateHelper.getPreviousPersianMonth(y, m)
+                        y = prev.first
+                        m = prev.second
+                    }
+                }.reversed()
+            }
+            DodotaDatePeriod.LastTwoYears -> {
+                buildList {
+                    var y = currentPDate.year
+                    var m = currentPDate.month
+                    repeat(24) {
+                        add(y to m)
+                        val prev = PersianDateHelper.getPreviousPersianMonth(y, m)
+                        y = prev.first
+                        m = prev.second
+                    }
+                }.reversed()
+            }
+            DodotaDatePeriod.ThisYear -> (1..12).map { currentPDate.year to it }
+            is DodotaDatePeriod.CustomRange -> {
+                val startP = PersianDateHelper.fromMillis(minOf(p.startMillis, p.endMillis))
+                val endP = PersianDateHelper.fromMillis(maxOf(p.startMillis, p.endMillis))
+                buildList {
+                    var y = startP.year
+                    var m = startP.month
+                    var guard = 0
+                    while ((y < endP.year || (y == endP.year && m <= endP.month)) && guard < 36) {
+                        add(y to m)
+                        val (ny, nm) = DodotaDatePeriod.nextMonth(y, m)
+                        y = ny
+                        m = nm
+                        guard++
+                    }
+                }
+            }
+            DodotaDatePeriod.All -> {
+                if (transactions.isEmpty()) {
+                    listOf(currentPDate.year to currentPDate.month)
+                } else {
+                    val minMs = transactions.minOf { it.dateMillis }
+                    val maxMs = transactions.maxOf { it.dateMillis }
+                    val startP = PersianDateHelper.fromMillis(minMs)
+                    val endP = PersianDateHelper.fromMillis(maxMs)
+                    val full = buildList {
+                        var y = startP.year
+                        var m = startP.month
+                        var guard = 0
+                        while ((y < endP.year || (y == endP.year && m <= endP.month)) && guard < 60) {
+                            add(y to m)
+                            val (ny, nm) = DodotaDatePeriod.nextMonth(y, m)
+                            y = ny
+                            m = nm
+                            guard++
+                        }
+                    }
+                    full.takeLast(24)
+                }
+            }
+        }
         val startBounds = LongArray(monthPairs.size)
         val endBounds = LongArray(monthPairs.size)
         val incomeTotals = LongArray(monthPairs.size)
@@ -227,12 +307,18 @@ fun ReportsScreen(
                 }
             }
         }
-        monthPairs.mapIndexed { idx, (_, m) ->
-            val label = PersianDateHelper.PERSIAN_MONTHS.getOrNull(m - 1)
+        val showYearInLabel = monthPairs.map { it.first }.distinct().size > 1
+        monthPairs.mapIndexed { idx, (y, m) ->
+            val monthName = PersianDateHelper.PERSIAN_MONTHS.getOrNull(m - 1)
                 ?: context.getString(
                     R.string.reports_month_fallback,
                     PersianNumberFormatter.formatDigits(m, userPreferences.currency)
                 )
+            val label = if (showYearInLabel) {
+                "$monthName ${PersianNumberFormatter.formatDigits((y % 100).toString(), userPreferences.currency.isEnglishDigits)}"
+            } else {
+                monthName
+            }
             BarComparisonGroup(
                 label = label,
                 incomeAmount = incomeTotals[idx],
@@ -242,8 +328,9 @@ fun ReportsScreen(
     }
 
     // Points for Trend Line Chart
-    val trendPoints = remember(filteredTransactions, selectedPeriod, barGroups, userPreferences.currency, currentPDate.month) {
-        if (selectedPeriod == ReportPeriod.THIS_MONTH) {
+    val trendPoints = remember(filteredTransactions, activeDatePeriod, barGroups, userPreferences.currency) {
+        val monthPeriod = activeDatePeriod as? DodotaDatePeriod.Month
+        if (monthPeriod != null) {
             val groupedByDay = filteredTransactions
                 .groupBy {
                     val pDate = PersianDateHelper.fromMillis(it.dateMillis)
@@ -260,7 +347,7 @@ fun ReportsScreen(
                             txs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
                     runningNet += dayNet
                     TrendPoint(
-                        label = "${PersianNumberFormatter.formatDigits(day, userPreferences.currency)} ${PersianDateHelper.PERSIAN_MONTHS[currentPDate.month - 1]}",
+                        label = "${PersianNumberFormatter.formatDigits(day, userPreferences.currency)} ${PersianDateHelper.PERSIAN_MONTHS[monthPeriod.month - 1]}",
                         value = runningNet
                     )
                 }
@@ -302,13 +389,14 @@ fun ReportsScreen(
             contentPadding = PaddingValues(top = 12.dp, bottom = 100.dp + effectiveBottomInset),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Timeframe Segmented Control
+            // 1. Month & Arbitrary Range Selector Bar
             item {
-                val periodTitles = ReportPeriod.entries.map { stringResource(it.titleRes) }
-                DodotaSegmentedTabs(
-                    options = periodTitles,
-                    selectedIndex = ReportPeriod.entries.indexOf(selectedPeriod).coerceAtLeast(0),
-                    onSelect = { selectedPeriod = ReportPeriod.entries[it] }
+                DodotaMonthPeriodBar(
+                    period = activeDatePeriod,
+                    currency = userPreferences.currency,
+                    onPeriodChange = { activeDatePeriod = it },
+                    onOpenPicker = { showMonthPickerDialog = true },
+                    testTagPrefix = "reports_period"
                 )
             }
 
@@ -400,10 +488,11 @@ fun ReportsScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
+                                    val activeLabel = dodotaDatePeriodLabel(activeDatePeriod, userPreferences.currency)
                                     Text(
                                         text = stringResource(
                                             R.string.reports_net_balance_period,
-                                            stringResource(selectedPeriod.titleRes)
+                                            activeLabel
                                         ),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
@@ -811,12 +900,25 @@ fun ReportsScreen(
         }
     }
 
+    if (showMonthPickerDialog) {
+        DodotaMonthPickerDialog(
+            initialPeriod = activeDatePeriod,
+            currency = userPreferences.currency,
+            onSelect = { activeDatePeriod = it },
+            onDismiss = { showMonthPickerDialog = false }
+        )
+    }
+
     if (showPrintDialog) {
-        val initialPreset = when (selectedPeriod) {
-            ReportPeriod.THIS_MONTH -> PrintDatePreset.THIS_MONTH
-            ReportPeriod.LAST_THREE_MONTHS -> PrintDatePreset.LAST_3_MONTHS
-            ReportPeriod.THIS_YEAR -> PrintDatePreset.THIS_YEAR
-            ReportPeriod.ALL -> PrintDatePreset.ALL
+        val initialPreset = when (activeDatePeriod) {
+            is DodotaDatePeriod.Month -> PrintDatePreset.THIS_MONTH
+            DodotaDatePeriod.LastThreeMonths -> PrintDatePreset.LAST_3_MONTHS
+            DodotaDatePeriod.ThisYear -> PrintDatePreset.THIS_YEAR
+            DodotaDatePeriod.All -> PrintDatePreset.ALL
+            DodotaDatePeriod.LastSixMonths,
+            DodotaDatePeriod.LastYear,
+            DodotaDatePeriod.LastTwoYears,
+            is DodotaDatePeriod.CustomRange -> PrintDatePreset.CUSTOM
         }
         val reportSubSections = listOf(
             PrintableSubSection(

@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.*
@@ -31,8 +33,11 @@ import ir.mmd.dodota.data.model.*
 import ir.mmd.dodota.data.preferences.UserPreferences
 import ir.mmd.dodota.ui.components.CategoryIconView
 import ir.mmd.dodota.ui.components.DodotaAlertDialog
+import ir.mmd.dodota.ui.components.DodotaDatePeriod
 import ir.mmd.dodota.ui.components.DodotaExpandableSelector
 import ir.mmd.dodota.ui.components.DodotaFloatingAddButton
+import ir.mmd.dodota.ui.components.DodotaMonthPeriodBar
+import ir.mmd.dodota.ui.components.DodotaMonthPickerDialog
 import ir.mmd.dodota.ui.components.DodotaPrintDialog
 import ir.mmd.dodota.ui.components.DodotaPrintIconButton
 import ir.mmd.dodota.ui.components.DodotaTextField
@@ -76,6 +81,11 @@ fun TransactionsScreen(
     onNavigateToEdit: (Long) -> Unit,
     onDeleteToTrash: (TransactionEntity) -> Unit
 ) {
+    val currentPDate = remember { PersianDateHelper.getCurrentPersianDate() }
+    var selectedDatePeriod by remember {
+        mutableStateOf<DodotaDatePeriod>(DodotaDatePeriod.Month(currentPDate.year, currentPDate.month))
+    }
+    var showMonthPickerDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedTypeFilter by remember { mutableStateOf<TransactionType?>(null) }
     var selectedAccountId by remember { mutableStateOf<Long?>(null) }
@@ -110,8 +120,13 @@ fun TransactionsScreen(
         NaturalLanguageQueryParser.parse(searchQuery)
     }
 
+    val activeDateRange = remember(selectedDatePeriod, currentPDate.year, currentPDate.month) {
+        selectedDatePeriod.toRangeMillis(currentPDate.year, currentPDate.month)
+    }
+
     val filteredTransactions = remember(
         transactions,
+        activeDateRange,
         parsedNlpQuery,
         selectedTypeFilter,
         selectedAccountId,
@@ -124,6 +139,7 @@ fun TransactionsScreen(
             val cat = tx.categoryId?.let { categoryMap[it] }
             val acc = accountMap[tx.accountId]
 
+            val matchesDate = activeDateRange == null || tx.dateMillis in activeDateRange
             val matchesSearch = NaturalLanguageQueryParser.matches(
                 tx = tx,
                 category = cat,
@@ -135,7 +151,7 @@ fun TransactionsScreen(
             val matchesAccount = selectedAccountId == null || tx.accountId == selectedAccountId || tx.targetAccountId == selectedAccountId
             val matchesCategory = selectedCategoryId == null || tx.categoryId == selectedCategoryId
 
-            matchesSearch && matchesType && matchesAccount && matchesCategory
+            matchesDate && matchesSearch && matchesType && matchesAccount && matchesCategory
         }
 
         // Pinned items always stay on top, then sort by chosen order
@@ -151,6 +167,7 @@ fun TransactionsScreen(
     val hasActiveFilterOrSort = selectedTypeFilter != null ||
             selectedAccountId != null ||
             selectedCategoryId != null ||
+            selectedDatePeriod != DodotaDatePeriod.Month(currentPDate.year, currentPDate.month) ||
             sortOrder != TransactionSortOrder.NEWEST
 
     Scaffold(
@@ -214,6 +231,16 @@ fun TransactionsScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
+
+            // Month / Period Selector Bar
+            DodotaMonthPeriodBar(
+                period = selectedDatePeriod,
+                currency = userPreferences.currency,
+                onPeriodChange = { selectedDatePeriod = it },
+                onOpenPicker = { showMonthPickerDialog = true },
+                testTagPrefix = "tx_period",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
 
             // Show Smart Query Interpretation Pill if user typed a numeric range query
             if (parsedNlpQuery.minAmount != null || parsedNlpQuery.maxAmount != null || parsedNlpQuery.exactAmount != null) {
@@ -328,11 +355,25 @@ fun TransactionsScreen(
 
             // Transaction List
             if (filteredTransactions.isEmpty()) {
-                EmptyStateCard(
-                    title = stringResource(R.string.tx_empty_title),
-                    description = stringResource(R.string.tx_empty_desc),
-                    modifier = Modifier.padding(16.dp)
-                )
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    EmptyStateCard(
+                        title = stringResource(R.string.tx_empty_title),
+                        description = stringResource(R.string.tx_empty_desc)
+                    )
+                    if (selectedDatePeriod != DodotaDatePeriod.All && transactions.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = { selectedDatePeriod = DodotaDatePeriod.All },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.report_period_all))
+                        }
+                    }
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -451,8 +492,7 @@ fun TransactionsScreen(
 
                                 Spacer(modifier = Modifier.width(4.dp))
                                 IconButton(
-                                    onClick = { onNavigateToEdit(tx.id) },
-                                    modifier = Modifier.size(32.dp)
+                                    onClick = { onNavigateToEdit(tx.id) }
                                 ) {
                                     Icon(
                                         Icons.Outlined.Edit,
@@ -475,7 +515,10 @@ fun TransactionsScreen(
             title = { Text(stringResource(R.string.tx_filter_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .testTag("tx_filter_dialog_scroll"),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
@@ -607,12 +650,22 @@ fun TransactionsScreen(
                         selectedAccountId = null
                         selectedCategoryId = null
                         selectedTypeFilter = null
+                        selectedDatePeriod = DodotaDatePeriod.Month(currentPDate.year, currentPDate.month)
                         showSortAndFilterDialog = false
                     }
                 ) {
                     Text(stringResource(R.string.tx_filter_clear))
                 }
             }
+        )
+    }
+
+    if (showMonthPickerDialog) {
+        DodotaMonthPickerDialog(
+            initialPeriod = selectedDatePeriod,
+            currency = userPreferences.currency,
+            onSelect = { selectedDatePeriod = it },
+            onDismiss = { showMonthPickerDialog = false }
         )
     }
 
