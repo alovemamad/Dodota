@@ -399,20 +399,17 @@ class DodotaRepository(
     suspend fun createInstallmentPlan(
         plan: InstallmentPlanEntity,
         startDateMillis: Long,
-        initialPaidCount: Int = 0
+        initialPaidCount: Int = 0,
+        customAmounts: List<Long>? = null,
+        intervalMonths: Int = 1
     ): Long {
         return db.withTransaction {
             val safePaid = initialPaidCount.coerceIn(0, plan.numberOfInstallments)
-            val planToInsert = plan.copy(
-                paidInstallments = safePaid,
-                isCompleted = safePaid >= plan.numberOfInstallments && plan.numberOfInstallments > 0,
-                startDateMillis = startDateMillis
-            )
-            val planId = installmentDao.insertPlan(planToInsert)
+            val safeInterval = intervalMonths.coerceAtLeast(1)
             val basePersianDate = PersianDateHelper.fromMillis(startDateMillis)
 
-            val installments = (1..plan.numberOfInstallments).map { index ->
-                var m = basePersianDate.month + (index - 1)
+            val resolvedSchedule = (1..plan.numberOfInstallments).map { index ->
+                var m = basePersianDate.month + (index - 1) * safeInterval
                 var y = basePersianDate.year
                 while (m > 12) {
                     m -= 12
@@ -421,12 +418,31 @@ class DodotaRepository(
                 val maxDays = PersianDateHelper.getDaysInPersianMonth(y, m)
                 val day = plan.dueDayOfMonth.coerceIn(1, maxDays)
                 val dueMillis = PersianDateHelper.toMillis(y, m, day, 10, 0)
+                val itemAmount = customAmounts?.getOrNull(index - 1)?.takeIf { it > 0L } ?: plan.installmentAmount
                 val isAlreadyPaid = index <= safePaid
+                Triple(index, itemAmount, Pair(dueMillis, isAlreadyPaid))
+            }
 
+            val computedTotal = if (resolvedSchedule.isNotEmpty()) {
+                resolvedSchedule.sumOf { it.second }
+            } else {
+                plan.totalAmount
+            }
+
+            val planToInsert = plan.copy(
+                totalAmount = computedTotal,
+                paidInstallments = safePaid,
+                isCompleted = safePaid >= plan.numberOfInstallments && plan.numberOfInstallments > 0,
+                startDateMillis = startDateMillis
+            )
+            val planId = installmentDao.insertPlan(planToInsert)
+
+            val installments = resolvedSchedule.map { (index, itemAmount, dueAndPaid) ->
+                val (dueMillis, isAlreadyPaid) = dueAndPaid
                 InstallmentEntity(
                     planId = planId,
                     installmentIndex = index,
-                    amount = plan.installmentAmount,
+                    amount = itemAmount,
                     dueDateMillis = dueMillis,
                     isPaid = isAlreadyPaid,
                     paidDateMillis = if (isAlreadyPaid) dueMillis else null

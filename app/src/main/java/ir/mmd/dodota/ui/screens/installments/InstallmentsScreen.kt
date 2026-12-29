@@ -69,6 +69,7 @@ import ir.mmd.dodota.util.AlarmHelper
 import ir.mmd.dodota.util.AlarmScheduleResult
 import ir.mmd.dodota.util.DodotaPrintBuilders
 import ir.mmd.dodota.util.DodotaPrintHelper
+import ir.mmd.dodota.util.LoanCalculator
 import ir.mmd.dodota.util.PersianDateHelper
 import ir.mmd.dodota.util.PersianNumberFormatter
 import kotlinx.coroutines.launch
@@ -1786,12 +1787,14 @@ fun InstallmentsScreen(
                     else plan.paidInstallments.coerceAtMost(plan.numberOfInstallments) * plan.installmentAmount
                     val remainingAmount = if (planItems.isNotEmpty()) planItems.filter { !it.isPaid }.sumOf { it.amount }
                     else ((plan.numberOfInstallments - plan.paidInstallments).coerceAtLeast(0)) * plan.installmentAmount
-                    val endDateMillis = PersianDateHelper.addMonthsToPersianDate(
-                        startYear = PersianDateHelper.fromMillis(plan.startDateMillis).year,
-                        startMonth = PersianDateHelper.fromMillis(plan.startDateMillis).month,
-                        dayOfMonth = plan.dueDayOfMonth,
-                        monthsToAdd = (plan.numberOfInstallments - 1).coerceAtLeast(0)
-                    )
+                    val endDateMillis = planItems.maxByOrNull { it.dueDateMillis }?.dueDateMillis
+                        ?: PersianDateHelper.addMonthsToPersianDate(
+                            startYear = PersianDateHelper.fromMillis(plan.startDateMillis).year,
+                            startMonth = PersianDateHelper.fromMillis(plan.startDateMillis).month,
+                            dayOfMonth = plan.dueDayOfMonth,
+                            monthsToAdd = (plan.numberOfInstallments - 1).coerceAtLeast(0)
+                        )
+                    val hasVariableAmounts = planItems.map { it.amount }.distinct().size > 1
 
                     GlassCard(
                         shape = RoundedCornerShape(24.dp),
@@ -2101,7 +2104,11 @@ fun InstallmentsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = stringResource(R.string.inst_per_installment, PersianNumberFormatter.formatCurrency(plan.installmentAmount, userPreferences.currency)),
+                                    text = if (hasVariableAmounts) {
+                                        stringResource(R.string.inst_per_installment_varying, PersianNumberFormatter.formatCurrency(plan.installmentAmount, userPreferences.currency))
+                                    } else {
+                                        stringResource(R.string.inst_per_installment, PersianNumberFormatter.formatCurrency(plan.installmentAmount, userPreferences.currency))
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = dodotaMutedTextColor()
@@ -2157,10 +2164,12 @@ fun InstallmentsScreen(
             currency = userPreferences.currency,
             accounts = accounts,
             onDismiss = { showAddDialog = false },
-            onSave = { title, creditor, totalLoanAmount, count, alreadyPaidCount, amount, day, startDateMillis, notes, autoCreateExpense, accountId, enableReminder, offsetDays, reminderHour, reminderMinute ->
-                val total = count * amount
-                val effectiveLoanTotal = if (totalLoanAmount > 0L) totalLoanAmount else total
+            onSave = { title, creditor, totalLoanAmount, count, alreadyPaidCount, amount, customAmounts, intervalMonths, day, startDateMillis, notes, autoCreateExpense, accountId, enableReminder, offsetDays, reminderHour, reminderMinute ->
+                val resolvedTotal = customAmounts?.takeIf { it.isNotEmpty() }?.sum() ?: (count * amount)
+                val effectiveLoanTotal = if (totalLoanAmount > 0L) totalLoanAmount else resolvedTotal
                 val safePaid = alreadyPaidCount.coerceIn(0, count)
+                val safeInterval = intervalMonths.coerceAtLeast(1)
+                val nextUnpaidAmount = customAmounts?.getOrNull(safePaid) ?: amount
                 val needsReminder = enableReminder && safePaid < count
 
                 val performSave: (Long?) -> Unit = { resolvedTriggerMillis ->
@@ -2170,7 +2179,7 @@ fun InstallmentsScreen(
                                 title = title,
                                 creditorOrCompany = creditor,
                                 totalLoanAmount = effectiveLoanTotal,
-                                totalAmount = total,
+                                totalAmount = resolvedTotal,
                                 numberOfInstallments = count,
                                 installmentAmount = amount,
                                 paidInstallments = safePaid,
@@ -2182,12 +2191,18 @@ fun InstallmentsScreen(
                                 isCompleted = safePaid >= count
                             ),
                             startDateMillis = startDateMillis,
-                            initialPaidCount = safePaid
+                            initialPaidCount = safePaid,
+                            customAmounts = customAmounts,
+                            intervalMonths = safeInterval
                         )
 
                         if (needsReminder && resolvedTriggerMillis != null) {
                             val remTitle = context.getString(R.string.inst_rem_title, title)
-                            val remDesc = context.getString(R.string.inst_rem_desc_next, PersianNumberFormatter.formatDigits(safePaid + 1), PersianNumberFormatter.formatCurrency(amount, userPreferences.currency))
+                            val remDesc = context.getString(
+                                R.string.inst_rem_desc_next,
+                                PersianNumberFormatter.formatDigits(safePaid + 1),
+                                PersianNumberFormatter.formatCurrency(nextUnpaidAmount, userPreferences.currency)
+                            )
                             val remId = repository.syncTargetReminder(
                                 targetType = ReminderTargetType.INSTALLMENT,
                                 targetId = planId,
@@ -2213,7 +2228,7 @@ fun InstallmentsScreen(
                         startYear = basePersianDate.year,
                         startMonth = basePersianDate.month,
                         dayOfMonth = day,
-                        monthsToAdd = safePaid
+                        monthsToAdd = safePaid * safeInterval
                     )
                     val eval = AlarmHelper.evaluateTriggerTime(nextUnpaidDueMillis, offsetDays, reminderHour, reminderMinute)
                     if (eval.isInPast) {
@@ -2387,6 +2402,7 @@ internal fun computeTriggerTimeMillis(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddInstallmentDialog(
     currency: ir.mmd.dodota.data.model.AppCurrency,
@@ -2399,6 +2415,8 @@ fun AddInstallmentDialog(
         count: Int,
         alreadyPaidCount: Int,
         amount: Long,
+        customAmounts: List<Long>?,
+        intervalMonths: Int,
         day: Int,
         startDateMillis: Long,
         notes: String,
@@ -2411,12 +2429,19 @@ fun AddInstallmentDialog(
     ) -> Unit
 ) {
     val context = LocalContext.current
+    var calcMode by remember { mutableStateOf(InstallmentCalcMode.MANUAL) }
     var title by remember { mutableStateOf("") }
     var creditor by remember { mutableStateOf("") }
     var totalLoanAmountText by remember { mutableStateOf("") }
     var countText by remember { mutableStateOf("12") }
     var alreadyPaidText by remember { mutableStateOf("0") }
     var amountText by remember { mutableStateOf("") }
+    var qarzFeeRateText by remember { mutableStateOf("4") }
+    var annualRateText by remember { mutableStateOf("18") }
+    var stepGrowthText by remember { mutableStateOf("3") }
+    var stepYearsText by remember { mutableStateOf("5") }
+    var intervalMonths by remember { mutableIntStateOf(1) }
+    var customOverrides by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
     var startDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var dayText by remember { mutableStateOf(PersianDateHelper.fromMillis(startDateMillis).day.toString()) }
     var notes by remember { mutableStateOf("") }
@@ -2429,44 +2454,207 @@ fun AddInstallmentDialog(
     var reminderHour by remember { mutableIntStateOf(9) }
     var reminderMinute by remember { mutableIntStateOf(0) }
 
-    val parsedCount = countText.toIntOrNull()?.coerceAtLeast(1) ?: 1
-    val parsedAmount = PersianNumberFormatter.parseAmount(amountText)
-    val parsedPaid = (alreadyPaidText.toIntOrNull() ?: 0).coerceIn(0, parsedCount)
-    val computedTotal = parsedCount * parsedAmount
+    val parsedPrincipal = PersianNumberFormatter.parseAmount(totalLoanAmountText)
+    val parsedCountRaw = countText.toIntOrNull() ?: 0
+    val parsedAmountManual = PersianNumberFormatter.parseAmount(amountText)
+    val parsedQarzFee = if (qarzFeeRateText.isBlank()) 4.0 else LoanCalculator.parseDecimalInput(qarzFeeRateText)
+    val parsedAnnualRate = LoanCalculator.parseDecimalInput(annualRateText)
+    val parsedStepGrowth = LoanCalculator.parseDecimalInput(stepGrowthText)
+    val parsedStepYears = stepYearsText.toIntOrNull() ?: 0
+
+    val qarzResult = remember(calcMode, parsedPrincipal, parsedQarzFee, parsedCountRaw) {
+        if (calcMode == InstallmentCalcMode.QARZ_AL_HASANEH && parsedQarzFee != null) {
+            LoanCalculator.calculateQarzAlHasanah(
+                principal = parsedPrincipal.toDouble(),
+                feeRatePercent = parsedQarzFee,
+                count = parsedCountRaw
+            )
+        } else null
+    }
+    val equalResult = remember(calcMode, parsedPrincipal, parsedAnnualRate, parsedCountRaw, intervalMonths) {
+        if (calcMode == InstallmentCalcMode.INTEREST_BASED && parsedAnnualRate != null) {
+            LoanCalculator.calculateEqualLoan(
+                principal = parsedPrincipal.toDouble(),
+                annualRatePercent = parsedAnnualRate,
+                count = parsedCountRaw,
+                intervalMonths = intervalMonths
+            )
+        } else null
+    }
+    val steppedResult = remember(calcMode, parsedPrincipal, parsedAnnualRate, parsedStepGrowth, parsedStepYears) {
+        if (calcMode == InstallmentCalcMode.STEPPED && parsedAnnualRate != null && parsedStepGrowth != null) {
+            LoanCalculator.calculateSteppedLoan(
+                principal = parsedPrincipal.toDouble(),
+                annualRatePercent = parsedAnnualRate,
+                stepGrowthPercent = parsedStepGrowth,
+                years = parsedStepYears
+            )
+        } else null
+    }
+
+    val effectiveCount = when (calcMode) {
+        InstallmentCalcMode.STEPPED -> (parsedStepYears.coerceAtLeast(1)) * 12
+        else -> parsedCountRaw.coerceAtLeast(1)
+    }
+    val parsedPaid = (alreadyPaidText.toIntOrNull() ?: 0).coerceIn(0, effectiveCount)
+
+    val baseSchedule = remember(calcMode, qarzResult, equalResult, steppedResult, parsedAmountManual, effectiveCount) {
+        when (calcMode) {
+            InstallmentCalcMode.MANUAL -> if (parsedAmountManual > 0L) List(effectiveCount) { parsedAmountManual } else emptyList()
+            InstallmentCalcMode.QARZ_AL_HASANEH -> qarzResult?.schedule.orEmpty()
+            InstallmentCalcMode.INTEREST_BASED -> equalResult?.schedule.orEmpty()
+            InstallmentCalcMode.STEPPED -> steppedResult?.schedule.orEmpty()
+        }
+    }
+    val finalSchedule = remember(baseSchedule, customOverrides) {
+        LoanCalculator.applyCustomOverrides(baseSchedule, customOverrides)
+    }
+    val computedTotal = finalSchedule.sum()
+    val unitName = stringResource(
+        if (currency == ir.mmd.dodota.data.model.AppCurrency.RIAL || currency == ir.mmd.dodota.data.model.AppCurrency.RIAL_ENGLISH)
+            R.string.onboarding_curr_rial else R.string.onboarding_curr_toman
+    )
 
     GraphicalFormDialog(
         title = stringResource(R.string.inst_dialog_add_title),
         icon = Icons.Default.EventRepeat,
         confirmText = stringResource(R.string.inst_dialog_add_confirm),
         onConfirm = {
-            val count = countText.toIntOrNull() ?: 0
             val paidBefore = alreadyPaidText.toIntOrNull() ?: 0
-            val amount = PersianNumberFormatter.parseAmount(amountText)
-            val totalLoan = PersianNumberFormatter.parseAmount(totalLoanAmountText)
             val day = dayText.toIntOrNull()?.coerceIn(1, 31) ?: 1
-            when {
-                title.isBlank() -> Toast.makeText(context, context.getString(R.string.inst_err_empty_title), Toast.LENGTH_SHORT).show()
-                count <= 0 -> Toast.makeText(context, context.getString(R.string.inst_err_count_zero), Toast.LENGTH_SHORT).show()
-                amount <= 0L -> Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
-                else -> {
-                    val effectiveTotalLoan = if (totalLoan > 0L) totalLoan else (count * amount)
-                    onSave(
-                        title.trim(),
-                        creditor.trim(),
-                        effectiveTotalLoan,
-                        count,
-                        paidBefore.coerceIn(0, count),
-                        amount,
-                        day,
-                        startDateMillis,
-                        notes.trim(),
-                        autoCreateExpense,
-                        if (autoCreateExpense) selectedAccountId else null,
-                        enableReminder,
-                        offsetDays,
-                        reminderHour,
-                        reminderMinute
-                    )
+
+            if (title.isBlank()) {
+                Toast.makeText(context, context.getString(R.string.inst_err_empty_title), Toast.LENGTH_SHORT).show()
+                return@GraphicalFormDialog
+            }
+
+            when (calcMode) {
+                InstallmentCalcMode.MANUAL -> {
+                    when {
+                        parsedCountRaw <= 0 -> Toast.makeText(context, context.getString(R.string.inst_err_count_zero), Toast.LENGTH_SHORT).show()
+                        parsedAmountManual <= 0L -> Toast.makeText(context, context.getString(R.string.debt_err_valid_amount), Toast.LENGTH_SHORT).show()
+                        else -> {
+                            val resolved = LoanCalculator.applyCustomOverrides(List(parsedCountRaw) { parsedAmountManual }, customOverrides)
+                            val effectiveTotalLoan = if (parsedPrincipal > 0L) parsedPrincipal else resolved.sum()
+                            val hasVariation = resolved.distinct().size > 1
+                            onSave(
+                                title.trim(),
+                                creditor.trim(),
+                                effectiveTotalLoan,
+                                parsedCountRaw,
+                                paidBefore.coerceIn(0, parsedCountRaw),
+                                parsedAmountManual,
+                                if (hasVariation) resolved else null,
+                                intervalMonths,
+                                day,
+                                startDateMillis,
+                                notes.trim(),
+                                autoCreateExpense,
+                                if (autoCreateExpense) selectedAccountId else null,
+                                enableReminder,
+                                offsetDays,
+                                reminderHour,
+                                reminderMinute
+                            )
+                        }
+                    }
+                }
+
+                InstallmentCalcMode.QARZ_AL_HASANEH -> {
+                    val fee = parsedQarzFee
+                    when {
+                        parsedPrincipal <= 0L -> Toast.makeText(context, context.getString(R.string.inst_err_valid_principal), Toast.LENGTH_SHORT).show()
+                        fee == null || fee < 0.0 || fee > 200.0 -> Toast.makeText(context, context.getString(R.string.inst_err_qarz_fee), Toast.LENGTH_SHORT).show()
+                        parsedCountRaw <= 3 || parsedCountRaw % 12 == 1 -> Toast.makeText(context, context.getString(R.string.inst_err_qarz_count), Toast.LENGTH_SHORT).show()
+                        qarzResult != null -> {
+                            val resolved = LoanCalculator.applyCustomOverrides(qarzResult.schedule, customOverrides)
+                            onSave(
+                                title.trim(),
+                                creditor.trim(),
+                                parsedPrincipal,
+                                parsedCountRaw,
+                                paidBefore.coerceIn(0, parsedCountRaw),
+                                qarzResult.regularInstallment,
+                                resolved,
+                                1,
+                                day,
+                                startDateMillis,
+                                notes.trim(),
+                                autoCreateExpense,
+                                if (autoCreateExpense) selectedAccountId else null,
+                                enableReminder,
+                                offsetDays,
+                                reminderHour,
+                                reminderMinute
+                            )
+                        }
+                    }
+                }
+
+                InstallmentCalcMode.INTEREST_BASED -> {
+                    val rate = parsedAnnualRate
+                    when {
+                        parsedPrincipal <= 0L -> Toast.makeText(context, context.getString(R.string.inst_err_valid_principal), Toast.LENGTH_SHORT).show()
+                        rate == null || rate < 0.0 -> Toast.makeText(context, context.getString(R.string.inst_err_interest_rate), Toast.LENGTH_SHORT).show()
+                        parsedCountRaw <= 0 -> Toast.makeText(context, context.getString(R.string.inst_err_count_zero), Toast.LENGTH_SHORT).show()
+                        equalResult != null -> {
+                            val resolved = LoanCalculator.applyCustomOverrides(equalResult.schedule, customOverrides)
+                            val hasVariation = resolved.distinct().size > 1
+                            onSave(
+                                title.trim(),
+                                creditor.trim(),
+                                parsedPrincipal,
+                                parsedCountRaw,
+                                paidBefore.coerceIn(0, parsedCountRaw),
+                                equalResult.installmentRounded,
+                                if (hasVariation) resolved else null,
+                                intervalMonths,
+                                day,
+                                startDateMillis,
+                                notes.trim(),
+                                autoCreateExpense,
+                                if (autoCreateExpense) selectedAccountId else null,
+                                enableReminder,
+                                offsetDays,
+                                reminderHour,
+                                reminderMinute
+                            )
+                        }
+                    }
+                }
+
+                InstallmentCalcMode.STEPPED -> {
+                    val rate = parsedAnnualRate
+                    val growth = parsedStepGrowth
+                    when {
+                        parsedPrincipal <= 0L -> Toast.makeText(context, context.getString(R.string.inst_err_valid_principal), Toast.LENGTH_SHORT).show()
+                        rate == null || rate < 0.0 -> Toast.makeText(context, context.getString(R.string.inst_err_interest_rate), Toast.LENGTH_SHORT).show()
+                        growth == null || growth < 0.0 -> Toast.makeText(context, context.getString(R.string.inst_err_step_growth), Toast.LENGTH_SHORT).show()
+                        parsedStepYears <= 1 || parsedStepYears > 100 -> Toast.makeText(context, context.getString(R.string.inst_err_step_years), Toast.LENGTH_SHORT).show()
+                        steppedResult != null -> {
+                            val resolved = LoanCalculator.applyCustomOverrides(steppedResult.schedule, customOverrides)
+                            val totalInstCount = steppedResult.totalInstallments
+                            onSave(
+                                title.trim(),
+                                creditor.trim(),
+                                parsedPrincipal,
+                                totalInstCount,
+                                paidBefore.coerceIn(0, totalInstCount),
+                                steppedResult.yearlyMonthlyInstallmentsRounded.firstOrNull() ?: 0L,
+                                resolved,
+                                1,
+                                day,
+                                startDateMillis,
+                                notes.trim(),
+                                autoCreateExpense,
+                                if (autoCreateExpense) selectedAccountId else null,
+                                enableReminder,
+                                offsetDays,
+                                reminderHour,
+                                reminderMinute
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -2487,25 +2675,128 @@ fun AddInstallmentDialog(
             modifier = Modifier.fillMaxWidth()
         )
 
+        InstallmentModeSelector(
+            selectedMode = calcMode,
+            onSelectMode = { newMode ->
+                calcMode = newMode
+                customOverrides = emptyMap()
+                if (newMode == InstallmentCalcMode.QARZ_AL_HASANEH && (parsedCountRaw <= 3 || parsedCountRaw % 12 == 1)) {
+                    countText = "36"
+                }
+            }
+        )
+
         PersianAmountInput(
             value = totalLoanAmountText,
             onValueChange = { totalLoanAmountText = it },
             currency = currency,
-            label = stringResource(R.string.inst_field_total_loan_opt),
+            label = if (calcMode == InstallmentCalcMode.MANUAL) {
+                stringResource(R.string.inst_field_total_loan_opt)
+            } else {
+                stringResource(R.string.inst_field_loan_principal, unitName)
+            },
             leadingIcon = Icons.Default.AccountBalanceWallet
         )
 
-        PersianAmountInput(
-            value = amountText,
-            onValueChange = { amountText = it },
-            currency = currency,
-            label = stringResource(R.string.inst_field_each_amount)
-        )
+        when (calcMode) {
+            InstallmentCalcMode.MANUAL -> {
+                PersianAmountInput(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    currency = currency,
+                    label = stringResource(R.string.inst_field_each_amount)
+                )
+            }
+
+            InstallmentCalcMode.QARZ_AL_HASANEH -> {
+                DodotaTextField(
+                    value = PersianNumberFormatter.formatDigits(qarzFeeRateText, currency),
+                    onValueChange = { raw ->
+                        qarzFeeRateText = PersianNumberFormatter.toEnglishDigits(raw)
+                            .filter { ch -> ch.isDigit() || ch == '.' || ch == '٫' || ch == '/' }
+                            .replace('٫', '.')
+                            .replace('/', '.')
+                    },
+                    label = stringResource(R.string.inst_field_qarz_fee_pct),
+                    leadingIcon = Icons.Default.Percent,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            InstallmentCalcMode.INTEREST_BASED -> {
+                DodotaTextField(
+                    value = PersianNumberFormatter.formatDigits(annualRateText, currency),
+                    onValueChange = { raw ->
+                        annualRateText = PersianNumberFormatter.toEnglishDigits(raw)
+                            .filter { ch -> ch.isDigit() || ch == '.' || ch == '٫' || ch == '/' }
+                            .replace('٫', '.')
+                            .replace('/', '.')
+                    },
+                    label = stringResource(R.string.inst_field_annual_interest_pct),
+                    leadingIcon = Icons.Default.Percent,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            InstallmentCalcMode.STEPPED -> {
+                DodotaTextField(
+                    value = PersianNumberFormatter.formatDigits(annualRateText, currency),
+                    onValueChange = { raw ->
+                        annualRateText = PersianNumberFormatter.toEnglishDigits(raw)
+                            .filter { ch -> ch.isDigit() || ch == '.' || ch == '٫' || ch == '/' }
+                            .replace('٫', '.')
+                            .replace('/', '.')
+                    },
+                    label = stringResource(R.string.inst_field_annual_interest_pct),
+                    leadingIcon = Icons.Default.Percent,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DodotaTextField(
+                        value = PersianNumberFormatter.formatDigits(stepGrowthText, currency),
+                        onValueChange = { raw ->
+                            stepGrowthText = PersianNumberFormatter.toEnglishDigits(raw)
+                                .filter { ch -> ch.isDigit() || ch == '.' || ch == '٫' || ch == '/' }
+                                .replace('٫', '.')
+                                .replace('/', '.')
+                        },
+                        label = stringResource(R.string.inst_field_step_growth_pct),
+                        leadingIcon = Icons.Default.TrendingUp,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    DodotaTextField(
+                        value = PersianNumberFormatter.formatDigits(stepYearsText, currency),
+                        onValueChange = { stepYearsText = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() } },
+                        label = stringResource(R.string.inst_field_step_years),
+                        leadingIcon = Icons.Outlined.CalendarMonth,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        if (calcMode == InstallmentCalcMode.MANUAL || calcMode == InstallmentCalcMode.INTEREST_BASED) {
+            InstallmentIntervalSelector(
+                selectedMonths = intervalMonths,
+                onSelectMonths = { intervalMonths = it },
+                currency = currency
+            )
+        }
 
         OutlinedButton(
             onClick = { showStartDatePicker = true },
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
         ) {
             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
@@ -2516,14 +2807,20 @@ fun AddInstallmentDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            DodotaTextField(
-                value = PersianNumberFormatter.formatDigits(countText, currency),
-                onValueChange = { countText = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() } },
-                label = stringResource(R.string.inst_field_total_count),
-                leadingIcon = Icons.Default.Numbers,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f)
-            )
+            if (calcMode != InstallmentCalcMode.STEPPED) {
+                DodotaTextField(
+                    value = PersianNumberFormatter.formatDigits(countText, currency),
+                    onValueChange = {
+                        countText = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() }
+                        val maxNew = countText.toIntOrNull() ?: 0
+                        if (maxNew > 0) customOverrides = customOverrides.filterKeys { k -> k in 1..maxNew }
+                    },
+                    label = stringResource(R.string.inst_field_total_count),
+                    leadingIcon = Icons.Default.Numbers,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+            }
             DodotaTextField(
                 value = PersianNumberFormatter.formatDigits(alreadyPaidText, currency),
                 onValueChange = { alreadyPaidText = PersianNumberFormatter.toEnglishDigits(it).filter { c -> c.isDigit() } },
@@ -2543,6 +2840,33 @@ fun AddInstallmentDialog(
             modifier = Modifier.fillMaxWidth()
         )
 
+        // Live Bahesab calculation previews
+        when (calcMode) {
+            InstallmentCalcMode.QARZ_AL_HASANEH -> qarzResult?.let {
+                QarzAlHasanahPreviewCard(result = it, finalSchedule = finalSchedule, currency = currency)
+            }
+            InstallmentCalcMode.INTEREST_BASED -> equalResult?.let {
+                EqualLoanPreviewCard(result = it, finalSchedule = finalSchedule, currency = currency)
+            }
+            InstallmentCalcMode.STEPPED -> steppedResult?.let {
+                SteppedLoanPreviewCard(result = it, finalSchedule = finalSchedule, currency = currency)
+            }
+            InstallmentCalcMode.MANUAL -> Unit
+        }
+
+        // Optional custom override for any specific installment(s)
+        CustomInstallmentOverridesSection(
+            maxCount = effectiveCount,
+            overrides = customOverrides,
+            currency = currency,
+            onAddOverride = { idx, amt ->
+                customOverrides = customOverrides + (idx to amt)
+            },
+            onRemoveOverride = { idx ->
+                customOverrides = customOverrides - idx
+            }
+        )
+
         if (computedTotal > 0L) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -2550,10 +2874,12 @@ fun AddInstallmentDialog(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.inst_summary_sum, PersianNumberFormatter.formatCurrency(computedTotal, currency)),
@@ -2562,7 +2888,7 @@ fun AddInstallmentDialog(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = stringResource(R.string.inst_summary_rem, PersianNumberFormatter.formatDigits(parsedCount - parsedPaid, currency)),
+                        text = stringResource(R.string.inst_summary_rem, PersianNumberFormatter.formatDigits(effectiveCount - parsedPaid, currency)),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = dodotaMutedTextColor()

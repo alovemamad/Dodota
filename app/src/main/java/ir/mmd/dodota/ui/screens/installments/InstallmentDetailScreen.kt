@@ -358,8 +358,13 @@ fun InstallmentDetailScreen(
                                             color = accentColor
                                         )
                                     }
+                                    val hasVariableAmounts = installments.map { it.amount }.distinct().size > 1
                                     Text(
-                                        text = stringResource(R.string.inst_per_installment, PersianNumberFormatter.formatCurrency(p.installmentAmount, userPreferences.currency)),
+                                        text = if (hasVariableAmounts) {
+                                            stringResource(R.string.inst_per_installment_varying, PersianNumberFormatter.formatCurrency(p.installmentAmount, userPreferences.currency))
+                                        } else {
+                                            stringResource(R.string.inst_per_installment, PersianNumberFormatter.formatCurrency(p.installmentAmount, userPreferences.currency))
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = dodotaMutedTextColor(),
                                         fontWeight = FontWeight.Bold

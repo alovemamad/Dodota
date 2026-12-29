@@ -42,10 +42,9 @@ import ir.mmd.dodota.ui.glass.glassPageContainerColor
 import ir.mmd.dodota.ui.glass.glassPageContentColor
 import ir.mmd.dodota.ui.theme.IncomeGreen
 import ir.mmd.dodota.ui.theme.LocalDodotaGlassStyle
+import ir.mmd.dodota.util.LoanCalculator
 import ir.mmd.dodota.util.PersianNumberFormatter
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.pow
 import kotlin.math.roundToLong
 
 enum class BahesabMainTab(@StringRes val titleRes: Int) {
@@ -86,28 +85,6 @@ private data class ResultItem(
     val value: String,
     val isHighlighted: Boolean = false
 )
-
-private fun solvePeriodicRate(principal: Double, installment: Double, count: Int): Double {
-    if (principal <= 0.0 || installment <= 0.0 || count <= 0) return 0.0
-    if (installment * count <= principal) return 0.0
-    var low = 0.0
-    var high = 10.0
-    repeat(100) {
-        val mid = (low + high) / 2.0
-        if (mid <= 1e-12) {
-            low = mid
-        } else {
-            val factor = (1.0 + mid).pow(count.toDouble())
-            val estPmt = principal * (mid * factor) / (factor - 1.0)
-            if (estPmt > installment) {
-                high = mid
-            } else {
-                low = mid
-            }
-        }
-    }
-    return (low + high) / 2.0
-}
 
 @Composable
 fun BahesabScreen(
@@ -194,25 +171,21 @@ fun BahesabScreen(
                     loanResults = emptyList()
                     return
                 }
-                val r = (rateVal / 100.0) * (intervalMonths / 12.0)
-                val pmt = if (r <= 1e-11) {
-                    p / n
-                } else {
-                    val factor = (1.0 + r).pow(n.toDouble())
-                    p * (r * factor) / (factor - 1.0)
-                }
-                val roundedPmt = pmt.roundToLong()
-                val totalPayment = (pmt * n).roundToLong()
-                val totalInterest = totalPayment - p.roundToLong()
+                val eq = LoanCalculator.calculateEqualLoan(
+                    principal = p,
+                    annualRatePercent = rateVal,
+                    count = n,
+                    intervalMonths = intervalMonths
+                ) ?: return
 
                 loanResults = listOf(
                     ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
                     ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(rateVal)),
                     ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(n, isEnglish))),
                     ResultItem(context.getString(R.string.bahesab_res_interval), context.getString(R.string.bahesab_res_months_suffix, PersianNumberFormatter.formatDigits(intervalMonths, isEnglish))),
-                    ResultItem(context.getString(R.string.bahesab_res_each_installment), formatMoney(roundedPmt.toDouble()), isHighlighted = true),
-                    ResultItem(context.getString(R.string.bahesab_res_total_payment), formatMoney(totalPayment.toDouble()), isHighlighted = true),
-                    ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(totalInterest.toDouble()), isHighlighted = true)
+                    ResultItem(context.getString(R.string.bahesab_res_each_installment), formatMoney(eq.installmentRounded.toDouble()), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_total_payment), formatMoney(eq.totalPaymentExact.toDouble()), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(eq.totalInterestExact.toDouble()), isHighlighted = true)
                 )
             }
 
@@ -238,7 +211,7 @@ fun BahesabScreen(
                     loanResults = emptyList()
                     return
                 }
-                val periodicRate = solvePeriodicRate(p, instVal, n)
+                val periodicRate = LoanCalculator.solvePeriodicRate(p, instVal, n)
                 val annualRate = periodicRate * (12.0 / intervalMonths) * 100.0
                 val totalInterest = totalPayment - p
 
@@ -286,28 +259,23 @@ fun BahesabScreen(
                 }
 
                 // Exact Bahesab formula for Early Settlement (op):
-                // 1. Solve periodic interest rate from principal, installment, and total installments
-                val periodicRate = solvePeriodicRate(p, instVal, n)
-                val annualRate = periodicRate * (12.0 / intervalMonths) * 100.0
-                val remainingCount = n - paidCount
-                val paidTotal = paidCount * instVal
-
-                // 2. Present value of remaining installments at periodicRate
-                val payoffAmount = if (periodicRate <= 1e-11) {
-                    remainingCount * instVal
-                } else {
-                    instVal * (1.0 - (1.0 + periodicRate).pow(-remainingCount.toDouble())) / periodicRate
-                }
+                val payoff = LoanCalculator.calculateEarlyPayoff(
+                    principal = p,
+                    installment = instVal,
+                    count = n,
+                    paidCount = paidCount,
+                    intervalMonths = intervalMonths
+                ) ?: return
 
                 loanResults = listOf(
                     ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
                     ResultItem(context.getString(R.string.bahesab_res_each_installment), formatMoney(instVal)),
-                    ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(annualRate)),
+                    ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(payoff.annualRatePercent)),
                     ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(n, isEnglish))),
                     ResultItem(context.getString(R.string.bahesab_res_interval), context.getString(R.string.bahesab_res_months_suffix, PersianNumberFormatter.formatDigits(intervalMonths, isEnglish))),
                     ResultItem(context.getString(R.string.bahesab_res_paid_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(paidCount, isEnglish))),
-                    ResultItem(context.getString(R.string.bahesab_res_paid_total), formatMoney(paidTotal), isHighlighted = true),
-                    ResultItem(context.getString(R.string.bahesab_res_early_payoff), formatMoney(payoffAmount), isHighlighted = true)
+                    ResultItem(context.getString(R.string.bahesab_res_paid_total), formatMoney(payoff.paidTotal), isHighlighted = true),
+                    ResultItem(context.getString(R.string.bahesab_res_early_payoff), formatMoney(payoff.payoffAmount), isHighlighted = true)
                 )
             }
 
@@ -330,41 +298,31 @@ fun BahesabScreen(
                 }
 
                 // Exact Bahesab formula for Qarz-al-Hasanah (og):
-                // f = ceil(n / 12) years; 1 installment per year (1st, 13th, 25th, ...) is for fee
-                // Principal is divided across (n - f) regular installments: B = p / (n - f)
-                val f = kotlin.math.ceil(n / 12.0).toInt()
-                val bExact = p / (n - f).toDouble()
-                val regularInstallment = bExact.roundToLong()
+                val qarz = LoanCalculator.calculateQarzAlHasanah(
+                    principal = p,
+                    feeRatePercent = effectiveFeeRate,
+                    count = n
+                ) ?: return
 
                 val items = mutableListOf(
                     ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
                     ResultItem(context.getString(R.string.bahesab_res_fee_rate), formatBahesabRate(effectiveFeeRate)),
                     ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(n, isEnglish))),
                     ResultItem(context.getString(R.string.bahesab_res_interval), context.getString(R.string.bahesab_res_months_suffix, PersianNumberFormatter.formatDigits(1, isEnglish))),
-                    ResultItem(context.getString(R.string.bahesab_res_regular_qarz_inst), formatMoney(regularInstallment.toDouble()), isHighlighted = true)
+                    ResultItem(context.getString(R.string.bahesab_res_regular_qarz_inst), formatMoney(qarz.regularInstallment.toDouble()), isHighlighted = true)
                 )
 
-                var totalFee = 0L
-                for (i in 1..f) {
-                    val instNumber = 12 * (i - 1) + 1
-                    val remainingPrincipal = p - 11.0 * bExact * (i - 1)
-                    val w = if (i != f) {
-                        ((effectiveFeeRate / 100.0) * remainingPrincipal).roundToLong()
-                    } else {
-                        ((effectiveFeeRate * (n - 12 * (i - 1)) / 1200.0) * remainingPrincipal).roundToLong()
-                    }
-                    totalFee += w
+                qarz.feeInstallments.forEach { feeItem ->
                     items.add(
                         ResultItem(
-                            context.getString(R.string.bahesab_res_installment_number, PersianNumberFormatter.formatDigits(instNumber, isEnglish)),
-                            formatMoney(w.toDouble())
+                            context.getString(R.string.bahesab_res_installment_number, PersianNumberFormatter.formatDigits(feeItem.installmentNumber, isEnglish)),
+                            formatMoney(feeItem.amount.toDouble())
                         )
                     )
                 }
 
-                val totalPayable = p.roundToLong() + totalFee
-                items.add(ResultItem(context.getString(R.string.bahesab_res_qarz_total), formatMoney(totalPayable.toDouble()), isHighlighted = true))
-                items.add(ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(totalFee.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_qarz_total), formatMoney(qarz.totalPayable.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(qarz.totalFee.toDouble()), isHighlighted = true))
 
                 loanResults = items
             }
@@ -393,44 +351,32 @@ fun BahesabScreen(
                     return
                 }
 
-                val r = (rateVal / 100.0) / 12.0
-                val g = stepPercent / 100.0
-                val annuity12 = if (r <= 1e-11) 12.0 else (1.0 - (1.0 + r).pow(-12.0)) / r
-                var pvFactor = 0.0
-                for (y in 0 until years) {
-                    pvFactor += (1.0 + g).pow(y.toDouble()) * (1.0 + r).pow((-12 * y).toDouble()) * annuity12
-                }
-                val firstYearInstallment = if (pvFactor > 0.0) p / pvFactor else p / (years * 12)
-
-                val yearlyInstallments = DoubleArray(years)
-                yearlyInstallments[0] = firstYearInstallment
-                for (h in 1 until years) {
-                    yearlyInstallments[h] = yearlyInstallments[h - 1] * (1.0 + stepPercent / 100.0)
-                }
+                val stepped = LoanCalculator.calculateSteppedLoan(
+                    principal = p,
+                    annualRatePercent = rateVal,
+                    stepGrowthPercent = stepPercent,
+                    years = years
+                ) ?: return
 
                 val items = mutableListOf(
                     ResultItem(context.getString(R.string.bahesab_res_principal), formatMoney(p)),
                     ResultItem(context.getString(R.string.bahesab_res_annual_rate), formatBahesabRate(rateVal)),
-                    ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(12 * years, isEnglish))),
+                    ResultItem(context.getString(R.string.bahesab_res_installments_count), context.getString(R.string.bahesab_res_count_suffix, PersianNumberFormatter.formatDigits(stepped.totalInstallments, isEnglish))),
                     ResultItem(context.getString(R.string.bahesab_res_step_growth), formatBahesabRate(stepPercent))
                 )
 
-                var sumYearlyMonthly = 0.0
-                for (idx in 0 until years) {
-                    sumYearlyMonthly += yearlyInstallments[idx]
+                stepped.yearlyMonthlyInstallmentsExact.forEachIndexed { idx, monthlyAmount ->
                     items.add(
                         ResultItem(
                             context.getString(R.string.bahesab_res_step_year_monthly, PersianNumberFormatter.formatDigits(idx + 1, isEnglish)),
-                            formatMoney(yearlyInstallments[idx]),
+                            formatMoney(monthlyAmount),
                             isHighlighted = idx == 0
                         )
                     )
                 }
 
-                val totalPay = (12.0 * sumYearlyMonthly).roundToLong()
-                val totalInterest = (12.0 * sumYearlyMonthly - p).roundToLong()
-                items.add(ResultItem(context.getString(R.string.bahesab_res_total_payment), formatMoney(totalPay.toDouble()), isHighlighted = true))
-                items.add(ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(totalInterest.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_total_payment), formatMoney(stepped.totalPaymentExact.toDouble()), isHighlighted = true))
+                items.add(ResultItem(context.getString(R.string.bahesab_res_total_interest), formatMoney(stepped.totalInterestExact.toDouble()), isHighlighted = true))
 
                 loanResults = items
             }

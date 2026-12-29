@@ -2273,5 +2273,46 @@
     <string name="card_scan_no_camera_title">دوربین در دسترس نیست</string>
     <string name="card_scan_no_camera_desc">می‌تونی یه عکس از کارتت رو از گالری انتخاب کنی یا دستی واردش کنی.</string>
     <string name="card_scan_privacy_note">کاملاً آفلاین • هیچ عکسی ذخیره نمیشه</string>
+
+    <!-- Installment Add Dialog: Bahesab Loan Modes & Custom Schedule -->
+    <string name="inst_mode_label">نوع محاسبه اقساط</string>
+    <string name="inst_mode_manual">اقساط مساوی (دستی)</string>
+    <string name="inst_mode_qarz">قرض‌الحسنه (فرمول باحساب)</string>
+    <string name="inst_mode_interest">وام سوددار (فرمول باحساب)</string>
+    <string name="inst_mode_stepped">پلکانی (فرمول باحساب)</string>
+    <string name="inst_field_loan_principal">مبلغ اصل وام (%1$s)</string>
+    <string name="inst_field_qarz_fee_pct">درصد کارمزد سالانه (مثلاً ۴)</string>
+    <string name="inst_field_annual_interest_pct">نرخ سود سالانه (٪)</string>
+    <string name="inst_field_step_growth_pct">درصد افزایش سالانه قسط</string>
+    <string name="inst_field_step_years">تعداد سال بازپرداخت</string>
+    <string name="inst_field_interval_months">فاصله بین اقساط</string>
+    <string name="inst_preview_qarz_title">پیش‌نمایش فرمول قرض‌الحسنه باحساب</string>
+    <string name="inst_preview_regular_inst">اقساط عادی: %1$s</string>
+    <string name="inst_preview_fee_inst">قسط %1$s (کارمزد): %2$s</string>
+    <string name="inst_preview_total_fee">جمع کارمزد: %1$s</string>
+    <string name="inst_preview_interest_title">پیش‌نمایش محاسبه باحساب</string>
+    <string name="inst_preview_each_inst">مبلغ هر قسط: %1$s</string>
+    <string name="inst_preview_total_interest">جمع سود: %1$s</string>
+    <string name="inst_preview_stepped_title">پیش‌نمایش اقساط پلکانی باحساب</string>
+    <string name="inst_preview_stepped_year">سال %1$s: %2$s در ماه</string>
+    <string name="inst_preview_total_payable">جمع بازپرداخت: %1$s</string>
+    <string name="inst_preview_variable_note">هر قسط دقیقاً با همین مبلغ تو لیست اقساط ثبت میشه.</string>
+    <string name="inst_custom_override_title">قسطی مبلغش فرق می‌کنه؟ (اختیاری)</string>
+    <string name="inst_custom_override_hint">اگر بعضی اقساط (مثل قسط اول، آخر یا ۱۳ام) مبلغ متفاوتی دارن، شماره‌ش رو بزن و مبلغش رو اضافه کن.</string>
+    <string name="inst_custom_override_index_label">شماره قسط</string>
+    <string name="inst_custom_override_amount_label">مبلغ این قسط</string>
+    <string name="inst_custom_override_add_btn">افزودن</string>
+    <string name="inst_custom_override_chip">قسط %1$s: %2$s</string>
+    <string name="inst_custom_override_remove_cd">حذف مبلغ ویژه قسط %1$s</string>
+    <string name="inst_custom_override_err_index">شماره قسط باید بین ۱ تا %1$s باشه</string>
+    <string name="inst_custom_override_err_amount">یه مبلغ معتبر وارد کن</string>
+    <string name="inst_err_valid_principal">مبلغ اصل وام رو وارد کن</string>
+    <string name="inst_err_qarz_count">برای فرمول قرض‌الحسنه، تعداد اقساط باید بیشتر از ۳ باشه و باقیمانده تقسیمش به ۱۲ برابر ۱ نباشه</string>
+    <string name="inst_err_qarz_fee">درصد کارمزد باید بین ۰ تا ۲۰۰ باشه</string>
+    <string name="inst_err_interest_rate">نرخ سود سالانه معتبر نیست</string>
+    <string name="inst_err_step_years">تعداد سال باید بین ۲ تا ۱۰۰ باشه</string>
+    <string name="inst_err_step_growth">درصد افزایش سالانه معتبر نیست</string>
+    <string name="inst_variable_amount_badge">مبلغ متغیر</string>
+    <string name="inst_per_installment_varying">پایه %1$s (متغیر)</string>
 </resources>
 
