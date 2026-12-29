@@ -305,6 +305,9 @@ class DodotaRepository(
             }
 
             val isAmountChanged = oldPlan == null || oldPlan.installmentAmount != plan.installmentAmount
+            val isScheduleAnchorUnchanged = oldPlan != null &&
+                oldPlan.startDateMillis == plan.startDateMillis &&
+                oldPlan.dueDayOfMonth == plan.dueDayOfMonth
 
             installmentDao.deleteInstallmentsForPlan(plan.id)
 
@@ -318,8 +321,13 @@ class DodotaRepository(
                 }
                 val maxDays = PersianDateHelper.getDaysInPersianMonth(y, m)
                 val day = plan.dueDayOfMonth.coerceIn(1, maxDays)
-                val dueMillis = PersianDateHelper.toMillis(y, m, day, 10, 0)
+                val computedDueMillis = PersianDateHelper.toMillis(y, m, day, 10, 0)
                 val prevItem = existingByIndex[index]
+                val dueMillis = if (isScheduleAnchorUnchanged && prevItem != null) {
+                    prevItem.dueDateMillis
+                } else {
+                    computedDueMillis
+                }
                 val isPaidNow = index in finalPaidIndices
                 val itemAmount = if (!isAmountChanged && prevItem != null) prevItem.amount else plan.installmentAmount
 
